@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e202d">
+<title>Goldstrand | Private DNA testing in London (concept site)</title>
+<meta name="description" content="A concept site by 101 Solutions for an invented private DNA testing clinic in London. Not a real clinic.">
+<!-- An invented clinic must not turn up in a health search. -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/goldstrand-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/goldstrand.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/goldstrand.png">
+<link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="dna-poster.jpg" as="image" fetchpriority="high">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar" data-tone="strand">
+  <a class="brand" href="#top" aria-label="Goldstrand, back to top">
+    <img src="img/logo.webp" alt="" width="162" height="176">
+    <span>Goldstrand</span>
+  </a>
+  <nav id="menu" aria-label="Main" popover>
+    <a href="tests.html">Tests</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="report.html">Sample report</a>
+    <a href="./#visit">Visit</a>
+  </nav>
+  <a class="btn bar__book" href="book.html">Book a test</a>
+  <button class="bar__menu" type="button" popovertarget="menu">Menu</button>
+</header>
+
+<main>
+  <section class="stage" id="top" data-tone="strand" aria-label="Introduction">
+    <div class="pin">
+      <div class="bg"><video muted autoplay playsinline preload="auto" poster="dna-poster.jpg" aria-hidden="true" tabindex="-1"></video></div>
+      <div class="scrim" aria-hidden="true"></div>
+      <div class="scrim scrim--lines" aria-hidden="true"></div>
+
+      <div class="hero">
+        <h1>See what you’re made&nbsp;of.</h1>
+        <div class="hero__foot">
+          <p>Private DNA testing in London.</p>
+          <a class="btn" href="book.html">Book a test</a>
+        </div>
+      </div>
+
+      <div class="lines">
+        <p class="line line--closed">It opens with one small sample.</p>
+        <p class="line line--opening">The lab reads what was covered up.</p>
+        <div class="line line--gold">
+          <p>Your DNA, explained in plain English.</p>
+          <small>It shows what is more or less likely for you. It is not a diagnosis.</small>
+        </div>
+        <p class="line line--closing">Then it closes.<br>Your results stay yours.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="offer" id="tests" data-tone="ice">
+    <div>
+      <h2>One tube.<br>Eight tests.</h2>
+      <p class="onward"><a class="more" href="tests.html">Filter and compare them</a></p>
+      <div class="offer__pic" aria-hidden="true"></div>
+    </div>
+    <ul class="menu-list"></ul>
+  </section>
+
+  <section class="how" id="how" data-tone="night">
+    <h2>Kit, sample, conversation.</h2>
+    <ol>
+      <li><img src="img/kit.webp" alt="An open yellow box on a dark table, with one small tube, a folded letter and a set of keys" width="1344" height="756" style="object-position:90% 50%" loading="lazy" decoding="async">
+        <h3>The kit</h3><p>A courier brings it to your door. One small tube, no needles.</p></li>
+      <li><img src="img/test-full.webp" alt="A metal tray of small tubes with yellow lids, two places empty" width="1344" height="756" style="object-position:100% 50%" loading="lazy" decoding="async">
+        <h3>The sample</h3><p>Fill the tube, close the lid, send it back. The lab reads your DNA.</p></li>
+      <li><img src="img/talk.webp" alt="Two blue armchairs and a small table by a tall window" width="1344" height="756" style="object-position:80% 50%" loading="lazy" decoding="async">
+        <h3>The results</h3><p>Two to five weeks later you go through every page with a clinician.</p></li>
+    </ol>
+    <p class="onward"><a class="more" href="how-it-works.html">How it works</a></p>
+  </section>
+
+  <section class="covers" data-tone="ice">
+    <div class="covers__grid">
+      <div class="covers__say">
+        <h2>Read one before you book one.</h2>
+        <p class="onward"><a class="more" href="report.html">Open the sample report</a></p>
+      </div>
+      <div class="sheet" id="sheet">
+        <div class="sheet__strand" aria-hidden="true"><img src="img/strand.jpg" alt="" width="3840" height="1300" decoding="async"></div>
+        <div class="sheet__body">
+          <p class="sheet__tag">Sample report <span>Invented results, for illustration</span></p>
+          <h3></h3>
+          <div class="sheet__rows"></div>
+          <div class="sheet__note"><b>What your clinician would add</b><p></p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="price" id="price" data-tone="gold">
+    <p class="price__n" data-full></p>
+    <div class="price__what">
+      <h2>Or read all of it.</h2>
+      <p>All seven tests from one tube, and an hour with a clinician. One by one they come to <span data-sum></span>.</p>
+      <a class="btn btn--ink" href="test.html?id=full">See the full test</a>
+    </div>
+  </section>
+
+  <section class="visit" id="visit" data-tone="strand">
+    <img src="img/door.webp" alt="" width="1344" height="756" loading="lazy" decoding="async">
+    <div class="visit__in">
+      <h2>Look for the blue door.</h2>
+      <p class="visit__lede">Come in and talk it through, or ring us first.</p>
+      <div class="visit__facts">
+        <address>Goldstrand<br>9 Aldermere Row<br>London W1</address>
+        <p><a href="tel:+442079460318">020 7946 0318</a></p>
+        <p>Monday to Friday, 8am to 7pm<br>Saturday, 9am to 2pm</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="end">
+  <nav aria-label="Footer">
+    <a href="tests.html">Tests</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="report.html">Sample report</a>
+    <a href="how-it-works.html#privacy">Privacy</a>
+    <a href="how-it-works.html#questions">Questions</a>
+    <a href="./#visit">Visit</a>
+  </nav>
+  <p>Concept site by <a href="https://101solutions.dev/">101 Solutions</a>. Not a real clinic.</p>
+</footer>
+
+<script src="site.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

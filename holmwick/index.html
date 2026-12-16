@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Holmwick. Furniture made in High Wycombe</title>
+<meta name="description" content="Sofas, chairs, tables and lamps made to order in a workshop in High Wycombe. Start with an empty room.">
+<link rel="icon" href="img/holmwick-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/holmwick-180.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/holmwick-180.png">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cabin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="307" height="275">Holmwick</a>
+  <nav id="menu" popover aria-label="Main"><button class="shut" popovertarget="menu" popovertargetaction="hide">Close</button><a href="shop.html">Shop</a><a href="plan.html">Plan a room</a><a href="made.html">How it is made</a><a href="visit.html">Visit</a><a href="care.html">Care and returns</a></nav>
+  <a class="basket" href="basket.html">Basket<span data-count></span></a>
+  <button class="menu" popovertarget="menu">Menu</button>
+</header>
+<main id="main">
+<section class="carry" aria-label="An empty room in morning light. Scroll, and it fills up piece by piece: a rug, a sofa, a lamp, an armchair, a table and a fig tree">
+  <div class="stage">
+    <div class="room"><picture><source media="(max-aspect-ratio: 1/1)" srcset="img/room-tall.webp"><img src="img/room.webp" alt="" fetchpriority="high"></picture><noscript><img src="img/room-done.webp" alt=""></noscript></div>
+    <div class="col">
+      <h1>Start with an empty room.</h1>
+      <div class="say">
+        <p class="first on">We make sofas, chairs, tables and lamps in High Wycombe, to order. Scroll, and we will carry some in.</p>
+        <p>Rug first. Everyone forgets, and then somebody has to lift the sofa.</p>
+        <p>Then the sofa. It takes two people and one argument about the door.</p>
+        <p>A lamp at the quiet end, for reading, or for holding a book under.</p>
+        <p>One armchair, turned a little. Somebody will have claimed it by Friday.</p>
+        <p>A low table. It comes without ring marks. Those you add.</p>
+        <p>And a fig tree for the corner. We do not make those.</p>
+        <p>That is a room. Point at anything in it to see what it is and what it costs.</p>
+      </div>
+      <ol class="bill"></ol>
+      <p class="sum"><span>The room so far</span><b class="num">£0</b></p>
+    </div>
+    <div class="things"></div>
+    <div class="ready"><p>Keep it as it is, or move it about.</p><div><button class="go" id="take">Put it all in the basket</button><a class="plain" href="plan.html">Move things about</a></div></div>
+    <div class="tag" aria-hidden="true"></div>
+  </div>
+</section>
+
+<section class="cloths" aria-label="The Turville sofa in four cloths"><div class="wrap">
+  <div class="pic"></div>
+  <div>
+    <h2>One sofa, four cloths</h2>
+    <p>Pick the colour in the morning, with the curtains open. By lamplight everybody chooses moss.</p>
+    <div class="swatches" role="radiogroup" aria-label="Cloth"></div>
+    <a class="go" id="cloth-go" href="piece.html?id=turville">The Turville, <span id="cloth-cost" class="num" style="margin-left:.3em"></span></a>
+  </div>
+</div></section>
+
+<section class="others"><div class="wrap">
+  <div class="head"><h2>For the other rooms</h2><a class="under" href="shop.html">Everything in the shop</a></div>
+  <div class="set"></div>
+</div></section>
+
+<section class="measure"><div class="wrap">
+  <div><h2>Measure the door before the room</h2>
+    <p>A sofa that suits the room and not the door lives in the hall. Set the width of your narrowest door, frame to frame.</p>
+    <div class="slide"><label for="door"><span>My door</span><span id="door-w" class="num"></span></label><input type="range" id="door" min="56" max="100" value="76"></div>
+  </div>
+  <div id="door-pic"></div>
+  <ul class="fits"></ul>
+</div></section>
+
+<section class="come dark">
+  <div><h2>Sit on it before you buy it</h2><p>The workshop is open from Wednesday to Saturday. Bring the person who will complain about the sofa later.</p><a class="plain" href="visit.html">Visit the workshop</a></div>
+  <div data-photo="workshop armchair-low" style="padding:0;align-self:stretch"></div>
+</section>
+</main>
+<noscript><p class="wrap">The shop needs JavaScript. The telephone does not: 01632 960147.</p></noscript>
+<footer class="foot">
+  <div class="cols">
+    <div><a class="tel" href="tel:+441632960147">01632 960147</a><p>Wednesday to Saturday, from ten. If nobody answers, a machine is running. Try again in a minute.</p></div>
+    <address>Holmwick<br>Spokeshave Yard<br>High Wycombe ZZ1</address>
+    <nav aria-label="Foot of the page"><ul><li><a href="shop.html">Shop</a></li><li><a href="plan.html">Plan a room</a></li><li><a href="made.html">How it is made</a></li><li><a href="visit.html">Visit</a></li><li><a href="care.html">Care and returns</a></li></ul></nav>
+  </div>
+  <p class="end">Concept site by 101 Solutions</p>
+</footer>
+<script type="module" src="home.js"></script>
+<script type="module" src="pages.js"></script>
+</body>
+</html>

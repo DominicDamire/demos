@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB" data-root=""><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#170c11">
+<title>Vellamere. Jewellers in Birmingham’s Jewellery Quarter</title><meta name="description" content="See a ring being made, then make it yours. Rings, necklaces and earrings from the workshop upstairs.">
+<link rel="icon" href="img/vellamere-32.png" type="image/png" sizes="32x32"><link rel="icon" href="img/vellamere.png" type="image/png" sizes="180x180"><link rel="apple-touch-icon" href="img/vellamere.png">
+<link rel="preload" href="fonts/crimson-400.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/instrument-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="shop.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="home.css">
+<script type="module" src="home.js"></script>
+<script type="module" src="shop.js"></script>
+</head><body class="home">
+<a class="skip" href="#making">Skip to the page</a>
+<header class="top"><a class="logo" href="index.html" aria-current="page"><img src="img/logo.webp" alt="" width="132" height="176">Vellamere</a><nav aria-label="Main"><a href="window.html">The window</a><a href="make.html">Make a ring</a><a href="workshop.html">The workshop</a><a href="visit.html">Visit</a></nav>
+<a class="quiet-btn your-box" href="box.html">Your box <b data-count>0</b></a><button class="menu-btn" data-menu aria-haspopup="dialog">Menu</button></header>
+<dialog class="menu" aria-label="Menu"><div class="top"><span class="logo"><img src="img/logo.webp" alt="" width="132" height="176">Vellamere</span><button class="menu-btn" data-shut>Close</button></div>
+<nav aria-label="Menu"><a href="window.html">The window</a><a href="make.html">Make a ring</a><a href="workshop.html">The workshop</a><a href="visit.html">Visit</a><a href="box.html">Your box <b data-count>0</b></a></nav>
+<p><b>21 Bellhanger Row</b><br>Hockley, Birmingham<br><span data-open>Tuesday to Saturday, 10am to 5.30pm</span><br><a href="tel:+441214960173">0121 496 0173</a></p></dialog>
+<main id="making">
+<div class="stage">
+  <img class="poster" src="img/ring-hero.webp" alt="" width="1400" height="1400" fetchpriority="high" decoding="sync">
+  <canvas id="ring" role="img" aria-label="A diamond ring, shown as it is made"></canvas>
+  <section class="step"><h1>Made upstairs. Hallmarked round the corner.</h1><p>We make rings in Birmingham’s Jewellery Quarter. Scroll down and see one being made.</p><div class="go"><a class="main" data-make href="make.html">Make a ring</a><a class="quiet-btn" href="window.html">See the window</a></div></section>
+  <section class="step"><h2>It starts as a drawing</h2><p>You tell us what you like and we draw it to the size of your finger. Every line can still change.</p></section>
+  <section class="step"><h2>Then we carve it in wax</h2><p data-platinum="You hold it and try it on before any platinum is poured.">You hold it and try it on before any gold is poured.</p></section>
+  <section class="step"><h2 data-platinum="Platinum takes the place of the wax">Gold takes the place of the wax</h2><p data-platinum="The wax melts away inside a ceramic mould, and platinum at around 1,800 °C runs into the space it leaves.">The wax melts away inside a plaster mould, and gold at around 900 °C runs into the space it leaves.</p></section>
+  <section class="step"><h2>Out of the mould it’s dull</h2><p>Files first, then finer and finer paper, then the polishing wheel. All the shine is handwork.</p></section>
+  <section class="step"><h2>The diamond goes in last</h2><p>Six claws close over its edge. We check every one of them under the microscope.</p></section>
+  <section class="step"><h2>The marks are struck inside</h2><p data-platinum="The Assay Office tests the metal before it marks it. 950 means 95 parts platinum in every 100. The anchor means Birmingham.">The Assay Office tests the metal before it marks it. 750 means three quarters pure gold. The anchor means Birmingham.</p></section>
+  <section class="step"><h2>Now make it yours</h2><p>Pick the metal here. The stone, the size and the words inside are yours to choose too.</p>
+    <div class="swatches" role="radiogroup" aria-label="Metal"><label class="pick"><input type="radio" name="metal" value="yellow" checked><i class="metal yellow"></i>Yellow gold</label><label class="pick"><input type="radio" name="metal" value="rose"><i class="metal rose"></i>Rose gold</label><label class="pick"><input type="radio" name="metal" value="platinum"><i class="metal platinum"></i>Platinum</label></div><div class="go"><a class="main" data-make href="make.html">Carry on with this ring</a></div></section>
+  <div class="strip"><b data-ring-name>Round diamond ring</b><span data-ring-made></span><b data-ring-price></b><a class="quiet-btn" data-make href="make.html">Make yours</a></div>
+</div>
+</main>
+<div class="after"><section class="from" aria-labelledby="from"><div class="head"><h2 id="from">In the window today</h2><a class="quiet-btn" href="window.html">See all 7 pieces</a></div><div class="four"><article class="item" data-id="single-diamond-ring" data-shape=""><div class="mat"><img src="img/single-diamond-ring.jpg" alt="" width="1248" height="832" style="object-position:50% 50%"></div>
+<div class="info"><h3><a href="piece/single-diamond-ring.html">Single diamond ring</a></h3><b class="price">£2,150</b>
+<dl><div><dt>Metal</dt><dd>18ct yellow gold</dd></div><div><dt>Weight</dt><dd>3.1 g</dd></div><div><dt>Stone</dt><dd>Diamond, 0.25 ct</dd></div><div><dt>Sizes</dt><dd>K, L, M</dd></div></dl></div></article>
+<article class="item" data-id="court-wedding-rings" data-shape=""><div class="mat"><img src="img/court-wedding-rings.jpg" alt="" width="1248" height="832" style="object-position:50% 50%"></div>
+<div class="info"><h3><a href="piece/court-wedding-rings.html">Court wedding rings</a></h3><b class="price">£1,980</b>
+<dl><div><dt>Metal</dt><dd>18ct yellow gold</dd></div><div><dt>Weight</dt><dd>9.4 g</dd></div><div><dt>Finish</dt><dd>Polished, 4 mm wide</dd></div><div><dt>Sizes</dt><dd>M and T, N and U</dd></div></dl></div></article>
+<article class="item" data-id="swallow-necklace" data-shape=""><div class="mat"><img src="img/swallow-necklace.jpg" alt="" width="873" height="582" style="object-position:46% 50%"></div>
+<div class="info"><h3><a href="piece/swallow-necklace.html">Swallow necklace</a></h3><b class="price">£290</b>
+<dl><div><dt>Metal</dt><dd>9ct rose gold</dd></div><div><dt>Weight</dt><dd>2.2 g</dd></div><div><dt>Chain</dt><dd>Trace chain</dd></div><div><dt>Lengths</dt><dd>40 cm, 45 cm</dd></div></dl></div></article>
+<article class="item" data-id="three-rib-band" data-shape=""><div class="mat"><img src="img/three-rib-band.jpg" alt="" width="1248" height="832" style="object-position:50% 50%"></div>
+<div class="info"><h3><a href="piece/three-rib-band.html">Three-rib band</a></h3><b class="price">£1,240</b>
+<dl><div><dt>Metal</dt><dd>18ct yellow gold</dd></div><div><dt>Weight</dt><dd>5.3 g</dd></div><div><dt>Finish</dt><dd>Hand-finished edges</dd></div><div><dt>Sizes</dt><dd>M, N, O</dd></div></dl></div></article></div></section>
+<section class="upstairs" aria-labelledby="upstairs"><h2 id="upstairs">The workshop is right above the shop. Bring us a loose stone or a ring that no longer fits, and we will tell you the price before you leave it.</h2><p><a class="quiet-btn" href="workshop.html">Repairs, hallmarks and old gold</a></p></section>
+<section class="find" aria-labelledby="come"><div><h2 id="come">Come and see us</h2><p>21 Bellhanger Row, Hockley, Birmingham</p><p><a href="tel:+441214960173">0121 496 0173</a></p><p><a class="quiet-btn" href="visit.html">Book a visit</a></p></div><table class="facts hours"><caption data-open>Tuesday to Saturday, 10am to 5.30pm</caption><tbody><tr data-weekday="1"><th scope="row">Monday</th><td>Closed</td></tr><tr data-weekday="2"><th scope="row">Tuesday</th><td>10am to 5.30pm</td></tr><tr data-weekday="3"><th scope="row">Wednesday</th><td>10am to 5.30pm</td></tr><tr data-weekday="4"><th scope="row">Thursday</th><td>10am to 5.30pm</td></tr><tr data-weekday="5"><th scope="row">Friday</th><td>10am to 5.30pm</td></tr><tr data-weekday="6"><th scope="row">Saturday</th><td>10am to 5.30pm</td></tr><tr data-weekday="0"><th scope="row">Sunday</th><td>Closed</td></tr></tbody></table></section></div>
+<footer><div><p class="logo">Vellamere</p><p>21 Bellhanger Row<br>Hockley, Birmingham</p></div>
+<div><p>Tuesday to Saturday, 10am to 5.30pm</p><p><a href="tel:+441214960173">0121 496 0173</a></p></div>
+<nav aria-label="Foot of the page"><a href="window.html">The window</a><a href="make.html">Make a ring</a><a href="workshop.html">The workshop</a><a href="visit.html">Visit</a><a href="box.html">Your box</a></nav>
+<p class="concept">Concept site by <a href="https://101solutions.dev">101 Solutions</a></p></footer>
+</body></html>

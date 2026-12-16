@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e202d">
+<title>Book a test | Goldstrand (concept site)</title>
+<meta name="description" content="A concept site by 101 Solutions for an invented private DNA testing clinic in London. Not a real clinic.">
+<!-- An invented clinic must not turn up in a health search. -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/goldstrand-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/goldstrand.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/goldstrand.png">
+<link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar" data-tone="night">
+  <a class="brand" href="./" aria-label="Goldstrand, home page">
+    <img src="img/logo.webp" alt="" width="162" height="176">
+    <span>Goldstrand</span>
+  </a>
+  <nav id="menu" aria-label="Main" popover>
+    <a href="tests.html">Tests</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="report.html">Sample report</a>
+    <a href="./#visit">Visit</a>
+  </nav>
+  <a class="btn bar__book" href="book.html" aria-current="page">Book a test</a>
+  <button class="bar__menu" type="button" popovertarget="menu">Menu</button>
+</header>
+
+<main>
+  <section class="booking" data-tone="night">
+    <div class="booking__pick">
+      <h1>Book a test.</h1>
+      <p class="booking__note">This is a concept. Nothing you choose here is sent or stored.</p>
+      <fieldset class="tests"><legend>Which test?</legend><div class="pick"></div></fieldset>
+      <h2 class="when">When should your kit arrive?</h2>
+      <div class="when__grid">
+    <div class="cal">
+      <div class="cal__head">
+        <p aria-live="polite"></p>
+        <button type="button" data-step="-1" aria-label="Previous month"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
+        <button type="button" data-step="1" aria-label="Next month"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg></button>
+      </div>
+      <div class="cal__week" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+      <div class="cal__days"></div>
+    </div>
+    <fieldset class="slots"><legend>Courier window</legend><div></div></fieldset>
+      </div>
+    </div>
+    <aside class="summary" aria-label="Summary">
+      <dl>
+        <div><dt>Test</dt><dd data-sum-test></dd></div>
+        <div><dt>Kit arrives</dt><dd data-sum-day></dd></div>
+        <div><dt>Courier</dt><dd data-sum-slot></dd></div>
+        <div><dt>Results</dt><dd data-sum-results></dd></div>
+        <div><dt>With a clinician</dt><dd data-sum-talk></dd></div>
+        <div><dt>Kit, courier and lab</dt><dd>Included</dd></div>
+        <div class="summary__total"><dt>Total</dt><dd data-total aria-live="polite"></dd></div>
+      </dl>
+      <button class="btn btn--ink" type="button" disabled></button>
+    </aside>
+  </section>
+  <section class="done" data-tone="night" hidden tabindex="-1">
+    <h1></h1>
+    <p class="lede" data-done></p>
+    <p>This is where a real clinic would confirm by email. Goldstrand is a concept, so nothing has been booked, sent or saved.</p>
+    <p class="done__on"><button class="btn" type="button" data-again>Start again</button><a class="more" href="tests.html">Back to the tests</a></p>
+  </section>
+</main>
+
+<footer class="end">
+  <nav aria-label="Footer">
+    <a href="tests.html">Tests</a>
+    <a href="how-it-works.html">How it works</a>
+    <a href="report.html">Sample report</a>
+    <a href="how-it-works.html#privacy">Privacy</a>
+    <a href="how-it-works.html#questions">Questions</a>
+    <a href="./#visit">Visit</a>
+  </nav>
+  <p>Concept site by <a href="https://101solutions.dev/">101 Solutions</a>. Not a real clinic.</p>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

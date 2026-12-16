@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Visit the workshop, Holmwick</title>
+<meta name="description" content="Spokeshave Yard, High Wycombe. Wednesday to Saturday. Come and sit on things.">
+<link rel="icon" href="img/holmwick-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/holmwick-180.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/holmwick-180.png">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cabin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="307" height="275">Holmwick</a>
+  <nav id="menu" popover aria-label="Main"><button class="shut" popovertarget="menu" popovertargetaction="hide">Close</button><a href="shop.html">Shop</a><a href="plan.html">Plan a room</a><a href="made.html">How it is made</a><a href="visit.html" aria-current="page">Visit</a><a href="care.html">Care and returns</a></nav>
+  <a class="basket" href="basket.html">Basket<span data-count></span></a>
+  <button class="menu" popovertarget="menu">Menu</button>
+</header>
+<main id="main">
+<div class="wrap page">
+  <h1>Come and sit on things</h1>
+  <p class="lead">The showroom is the front third of the workshop. It is warm, slightly dusty, and nobody follows you round.</p>
+  <div class="split">
+    <div data-photo="workshop sofa-corner"></div>
+    <div><table class="hours"><caption class="skip">Opening hours</caption><tr><th scope="row">Wednesday to Friday</th><td>10am to 5pm</td></tr><tr><th scope="row">Saturday</th><td>10am to 2pm</td></tr><tr><th scope="row">Sunday to Tuesday</th><td>Closed, making things</td></tr></table>
+      <h2 style="font-size:1.6rem;margin:2rem 0 .6rem">Bring with you</h2><ul><li>The width of your narrowest door.</li><li>A picture of the room as it is, not as it was when you tidied it.</li><li>Whoever sits down hardest.</li></ul>
+      <h2 style="font-size:1.6rem;margin:2rem 0 .6rem">Finding us</h2><p>Spokeshave Yard, High Wycombe ZZ1. Through the brick arch, past the timber rack. There is room for two cars, or for one parked badly.</p></div>
+  </div>
+  <div class="split">
+    <form class="panel" id="visit"><h2>Have something put by the window</h2><p style="margin-top:.5rem">Tell us what you want to try, and it will be there instead of at the back.</p>
+      <label class="field"><span>The piece</span><select id="what"></select></label><label class="field"><span>Day</span><select id="day"></select></label><label class="field"><span>Time</span><select id="hour"></select></label>
+      <button class="go" style="margin-top:1.4rem">Ask for it</button></form>
+    <div class="panel" style="background:var(--mustard)"><h2>Your visit</h2><output id="visit-say" for="what day hour">Nothing arranged yet. You can also just turn up.</output><p>Or ring: <a class="under" href="tel:+441632960147">01632 960147</a></p></div>
+  </div>
+</div>
+</main>
+<noscript><p class="wrap">The shop needs JavaScript. The telephone does not: 01632 960147.</p></noscript>
+<footer class="foot">
+  <div class="cols">
+    <div><a class="tel" href="tel:+441632960147">01632 960147</a><p>Wednesday to Saturday, from ten. If nobody answers, a machine is running. Try again in a minute.</p></div>
+    <address>Holmwick<br>Spokeshave Yard<br>High Wycombe ZZ1</address>
+    <nav aria-label="Foot of the page"><ul><li><a href="shop.html">Shop</a></li><li><a href="plan.html">Plan a room</a></li><li><a href="made.html">How it is made</a></li><li><a href="visit.html">Visit</a></li><li><a href="care.html">Care and returns</a></li></ul></nav>
+  </div>
+  <p class="end">Concept site by 101 Solutions</p>
+</footer>
+<script type="module" src="pages.js"></script>
+</body>
+</html>

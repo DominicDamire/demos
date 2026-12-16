@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>How we travel. Ternhaven</title>
+<meta name="description" content="One minibus, one guide and sixteen people at most. Who comes along, and the questions we get on the phone.">
+<link rel="icon" href="img/ternhaven-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/ternhaven.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/ternhaven.png">
+<link rel="preload" href="fonts/instrument-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="nav paper">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="133" height="176">Tern<i>haven</i></a>
+  <nav aria-label="Main"><a href="trips.html">Trips</a><a href="how-we-travel.html" aria-current="page">How we travel</a><a href="book.html">Book</a></nav>
+  <a class="ask" href="#office">Ask Edinburgh</a>
+</header>
+
+<main class="sheet" id="main">
+  <h1>A small group is whatever fits in one minibus</h1>
+  <section class="ride">
+    <div class="bus"><div id="bus"></div></div>
+    <p class="ask-line">We are <select id="party" aria-label="Number of people"></select></p>
+    <p class="lead" id="seat-line"></p>
+  </section>
+  <section class="rules" aria-label="The rules we keep"><dl>
+        <div><dt>One bus, one table</dt><dd>Sixteen people still fit round one long table, so nobody books for us in shifts.</dd></div>
+        <div><dt>One guide</dt><dd>The same person meets you at departures and says goodbye at arrivals. They planned the trip too.</dd></div>
+        <div><dt>Time off from each other</dt><dd>Every trip has at least one day with nothing in it.</dd></div>
+        <div><dt>If fewer than eight book</dt><dd>We tell you ten weeks before. You change the date or get everything back.</dd></div>
+      </dl></section>
+  <section class="with-pic">
+    <h2>Who comes along</h2>
+    <div class="pic"><img src="img/minibus.webp" alt="A small white minibus on a hairpin bend between terraces of olive trees" width="1248" height="832" loading="lazy"></div>
+    <ul>
+      <li><h3>The guide</h3><p>Planned your trip, meets you at departures and says goodbye at arrivals. The same person all the way.</p></li>
+      <li><h3>The driver</h3><p>Lives where we go and knows which road is shut. Usually the first to find lunch.</p></li>
+      <li><h3>The local guide</h3><p>In the old cities someone who grew up there takes over for a morning.</p></li>
+      <li><h3>The desk in Edinburgh</h3><p>Answers the phone, and has been on the trip you are asking about.</p></li>
+    </ul>
+  </section>
+  <section class="questions" id="questions">
+    <h2>Questions we get on the phone</h2>
+    <div class="qs">
+      <details open><summary>What does the price cover?</summary><p>Flights with one 20 kg bag, transfers, rooms, the guide, the meals listed day by day, and the entrance to everything on the plan. The balloon is in the Cappadocia price. Insurance, other meals, drinks and tips are not.</p></details>
+      <details><summary>I am coming on my own. Do I pay more?</summary><p>The price is for two people sharing. A room of your own is £290 more on every trip. We never put strangers in one room.</p></details>
+      <details><summary>How fit do I need to be?</summary><p>You can walk for two hours on uneven ground with a stop for tea. Madeira has one day of four hours. Anything steep has a car waiting or a shorter way, and nobody minds if you take it.</p></details>
+      <details><summary>Do I need a visa?</summary><p>On a full UK passport you do not need a visa for a short holiday in any country we visit. For Portugal, Spain, Italy and Greece you may need an online travel permit. Rules change, so check the travel advice on gov.uk before you book. We check the expiry date on every passport six weeks before you fly.</p></details>
+      <details><summary>What if the balloon cannot fly?</summary><p>The pilots decide at five in the morning. If it is too windy we try again the next day. If that fails as well, you get £160 each back.</p></details>
+      <details><summary>What if I have to cancel?</summary><p>More than eight weeks before, you lose the £200 deposit. After that it depends on what we can still get back, and we show you the list. This is what travel insurance is for, so buy it the day you book.</p></details>
+      <details><summary>I do not eat meat. Will I manage?</summary><p>Easily, everywhere we go. Tell us when you book and the kitchens will know before you land.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="office" id="office">
+  <div class="ground" aria-hidden="true">
+    <img class="g-balloon" src="img/wide/balloon.webp" alt="" loading="lazy"><img class="g-cliff" src="img/wide/cliff.webp" alt="" loading="lazy">
+  </div>
+  <div class="desk">
+    <h2>Back on the ground</h2>
+    <a class="phone" href="tel:+441314960182">0131 496 0182</a>
+    <p>Monday to Friday, 9am to 5.30pm. The person who answers has been on the trip you are asking about.</p>
+    <address>Ternhaven<br>9 Kittiwake Wynd, Leith<br>Edinburgh EH6</address>
+  </div>
+  <div class="concept"><p>Concept site by 101 Solutions</p><nav aria-label="Foot of the page"><a href="trips.html">Trips</a><a href="how-we-travel.html">How we travel</a><a href="book.html">Book</a></nav></div>
+</footer>
+<script type="module" src="page-how.js"></script>
+</body>
+</html>

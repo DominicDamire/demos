@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Ternhaven. Small-group trips from Edinburgh</title>
+<meta name="description" content="Nine trips in the autumn of 2027, twelve to sixteen people at a time, one guide from the airport to the flight home.">
+<link rel="icon" href="img/ternhaven-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/ternhaven.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/ternhaven.png">
+<link rel="preload" href="fonts/instrument-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#trips">Skip to the trips</a>
+
+<header class="nav">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="133" height="176">Tern<i>haven</i></a>
+  <nav aria-label="Main"><a href="trips.html">Trips</a><a href="how-we-travel.html">How we travel</a><a href="book.html">Book</a></nav>
+  <a class="ask" href="#office">Ask Edinburgh</a>
+</header>
+
+<main>
+<!-- The pictures come out of tools/cut.py, one see-through layer each -->
+<section class="flight" id="top" aria-label="A hot-air balloon lifts off from a cliff at sunrise, rises past rock chimneys and through the clouds">
+  <div class="pin">
+    <div class="layer" data-l="sky"><picture><source media="(orientation:portrait)" srcset="img/tall/sky.webp"><img src="img/wide/sky.webp" alt="" fetchpriority="high"></picture></div>
+    <div class="layer" data-l="mountains"><picture><source media="(orientation:portrait)" srcset="img/tall/mountains.webp"><img src="img/wide/mountains.webp" alt=""></picture></div>
+    <div class="layer" data-l="bank"><picture><source media="(orientation:portrait)" srcset="img/tall/cloudbank.webp"><img src="img/wide/cloudbank.webp" alt=""></picture></div>
+    <div class="layer" data-l="chimneys"><picture><source media="(orientation:portrait)" srcset="img/tall/chimneys.webp"><img src="img/wide/chimneys.webp" alt=""></picture></div>
+    <div class="layer mist" data-l="mist"><picture><source media="(orientation:portrait)" srcset="img/tall/cloud-left.webp"><img src="img/wide/cloud-left.webp" alt=""></picture></div>
+    <h1 class="title" data-l="title">Where to go when <br>summer ends</h1>
+    <div class="layer" data-l="cliff"><picture><source media="(orientation:portrait)" srcset="img/tall/cliff.webp"><img src="img/wide/cliff.webp" alt=""></picture></div>
+    <div class="layer" data-l="balloon"><picture><source media="(orientation:portrait)" srcset="img/tall/balloon.webp"><img src="img/wide/balloon.webp" alt=""></picture></div>
+    <p class="hint" data-l="hint">Scroll to lift off</p>
+    <div class="fog" data-l="fog"></div>
+    <div class="layer near" data-l="near-a"><picture><source media="(orientation:portrait)" srcset="img/tall/cloud-left.webp"><img src="img/wide/cloud-left.webp" alt=""></picture></div>
+    <div class="layer near" data-l="near-b"><picture><source media="(orientation:portrait)" srcset="img/tall/cloud-right.webp"><img src="img/wide/cloud-right.webp" alt=""></picture></div>
+    <div class="layer near flip" data-l="near-c"><picture><source media="(orientation:portrait)" srcset="img/tall/cloud-left.webp"><img src="img/wide/cloud-left.webp" alt=""></picture></div>
+    <div class="foot" data-l="foot"></div>
+    <p class="second" data-l="second">Sixteen people at most, <br>and one guide all the way.</p>
+  </div>
+</section>
+
+<div class="page">
+  <section class="say" id="trips" aria-label="Find a trip">
+    <p class="ask-line">Flying from <select id="from" aria-label="Airport"></select>, leaving in <select id="month" aria-label="Month"></select>, for <select id="party" aria-label="Number of people"></select></p>
+    <p class="lead">We run nine trips in the autumn of 2027. We plan each one ourselves from Edinburgh, and one of us comes along, from the airport to the flight home.</p>
+  </section>
+  <section class="picks" id="picks" aria-label="Three of our trips"></section>
+  <p class="all"><a class="go" id="all" href="trips.html">See all nine trips</a></p>
+
+  <section class="group">
+    <div class="bus"><div id="bus"></div><p id="seat-line"></p></div>
+    <div class="why">
+      <h2>A small group is whatever fits in one minibus</h2>
+      <p class="lead">Sixteen people still fit round one long table, so nobody books for us in shifts.</p>
+      <a class="under" href="how-we-travel.html">How we travel</a>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="office" id="office">
+  <div class="ground" aria-hidden="true">
+    <img class="g-balloon" src="img/wide/balloon.webp" alt="" loading="lazy"><img class="g-cliff" src="img/wide/cliff.webp" alt="" loading="lazy">
+  </div>
+  <div class="desk">
+    <h2>Back on the ground</h2>
+    <a class="phone" href="tel:+441314960182">0131 496 0182</a>
+    <p>Monday to Friday, 9am to 5.30pm. The person who answers has been on the trip you are asking about.</p>
+    <address>Ternhaven<br>9 Kittiwake Wynd, Leith<br>Edinburgh EH6</address>
+  </div>
+  <div class="concept"><p>Concept site by 101 Solutions</p><nav aria-label="Foot of the page"><a href="trips.html">Trips</a><a href="how-we-travel.html">How we travel</a><a href="book.html">Book</a></nav></div>
+</footer>
+<script type="module" src="page-home.js"></script>
+</body>
+</html>

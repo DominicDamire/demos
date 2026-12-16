@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Your basket, Holmwick</title>
+<meta name="description" content="What you have chosen, what it costs and when it would arrive.">
+<link rel="icon" href="img/holmwick-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/holmwick-180.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/holmwick-180.png">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cabin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="307" height="275">Holmwick</a>
+  <nav id="menu" popover aria-label="Main"><button class="shut" popovertarget="menu" popovertargetaction="hide">Close</button><a href="shop.html">Shop</a><a href="plan.html">Plan a room</a><a href="made.html">How it is made</a><a href="visit.html">Visit</a><a href="care.html">Care and returns</a></nav>
+  <a class="basket" href="basket.html" aria-current="page">Basket<span data-count></span></a>
+  <button class="menu" popovertarget="menu">Menu</button>
+</header>
+<main id="main">
+<div class="wrap page">
+  <h1>Your basket</h1>
+  <div id="empty" hidden><p class="lead" style="margin-top:1rem">Empty. Like the room, at the start.</p><div class="row"><a class="go" href="shop.html">To the shop</a><a class="plain" href="plan.html">Plan a room</a></div></div>
+  <div class="till">
+    <div><ul class="lines"></ul>
+      <h2 style="margin-top:2.6rem">Where should we bring it?</h2>
+      <p class="concept" style="margin-top:1rem">This is a concept site. Nothing is sent and nothing is charged.</p>
+      <form class="form" novalidate>
+        <label><span>Name</span><input name="name" autocomplete="name" aria-describedby="e-name"><small class="err" id="e-name"></small></label>
+        <label><span>Email</span><input name="email" type="email" autocomplete="email" aria-describedby="e-email"><small class="err" id="e-email"></small></label>
+        <label class="all"><span>Street and number</span><input name="street" autocomplete="street-address" aria-describedby="e-street"><small class="err" id="e-street"></small></label>
+        <label><span>Town</span><input name="town" autocomplete="address-level2" aria-describedby="e-town"><small class="err" id="e-town"></small></label>
+        <label><span>Postcode</span><input name="postcode" autocomplete="postal-code" aria-describedby="e-postcode van-say"><small class="err" id="e-postcode"></small></label>
+        <label class="all"><span>Anything the van should know</span><textarea name="note" rows="3" placeholder="A narrow hall, a low beam, a dog"></textarea></label>
+        <div class="all"><button class="go">Place the order</button></div>
+      </form>
+    </div>
+    <aside aria-label="What it comes to"><h2 style="font-size:1.6rem">What it comes to</h2><dl><div><dt>Furniture</dt><dd class="num" id="goods"></dd></div><div><dt>Delivery</dt><dd class="num" id="van"></dd></div></dl><p class="quiet" id="van-say" style="margin:.6rem 0 1.2rem"></p><p class="sum"><span>Total</span><b class="num" id="all" aria-live="polite"></b></p><p id="week" style="margin-top:1rem"></p></aside>
+  </div>
+</div>
+</main>
+<noscript><p class="wrap">The shop needs JavaScript. The telephone does not: 01632 960147.</p></noscript>
+<footer class="foot">
+  <div class="cols">
+    <div><a class="tel" href="tel:+441632960147">01632 960147</a><p>Wednesday to Saturday, from ten. If nobody answers, a machine is running. Try again in a minute.</p></div>
+    <address>Holmwick<br>Spokeshave Yard<br>High Wycombe ZZ1</address>
+    <nav aria-label="Foot of the page"><ul><li><a href="shop.html">Shop</a></li><li><a href="plan.html">Plan a room</a></li><li><a href="made.html">How it is made</a></li><li><a href="visit.html">Visit</a></li><li><a href="care.html">Care and returns</a></li></ul></nav>
+  </div>
+  <p class="end">Concept site by 101 Solutions</p>
+</footer>
+<script type="module" src="pages.js"></script>
+</body>
+</html>

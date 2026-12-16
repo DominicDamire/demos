@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Holmwick</title>
+<meta name="description" content="Choose the cloth or wood and the size, see the measurements, and check it against your door.">
+<link rel="icon" href="img/holmwick-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="img/holmwick-180.png" type="image/png" sizes="180x180">
+<link rel="apple-touch-icon" href="img/holmwick-180.png">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cabin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="logo" href="index.html"><img src="img/logo.webp" alt="" width="307" height="275">Holmwick</a>
+  <nav id="menu" popover aria-label="Main"><button class="shut" popovertarget="menu" popovertargetaction="hide">Close</button><a href="shop.html">Shop</a><a href="plan.html">Plan a room</a><a href="made.html">How it is made</a><a href="visit.html">Visit</a><a href="care.html">Care and returns</a></nav>
+  <a class="basket" href="basket.html">Basket<span data-count></span></a>
+  <button class="menu" popovertarget="menu">Menu</button>
+</header>
+<main id="main">
+<div class="wrap">
+  <div class="item"><div class="show"></div><div class="pick"></div></div>
+  <div class="facts">
+    <div><h2>How big it is</h2><div class="plan"></div><p id="dims" style="margin-top:.8rem"></p></div>
+    <div><h2>Will it go through my door?</h2>
+      <div class="through"><div><label class="field"><span>Width of my narrowest door, in cm</span><input type="number" id="door" min="50" max="120" step="1" inputmode="numeric"></label><output id="fits" for="door"></output></div><div id="door-pic"></div></div>
+    </div>
+    <div><h2>What it is made of</h2><p class="facts-made"></p><p style="margin-top:.8rem"><a class="under" href="made.html">See a sofa come apart</a></p></div>
+    <div><h2>How it gets to you</h2><p>Two people bring it, carry it in, put on the legs and take the packaging away. £75 anywhere on the mainland, free if your postcode starts with HP. Lamps, rugs and plants go for £12.</p><p style="margin-top:.8rem"><a class="under" href="care.html#returns">If you change your mind</a></p></div>
+  </div>
+  <section class="page"><h2>From the same room</h2><div class="three"></div></section>
+</div>
+</main>
+<noscript><p class="wrap">The shop needs JavaScript. The telephone does not: 01632 960147.</p></noscript>
+<footer class="foot">
+  <div class="cols">
+    <div><a class="tel" href="tel:+441632960147">01632 960147</a><p>Wednesday to Saturday, from ten. If nobody answers, a machine is running. Try again in a minute.</p></div>
+    <address>Holmwick<br>Spokeshave Yard<br>High Wycombe ZZ1</address>
+    <nav aria-label="Foot of the page"><ul><li><a href="shop.html">Shop</a></li><li><a href="plan.html">Plan a room</a></li><li><a href="made.html">How it is made</a></li><li><a href="visit.html">Visit</a></li><li><a href="care.html">Care and returns</a></li></ul></nav>
+  </div>
+  <p class="end">Concept site by 101 Solutions</p>
+</footer>
+<script type="module" src="pages.js"></script>
+</body>
+</html>
