@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Tumblepaw | Mobile dog grooming in Demoford (concept website)</title>
-<meta name="description" content="Concept website by 101 Solutions. Tumblepaw is an invented mobile dog groomer in an invented town.">
-<meta name="theme-color" content="#2e1e45">
+<title>Tumblepaw | Mobile Dog Grooming in Demoford (concept website)</title>
+<meta name="description" content="A website design prototype for Tumblepaw, an invented mobile dog-grooming service covering Demoford and surrounding areas. Concept by 101 Solutions.">
+<meta name="theme-color" content="#5B3A8E">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,200 +16,207 @@
 <body>
 <svg hidden>
   <symbol id="mark" viewBox="0 0 48 48"><g fill="currentColor"><path d="M19 23.5c5.6-2.6 12.6.4 15 6.2 1.9 4.7-.2 9.1-4.6 10-3 .6-4.7-.7-7.4-.3-2.8.4-3.9 2.3-6.9 2.1-4.5-.3-7.2-4.4-5.9-9.2 1-3.9 5.3-7 9.8-8.8z"/><ellipse cx="8.2" cy="22.6" rx="4" ry="5.3" transform="rotate(-38 8.2 22.6)"/><ellipse cx="16.4" cy="13.6" rx="4.2" ry="5.7" transform="rotate(-18 16.4 13.6)"/><ellipse cx="28" cy="13" rx="4.2" ry="5.7" transform="rotate(10 28 13)"/></g><ellipse class="toe" cx="40" cy="19.5" rx="4.2" ry="5.7" transform="rotate(44 40 19.5)"/></symbol>
-  <symbol id="phone" viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></symbol>
-  <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></symbol>
-  <symbol id="home" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7v8.5H4z"/><path d="M10 19.5v-5h4v5"/></symbol>
-  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20z"/></symbol>
-  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.3l3.3 2"/></symbol>
-  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.2a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.5"/></symbol>
-  <symbol id="tick" viewBox="0 0 24 24"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></symbol>
-  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-5.5-5.5L19 12l-5.5 5.5"/></symbol>
 </svg>
 
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#top">Skip to content</a>
 <p class="strip">Concept website by 101 Solutions. Tumblepaw is an invented business.</p>
 
 <header class="site-header">
-  <a class="brand" href="#main" aria-label="Tumblepaw, back to top"><svg aria-hidden="true"><use href="#mark"/></svg><span><b>Tumblepaw</b><small>Mobile groomers</small></span></a>
-  <nav class="nav" aria-label="Main">
-    <a href="#services">Services</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#coverage">Coverage</a>
-  </nav>
-  <button class="phone-link" type="button" data-note="call">01632 960147</button>
-  <button class="btn btn-small" type="button" data-note="book">Request a booking</button>
-  <button class="menu-btn" type="button" popovertarget="menu" aria-label="Menu"><i></i><i></i><i></i></button>
-  <nav id="menu" class="menu" popover aria-label="Phone menu">
-    <a href="#services">Services</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#coverage">Coverage</a>
-    <button class="btn" type="button" data-note="book">Request a booking</button>
-  </nav>
+  <a class="brand" href="#top" aria-label="Tumblepaw home"><svg aria-hidden="true"><use href="#mark"/></svg><span><b>Tumblepaw</b><small>Mobile groomers</small></span></a>
+  <nav class="desktop-nav" aria-label="Main navigation"><a href="#services">Services</a><a href="#results">Results</a><a href="#about">About</a><a href="#area">Coverage</a></nav>
+  <div class="header-actions">
+    <button class="phone-link" type="button" data-note="call">01632 960147</button>
+    <a class="button button-small" href="#book">Request a booking</a>
+  </div>
+  <div class="mobile-menu">
+    <button type="button" popovertarget="menu" aria-label="Open navigation"><span></span><span></span><span></span></button>
+    <nav id="menu" popover aria-label="Mobile navigation"><a href="#services">Services</a><a href="#results">Results</a><a href="#about">About</a><a href="#area">Coverage</a><button type="button" data-note="call">Call 01632 960147</button></nav>
+  </div>
 </header>
 
-<main id="main" tabindex="-1">
+<main id="top" tabindex="-1">
 <section class="hero">
-  <div class="hero-text">
-    <p class="eyebrow"><span>Mobile dog grooming</span> Demoford &amp; nearby villages</p>
-    <h1>A gentler groom. <em>Parked at your&nbsp;door.</em></h1>
-    <p class="lead">One dog, one groomer and a warm van with everything on board. Your dog stays close to home, and you get your afternoon back.</p>
-    <div class="actions">
-      <button class="btn" type="button" data-note="call"><svg class="ico" aria-hidden="true"><use href="#phone"/></svg>Call to book</button>
-      <button class="btn btn-ghost" type="button" data-note="email">Email an enquiry<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+  <div class="hero-wash hero-wash-one"></div>
+  <div class="hero-wash hero-wash-two"></div>
+  <div class="hero-copy">
+    <p class="eyebrow"><span>Mobile dog grooming</span> Demoford &amp; surrounding areas</p>
+    <h1>A calmer groom.<br><em>Right outside home.</em></h1>
+    <p class="hero-intro">Professional one-to-one grooming in a fully equipped mobile salon. A quieter, familiar experience for your dog and an easier day for you.</p>
+    <div class="hero-actions">
+      <button class="button" type="button" data-note="call"><span class="icon" aria-hidden="true">☎&#xFE0E;</span> Call to book</button>
+      <button class="button button-ghost" type="button" data-note="email">Email an enquiry <span aria-hidden="true">→</span></button>
     </div>
-    <ul class="ticks">
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>One dog at a time</li>
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>No cages</li>
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>No queue</li>
-    </ul>
+    <div class="hero-proof"><span><b>✓</b> Established 2014</span><span><b>✓</b> City &amp; Guilds Level 3</span><span><b>✓</b> Fully insured</span></div>
   </div>
-  <div class="hero-art">
-    <i class="ring ring-a"></i><i class="ring ring-b"></i>
-    <figure class="hero-photo"><img src="img/hero.webp" width="1000" height="1000" alt="A small white dog, freshly groomed, smiling up at the camera in an orange collar and bow" fetchpriority="high"></figure>
-    <i class="dots dots-a"></i><i class="dots dots-b"></i>
-    <p class="badge">Fresh<br>from<br>the van</p>
+  <div class="hero-visual">
+    <div class="hero-orbit orbit-one"></div>
+    <div class="hero-orbit orbit-two"></div>
+    <figure class="hero-photo"><img src="img/westie-fresh-groom.webp" width="640" height="640" fetchpriority="high" alt="Freshly groomed West Highland terrier photographed by Tumblepaw"></figure>
+    <span class="hero-badge">Fresh from<br>the van</span>
+    <span class="paw-spark paw-spark-one" aria-hidden="true">●</span>
+    <span class="paw-spark paw-spark-two" aria-hidden="true">●</span>
   </div>
 </section>
 
-<section class="quick" aria-label="At a glance">
-  <ul>
-    <li><svg class="ico" aria-hidden="true"><use href="#home"/></svg><span><b>At your door</b>The salon drives to you</span></li>
-    <li><svg class="ico" aria-hidden="true"><use href="#heart"/></svg><span><b>One dog at a time</b>Calm, full attention</span></li>
-    <li><svg class="ico" aria-hidden="true"><use href="#clock"/></svg><span><b>Never rushed</b>Breaks when they want one</span></li>
-    <li><svg class="ico" aria-hidden="true"><use href="#pin"/></svg><span><b>Demoford based</b>Postcodes DM1 to DM6</span></li>
-  </ul>
+<section class="quick-trust" aria-label="At a glance">
+  <div><span class="icon" aria-hidden="true">⌂&#xFE0E;</span><span><strong>At your door</strong>Mobile salon service</span></div>
+  <div><span class="icon" aria-hidden="true">♡&#xFE0E;</span><span><strong>One dog at a time</strong>Calm, focused attention</span></div>
+  <div><span class="icon" aria-hidden="true">✦&#xFE0E;</span><span><strong>Qualified care</strong>Level 3 distinction</span></div>
+  <div><span class="icon" aria-hidden="true">◌&#xFE0E;</span><span><strong>Demoford based</strong>Most DM postcodes</span></div>
 </section>
 
-<section class="services" id="services">
-  <div class="head">
-    <p class="eyebrow">Simple, unhurried care</p>
-    <h2>Find the right groom <em>for their coat</em></h2>
-    <p>Count the paws. One paw is a quick freshen-up, four paws is a coat that needs real time. We settle the details with you before we start.</p>
+<section class="section services" id="services">
+  <div class="section-heading centered">
+    <p class="eyebrow">Simple, tailored care</p>
+    <h2>Choose the right groom<br><em>for their coat</em></h2>
+    <p>Every dog is different. Tumblepaw's paw-based service guide makes it easy to start the conversation; the right treatment is confirmed before the appointment.</p>
   </div>
-  <div class="cards">
-    <article><p class="paws" data-n="1"><span class="sr">One paw out of four</span></p><span class="num" aria-hidden="true">01</span><h3>Wash &amp; fluff</h3><p>A warm wash, a proper dry and a full brush-out. We check nails, pads and ears while we are there.</p><strong>Good between full grooms</strong></article>
-    <article><p class="paws" data-n="2"><span class="sr">Two paws out of four</span></p><span class="num" aria-hidden="true">02</span><h3>Wash &amp; tidy</h3><p>The wash and fluff, plus a light trim around the eyes, feet and tail so everything looks neat again.</p><strong>Keeps a trim in shape</strong></article>
-    <article><p class="paws" data-n="3"><span class="sr">Three paws out of four</span></p><span class="num" aria-hidden="true">03</span><h3>The full tumble</h3><p>Nose to tail: wash, dry, clip and scissor finish, shaped around your dog and how you both live.</p><strong>Our most complete visit</strong></article>
-    <article><p class="paws" data-n="4"><span class="sr">Four paws out of four</span></p><span class="num" aria-hidden="true">04</span><h3>Hand finish</h3><p>Slow, careful work for wire, curly and show coats. We talk it through before we book it in.</p><strong>For coats that need more time</strong></article>
+  <div class="service-grid">
+    <article class="service-card">
+      <div class="paw-row" role="img" aria-label="1 paw service"><span class="paw active">●</span><span class="paw">●</span><span class="paw">●</span><span class="paw">●</span></div>
+      <span class="service-number" aria-hidden="true">01</span>
+      <h3>Bath &amp; freshen up</h3>
+      <p>A thorough hydrobath, blow-dry and brush-out, with nails, pads, ears and glands checked as required.</p>
+      <strong>Ideal between full grooms</strong>
+    </article>
+    <article class="service-card">
+      <div class="paw-row" role="img" aria-label="2 paw service"><span class="paw active">●</span><span class="paw active">●</span><span class="paw">●</span><span class="paw">●</span></div>
+      <span class="service-number" aria-hidden="true">02</span>
+      <h3>Bath &amp; tidy</h3>
+      <p>Everything in the freshen-up service, plus a one-length clip or a small tidy around the face and feet.</p>
+      <strong>For neat, practical upkeep</strong>
+    </article>
+    <article class="service-card">
+      <div class="paw-row" role="img" aria-label="3 paw service"><span class="paw active">●</span><span class="paw active">●</span><span class="paw active">●</span><span class="paw">●</span></div>
+      <span class="service-number" aria-hidden="true">03</span>
+      <h3>Full groom</h3>
+      <p>A complete groom finished with clipping or scissoring to suit your dog, their coat and your routine.</p>
+      <strong>The full Tumblepaw treatment</strong>
+    </article>
+    <article class="service-card">
+      <div class="paw-row" role="img" aria-label="4 paw service"><span class="paw active">●</span><span class="paw active">●</span><span class="paw active">●</span><span class="paw active">●</span></div>
+      <span class="service-number" aria-hidden="true">04</span>
+      <h3>Specialist finish</h3>
+      <p>A tailored appointment for hand stripping or more detailed scissor work, discussed before the groom.</p>
+      <strong>For coats needing extra care</strong>
+    </article>
   </div>
-  <p class="after">Knots can be worked out on the same visit. There is no price list, because size, coat and time all change the quote.</p>
+  <p class="service-footnote">De-matting and ear care are also available where appropriate. Prices are quoted directly because coat, condition and time required vary by dog.</p>
 </section>
 
-<section class="gallery" id="gallery">
-  <div class="gallery-head">
-    <div><p class="eyebrow">On the table</p><h2>Soft coats. <em>Bright eyes.</em></h2></div>
-    <div><p>Silk, curls, wire and fluff all want different brushes and a different pace. These dogs are stock-photo models, not customers, but they show the idea nicely.</p><a class="line-link" href="#services">Match a coat to a groom<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a></div>
+<section class="results" id="results">
+  <div class="results-intro">
+    <div><p class="eyebrow eyebrow-light">Real Tumblepaw clients</p><h2>Good grooms.<br><em>Happy faces.</em></h2></div>
+    <div><p>Every photograph below comes from a real mobile salon. No stock dogs, invented transformations or unrelated salon imagery.</p><button class="text-link light" type="button" data-note="social">See the official photo page <span>↗</span></button></div>
   </div>
-  <div class="wall">
-    <figure><img src="img/wall-spaniel.webp" width="1100" height="879" loading="lazy" alt="A red spaniel having its ear brushed"><figcaption>Brush and blow-dry <b>Silky coat</b></figcaption></figure>
-    <figure><img src="img/wall-terrier.webp" width="800" height="553" loading="lazy" alt="A golden terrier leaning over the side of a white bath"><figcaption>Bath day <b>Fine coat</b></figcaption></figure>
-    <figure><img src="img/wall-shihtzu.webp" width="900" height="481" loading="lazy" alt="A Shih Tzu standing on a grooming table"><figcaption>Fresh trim <b>Long coat</b></figcaption></figure>
-    <figure><img src="img/wall-poodle.webp" width="800" height="533" loading="lazy" alt="A grey poodle in a soft ear wrap being dried with a hose dryer"><figcaption>Ears wrapped <b>Curly coat</b></figcaption></figure>
-    <figure><img src="img/wall-bath.webp" width="900" height="472" loading="lazy" alt="A wet tan puppy in a white bath, held on a purple lead"><figcaption>First wash <b>Puppy coat</b></figcaption></figure>
-    <figure><img src="img/wall-tools.webp" width="1400" height="770" loading="lazy" alt="A comb, clippers and two pairs of scissors on a grooming mat"><figcaption>Right tool, right coat <b>The kit</b></figcaption></figure>
-    <figure><img src="img/wall-pair.webp" width="1100" height="616" loading="lazy" alt="Two small grey poodles side by side"><figcaption>Better together <b>Curly coat</b></figcaption></figure>
+  <div class="gallery-grid">
+    <button class="gallery-card gallery-1" type="button" data-note="source"><img src="img/westie-fresh-groom.webp" width="640" height="640" loading="lazy" alt="Freshly groomed white West Highland terrier in the Tumblepaw mobile salon"><span>Freshly finished<b>View source ↗</b></span></button>
+    <button class="gallery-card gallery-2" type="button" data-note="source"><img src="img/puppy-fresh-groom.webp" width="640" height="421" loading="lazy" alt="Small black and tan puppy after grooming on the purple Tumblepaw table"><span>Puppy tidy<b>View source ↗</b></span></button>
+    <button class="gallery-card gallery-3" type="button" data-note="source"><img src="img/brown-dog-grooming-table.webp" width="640" height="640" loading="lazy" alt="Large brown dog standing calmly on the Tumblepaw grooming table"><span>A calm visit<b>View source ↗</b></span></button>
+    <button class="gallery-card gallery-4" type="button" data-note="source"><img src="img/black-poodle-fresh-groom.webp" width="512" height="640" loading="lazy" alt="Black poodle with a freshly shaped coat after grooming"><span>Fresh shape<b>View source ↗</b></span></button>
+    <button class="gallery-card gallery-5" type="button" data-note="source"><img src="img/brown-poodle-fresh-groom.webp" width="640" height="640" loading="lazy" alt="Brown poodle with a carefully styled groom"><span>Detailed finish<b>View source ↗</b></span></button>
+    <button class="gallery-card gallery-6" type="button" data-note="source"><img src="img/real-before-after.webp" width="512" height="640" loading="lazy" alt="Tumblepaw's genuine two-photo before and after grooming comparison"><span>Real before &amp; after<b>View source ↗</b></span></button>
   </div>
 </section>
 
-<section class="van">
-  <div class="van-text">
+<section class="section salon-section">
+  <div class="salon-copy">
     <p class="eyebrow">A salon that comes to you</p>
-    <h2>Everything on&nbsp;board. <em>No waiting room.</em></h2>
-    <p>The bath, the table and the dryers all arrive together and park outside. There is no car ride to dread, no strange dogs to meet and nobody waiting in line.</p>
-    <ul>
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>Warm water and power on board</li>
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>Low bath and a non-slip table</li>
-      <li><svg class="ico" aria-hidden="true"><use href="#tick"/></svg>One groomer from start to finish</li>
-    </ul>
-    <button class="line-link" type="button" data-note="book">Ask about a visit<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+    <h2>Everything needed.<br><em>Nothing stressful.</em></h2>
+    <p>Tumblepaw is a purpose-built mobile grooming salon. The hydrobath, grooming table and professional workspace arrive at your home, so there is no car journey or busy salon waiting room.</p>
+    <ul class="check-list"><li><span>✓</span> Self-contained professional grooming space</li><li><span>✓</span> Hydrobath and dedicated grooming table</li><li><span>✓</span> One-to-one attention throughout the visit</li></ul>
+    <a class="text-link" href="#book">Ask about an appointment <span>→</span></a>
   </div>
-  <div class="stack">
-    <figure><img src="img/van-room.webp" width="1000" height="1131" loading="lazy" alt="A brown poodle sitting in a bright white wash space with leads on a rail"><figcaption>Room to wash, dry and trim</figcaption></figure>
-    <figure><img src="img/van-bath.webp" width="800" height="665" loading="lazy" alt="A soapy dog being washed in a steel bath"></figure>
-    <figure><img src="img/van-table.webp" width="800" height="752" loading="lazy" alt="A small terrier on a grooming table, about to be clipped"></figure>
+  <div class="salon-gallery">
+    <figure class="salon-main"><img src="img/grooming-table-interior.webp" width="1200" height="1600" loading="lazy" alt="Inside the official Tumblepaw mobile grooming salon"><figcaption>Purpose-built mobile salon</figcaption></figure>
+    <figure><img src="img/hydrobath.webp" width="528" height="582" loading="lazy" alt="Tumblepaw's built-in hydrobath"></figure>
+    <figure><img src="img/grooming-area.webp" width="1080" height="1349" loading="lazy" alt="Tumblepaw's professional grooming table and work area"></figure>
   </div>
 </section>
 
-<section class="team" id="about">
-  <div class="team-photo"><img src="img/team.webp" width="1300" height="1300" loading="lazy" alt="Hands trimming a fluffy white puppy with scissors"><p class="badge"><small>Only</small>1 dog<small>At a time</small></p></div>
-  <div class="team-text">
-    <p class="eyebrow">Meet the team</p>
-    <h2>Small team. <em>Big dog people.</em></h2>
-    <p>Tumblepaw is a made-up team of three: two groomers and one person on the phone who remembers every dog by name.</p>
-    <p>We work slowly, talk quietly and stop for a biscuit whenever someone asks for one. You get the same groomer each time, because dogs remember who was kind to them.</p>
-    <ul>
-      <li><b>Familiar face</b>The same groomer each visit</li>
-      <li><b>Quiet kit</b>Gentle dryers, soft voices</li>
-      <li><b>Biscuit breaks</b>As many as it takes</li>
-    </ul>
+<section class="about-section" id="about">
+  <div class="about-photo-wrap">
+    <figure class="about-photo"><img src="img/mobile-salon-van.webp" width="1300" height="1573" loading="lazy" alt="The Tumblepaw mobile grooming salon with its side door open and the grooming table inside"></figure>
+    <div class="about-stamp"><strong>Since</strong><span>2014</span><small>Demoford</small></div>
+  </div>
+  <div class="about-copy">
+    <p class="eyebrow eyebrow-light">Meet your groomer</p>
+    <h2>Hi, I'm Nell.<br><em>Dogs are my thing.</em></h2>
+    <p>Tumblepaw was founded by Nell in 2014 to offer local dogs a professional groom without the bustle of a traditional salon.</p>
+    <p>Her qualifications include a City &amp; Guilds Level 3 dog-grooming qualification with distinction and a National Diploma in Animal Management.</p>
+    <div class="credential-grid"><span><b>Level 3</b>City &amp; Guilds distinction</span><span><b>Fully insured</b>Professional mobile service</span><span><b>CRB checked</b>Publicly stated by Tumblepaw</span></div>
   </div>
 </section>
 
-<section class="visit" id="visit">
-  <div class="head">
-    <p class="eyebrow">No drop-off, no pick-up</p>
-    <h2>How a visit goes <em>in three steps</em></h2>
-    <p>Here is the whole thing, from the first message to the last biscuit. You can stay and watch, or put the kettle on.</p>
+<section class="section reassurance">
+  <div class="section-heading centered">
+    <p class="eyebrow">Proof, not promises</p>
+    <h2>Trusted locally<br><em>for over a decade</em></h2>
+    <p>Tumblepaw's public business profile would include recommendations from local clients. This prototype opens a demo note rather than reproducing or inventing review text.</p>
   </div>
-  <div class="visit-card">
-    <img src="img/steps.webp" width="800" height="882" loading="lazy" alt="A groomer holding a dog's paw, ready to trim its nails">
-    <div>
-      <ol>
-        <li><h3>Tell us about your dog</h3><p>Breed, age, coat and anything that makes them nervous.</p></li>
-        <li><h3>We park outside</h3><p>A slow hello first. Then the wash, the dry and the trim.</p></li>
-        <li><h3>Back through your door</h3><p>Clean, dry and home again, with a note on what we did.</p></li>
-      </ol>
-      <button class="btn btn-dark" type="button" data-note="book">Plan a visit<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+  <div class="reassurance-card">
+    <div class="reassurance-image"><img src="img/hands-grooming-dog.webp" width="512" height="488" loading="lazy" alt="Nell grooming a dog inside the Tumblepaw mobile salon"></div>
+    <div class="reassurance-copy">
+      <span class="quote-mark" aria-hidden="true">“</span>
+      <p>See independent public recommendations and the business listing.</p>
+      <button class="button button-dark" type="button" data-note="reviews">View recommendations ↗</button>
+      <small>External source: none, this is a demo</small>
     </div>
   </div>
 </section>
 
-<section class="cta">
-  <div class="cta-photos">
-    <img src="img/cta-tub.webp" width="900" height="1891" loading="lazy" alt="A brown and white collie standing up in a roll-top bath">
-    <img src="img/cta-puppy.webp" width="800" height="998" loading="lazy" alt="A damp little puppy held in two hands">
-    <img src="img/cta-brush.webp" width="800" height="1000" loading="lazy" alt="A big white shaggy dog lying down while it is brushed">
+<section class="booking-section" id="book">
+  <div class="booking-photo-strip" aria-hidden="true">
+    <img src="img/small-dog-hydrobath.webp" width="640" height="640" loading="lazy" alt="">
+    <img src="img/black-dog-hydrobath.webp" width="640" height="516" loading="lazy" alt="">
+    <img src="img/mobile-grooming-interior.webp" width="512" height="640" loading="lazy" alt="">
   </div>
-  <div class="cta-text">
-    <p class="eyebrow">Is it bath day yet?</p>
-    <h2>Tell us about <em>your dog.</em></h2>
-    <p>Start with your village, your dog's breed and the kind of groom you have in mind. We take it from there.</p>
-    <div class="actions">
-      <button class="btn" type="button" data-note="call"><svg class="ico" aria-hidden="true"><use href="#phone"/></svg>01632 960147</button>
-      <button class="btn btn-line" type="button" data-note="email">Email Tumblepaw</button>
+  <div class="booking-content">
+    <p class="eyebrow">Ready for a fresher coat?</p>
+    <h2>Tell Nell about<br><em>your dog.</em></h2>
+    <p>Appointments are arranged directly by phone or email. Share your postcode, your dog's breed and the kind of groom you have in mind.</p>
+    <div class="booking-actions">
+      <button class="button" type="button" data-note="call"><span class="icon" aria-hidden="true">☎&#xFE0E;</span> 01632 960147</button>
+      <button class="button button-cream" type="button" data-note="email">Email Tumblepaw</button>
     </div>
-    <small>This is a demo, so both buttons open a short note instead.</small>
+    <small>No online form is shown because this is a non-operational sales prototype.</small>
   </div>
 </section>
 
-<section class="area" id="coverage">
+<section class="section area-section" id="area">
   <div class="area-card">
-    <div class="area-photo"><img src="img/area-van.webp" width="1240" height="1370" loading="lazy" alt="A white van with a purple stripe and the Tumblepaw name on its door, parked under trees">
-      <p><svg class="ico" aria-hidden="true"><use href="#home"/></svg><span><b>The salon comes to you</b>All we need is a parking space</span></p></div>
-    <div class="area-text">
-      <p class="eyebrow">Around Demoford</p>
-      <h2>Your street, <em>our parking spot</em></h2>
-      <p>We cover Demoford and the villages around it: Little Fetching, Biscuit Green, Upper Wagley, Muddlecombe and Nether Paw.</p>
-      <p class="ask"><svg class="ico" aria-hidden="true"><use href="#pin"/></svg><span><b>Not sure if you're covered?</b>If your postcode starts with DM1 to DM6, you are.</span></p>
-      <button class="btn btn-dark" type="button" data-note="postcode">Check your postcode</button>
+    <div class="mobile-coverage-visual">
+      <img src="img/mobile-salon-van.webp" width="1300" height="1573" loading="lazy" alt="The Tumblepaw mobile grooming salon parked under trees">
+      <div class="mobile-coverage-badge"><span class="icon" aria-hidden="true">⌂&#xFE0E;</span><span><strong>The salon comes to you</strong>No fixed grooming location</span></div>
+    </div>
+    <div class="area-copy">
+      <p class="eyebrow">Mobile across the local area</p>
+      <h2>Professional grooming,<br><em>right outside your home</em></h2>
+      <p>Tumblepaw's mobile service covers most DM postcodes, with some DM5 and DM6 areas also considered.</p>
+      <p class="area-note"><span class="icon" aria-hidden="true">⌖&#xFE0E;</span><span><strong>Not sure if you're covered?</strong>Call or email with your postcode and Nell can confirm availability.</span></p>
+      <button class="button button-dark" type="button" data-note="postcode">Check your postcode</button>
     </div>
   </div>
 </section>
 </main>
 
 <footer>
-  <div class="foot">
-    <div><a class="brand" href="#main" aria-label="Tumblepaw, back to top"><svg aria-hidden="true"><use href="#mark"/></svg><span><b>Tumblepaw</b><small>Mobile groomers</small></span></a><p>Gentle mobile dog grooming for Demoford and the villages around it.</p></div>
-    <nav aria-label="Footer"><h2>Explore</h2><a href="#services">Services</a><a href="#gallery">Gallery</a><a href="#about">About</a><a href="#coverage">Coverage</a></nav>
-    <div><h2>Contact</h2><button type="button" data-note="call">01632 960147</button><button type="button" data-note="email">hello@tumblepaw.example</button><span>Visits arranged directly</span></div>
-    <div><h2>Villages</h2><span>Little Fetching</span><span>Biscuit Green</span><span>Upper Wagley</span></div>
+  <div class="footer-main">
+    <div class="footer-brand"><a class="brand brand-light" href="#top" aria-label="Tumblepaw home"><svg aria-hidden="true"><use href="#mark"/></svg><span><b>Tumblepaw</b><small>Mobile groomers</small></span></a><p>Friendly, professional mobile dog grooming across Demoford and surrounding areas.</p></div>
+    <div class="footer-column"><strong>Explore</strong><a href="#services">Services</a><a href="#results">Results</a><a href="#about">About Nell</a><a href="#area">Coverage</a></div>
+    <div class="footer-column"><strong>Contact</strong><button type="button" data-note="call">01632 960147</button><button type="button" data-note="email">hello@tumblepaw.example</button><span>Appointments arranged directly</span></div>
+    <div class="footer-column"><strong>Follow</strong><button type="button" data-note="social">Social page ↗</button><button type="button" data-note="social">Photo page ↗</button></div>
   </div>
-  <div class="legal"><span>Concept website by 101 Solutions. Tumblepaw is an invented business.</span><span>Photos: Pexels and Unsplash</span></div>
+  <div class="footer-bottom"><span>© Tumblepaw</span><span>Concept website by 101 Solutions. Tumblepaw is an invented business.</span><span>Prototype website, not yet commissioned</span></div>
 </footer>
 
-<div class="bar"><button type="button" data-note="call"><svg class="ico" aria-hidden="true"><use href="#phone"/></svg>Call now</button><button type="button" data-note="email"><svg class="ico" aria-hidden="true"><use href="#mail"/></svg>Email</button></div>
+<div class="mobile-action-bar"><button type="button" data-note="call"><span class="icon" aria-hidden="true">☎&#xFE0E;</span><span>Call now</span></button><button type="button" data-note="email"><span class="icon" aria-hidden="true">✉&#xFE0E;</span><span>Email</span></button></div>
 
 <dialog id="note" aria-labelledby="note-title">
   <svg class="note-mark" aria-hidden="true"><use href="#mark"/></svg>
   <h2 id="note-title"></h2>
   <p></p>
-  <form method="dialog"><button class="btn" autofocus>Back to the page</button></form>
+  <form method="dialog"><button class="button" autofocus>Back to the page</button></form>
 </dialog>
 </body>
 </html>
