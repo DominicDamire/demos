@@ -57,16 +57,15 @@ function join(list, part) {
 }
 const many = (g, list) => { const i = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) i.setAttribute(k, g.attributes[k]); i.setIndex(g.index); i.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4)); i.instanceCount = list.length; return i; };
 
-// art: { ground, street, tree: textures, fronts: image, streets: city/streets.json }
+// art: { ground, street, tree: textures, streets: city/streets.json }. The photographed fronts follow with town.paint(picture, run): run is given the pieces of the work one by one
 export function outlook(renderer, city, art, view, sun, low) {
-  const { ground, street, tree, streets } = art, S = art.fronts.width, layers = art.fronts.height / S;
-  const cv = document.createElement('canvas'); cv.width = S; cv.height = S * layers; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(art.fronts, 0, 0);
-  const fronts = new THREE.DataArrayTexture(new Uint8Array(cx.getImageData(0, 0, S, S * layers).data.buffer), S, S, layers); Object.assign(fronts, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 4, needsUpdate: true }); fronts.onUpdate = () => { fronts.image.data = null; };
-  const U = { ...view, uGround: { value: ground }, uStreet: { value: street }, uTree: { value: tree }, uFronts: { value: fronts }, uShade: { value: null }, uSun: { value: sun.clone() }, uTurnN: { value: new THREE.Matrix3() } };
-  const LIT = `uniform sampler2D uView, uShade; uniform vec3 uSun; uniform mat3 uTurnN; uniform float uGain, uTurn;
+  const { ground, street, tree, streets } = art;
+  const board = (data, S, n) => Object.assign(new THREE.DataArrayTexture(data, S, S, n), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 4, needsUpdate: true });
+  const U = { ...view, uGround: { value: ground }, uStreet: { value: street }, uTree: { value: tree }, uFronts: { value: board(new Uint8Array(20).fill(90), 1, 5) }, uShade: { value: null }, uSun: { value: sun.clone() }, uTurnN: { value: new THREE.Matrix3() } };
+  const LIT = `uniform sampler2D uView, uShade; uniform vec3 uSun; uniform mat3 uTurnN; uniform float uGain, uTurn, uHalf;
     float h1(vec3 p) { p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
     float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h1(vec3(i, 1.)), h1(vec3(i + vec2(1., 0.), 1.)), f.x), mix(h1(vec3(i + vec2(0., 1.), 1.)), h1(vec3(i + 1., 1.)), f.x), f.y); }
-    vec3 far(vec3 d, float e, float lod) { return textureLod(uView, vec2(atan(d.z, d.x) * .15915494 + .5 + uTurn, (e + 62.) / 124.), lod).rgb; }
+    vec3 far(vec3 d, float e, float lod) { return textureLod(uView, vec2(atan(d.z, d.x) * .15915494 + .5 + uTurn, (e + 62.) / 124.), lod - uHalf).rgb; }
     vec3 veiled(vec3 c, vec3 w) { vec3 d = w - cameraPosition; float l = length(d), e = clamp(asin(d.y / l) * 57.3, -12., 1.), q = l / 900.; return mix(c, far(d, e, 5.) * mix(1., .8, smoothstep(-3., 1., e)), 1. - exp(-q - q * q * q * q)); } // towards what the photograph shows in that direction, so the two meet in one colour
     // the sun at a place in the town, 0 to 1: under the height in the map it is in shadow. which: 0 buildings only, 1 with trees and cars
     float sunAt(vec3 p, int which) { vec2 q = p.xz / ${WIDE * 2}. + .5, e = abs(q - .5); float h = texture2D(uShade, q)[which], k = smoothstep(.46, .5, max(e.x, e.y)); return mix(smoothstep(-.2, .4, p.y - h), smoothstep(4., 24., p.y), k); }
@@ -148,21 +147,28 @@ export function outlook(renderer, city, art, view, sun, low) {
   const town = new THREE.Group(), add = (g, m, o) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.renderOrder = o; x.matrixAutoUpdate = false; town.add(x); return x; }; // after the rooms, so that only what shows through the glass is worked out
   const near = (c) => hypot(c[0] - city.tower.x, c[1] - city.tower.z) < 60, all = put(streets.cars); for (const fine of [true, false]) add(many(carShape(fine), all.filter((c) => near(c) === fine)), cars, 1); /* the full shape only where it can be told apart */ add(many(post(), put(streets.lamps)), lamps, 1); const wood = many(flat4, streets.trees); add(body, walls, 2); add(wood, green, 3); add(plane, land, -9); town.matrixAutoUpdate = false; town.small = town.children.filter((o) => o.renderOrder === 1);
 
-  // the height under which the sun does not reach, over the whole town: every step looks twice as far towards the sun as the one before
-  const shade = () => {
-    const N = low ? 1024 : 2048, rt = () => new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }); let a = rt(), b = rt(); const s = new THREE.Scene(), cam = new THREE.Camera(), d = sun.clone().applyMatrix3(U.uTurnN.value.clone().transpose()), l = hypot(d.x, d.z), tan = d.y / l, blend = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.DoubleSide };
+  // once, after the first stand(): a flat always faces the same way. The height under which the sun does not reach, over the whole town: every step looks twice as far towards the sun as the one before
+  town.shade = async (run) => {
+    let s, cam, a, b, d, l, tan, full, m; const N = low ? 1024 : 2048; await run(() => {
+    const rt = () => new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }); a = rt(); b = rt(); s = new THREE.Scene(); cam = new THREE.Camera(); d = sun.clone().applyMatrix3(U.uTurnN.value.clone().transpose()); l = hypot(d.x, d.z); tan = d.y / l; const blend = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.DoubleSide };
     const over = (g, at, h) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...blend, vertexShader: `attribute vec3 aLook; attribute vec4 aAt; varying vec2 vQ; varying float vH; void main() { vQ = position.xy; ${at} }`, fragmentShader: `varying vec2 vQ; varying float vH; void main() { ${h} }` })); m.frustumCulled = false; s.add(m); };
     const self = BLADES.map((t) => { const r = city.tower.rotY; return { h: level(t.top + 1), pts: [[t.x0, t.z0], [t.x1, t.z0], [t.x1, t.z1], [t.x0, t.z1]].map(([x, z]) => [x * cos(r) + z * sin(r), z * cos(r) - x * sin(r)]) }; }), roof = 'vH = aLook.x; gl_Position = vec4(position.xz / ' + WIDE + '., 0., 1.);';
     for (const g of [body, bodies(self)]) over(g, roof, 'gl_FragColor = vec4(vH, vH, 0., 1.);');
     over(wood, `vH = aAt.z; gl_Position = vec4((aAt.xy + position.xy * aAt.z * .46) / ${WIDE}., 0., 1.);`, 'float q = length(vQ), n = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.2))) * 43758.5); if (q > .72 + .28 * n || n > .86) discard; gl_FragColor = vec4(0., vH * (1. - .3 * q * q), 0., 1.);');
     over(many(flat4, put(streets.cars)), `float c = cos(aAt.z), e = sin(aAt.z); vec2 p = position.xy * vec2(2., .82); vH = 1.3; gl_Position = vec4((aAt.xy + vec2(p.x * e - p.y * c, p.x * c + p.y * e)) / ${WIDE}., 0., 1.);`, 'gl_FragColor = vec4(0., vH, 0., 1.);');
+    m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, d: { value: new THREE.Vector2() }, f: { value: 0 } }, vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform vec2 d; uniform float f; varying vec2 vU; void main() { gl_FragColor = max(texture2D(t, vU), texture2D(t, vU + d) - f); }' }); full = new THREE.Scene(); const tri = new THREE.Mesh(flat4, m); tri.frustumCulled = false; full.add(tri);
+    }); // its shaders are made beside everything else, then it is drawn in one go
+    let wait; await run(() => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(a); wait = Promise.all([renderer.compileAsync(s, cam), renderer.compileAsync(full, cam)]); renderer.setRenderTarget(was); }); await wait;
+    await run(() => {
     const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(a); renderer.clear(); renderer.render(s, cam);
-    const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, d: { value: new THREE.Vector2() }, f: { value: 0 } }, vertexShader: 'varying vec2 vU; void main() { vU = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform vec2 d; uniform float f; varying vec2 vU; void main() { gl_FragColor = max(texture2D(t, vU), texture2D(t, vU + d) - f); }' }), full = new THREE.Scene(), tri = new THREE.Mesh(flat4, m); tri.frustumCulled = false; full.add(tri);
     for (let k = 0, step = 2 * WIDE / N; step < 420; k++, step *= 2) { m.uniforms.t.value = a.texture; m.uniforms.d.value.set(d.x / l, d.z / l).multiplyScalar(step / (2 * WIDE)); m.uniforms.f.value = step * tan; renderer.setRenderTarget(b); renderer.render(full, cam); [a, b] = [b, a]; }
-    renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); b.dispose(); m.dispose(); s.children.forEach((c) => c.material.dispose()); U.uShade.value = a.texture;
+    renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); b.dispose(); m.dispose(); s.children.forEach((c) => c.material.dispose()); U.uShade.value = a.texture; });
   };
   // the walk's own axes: x to the right as you look out, z into the building, the origin at the left end of the front, c along it to the middle of the bay
   town.stand = (id, floor, c) => { const b = bayOf(id), r = city.tower.rotY, az = b.side + r, o = [sin(az), cos(az)], X = [b.x * cos(r) + b.z * sin(r), b.z * cos(r) - b.x * sin(r)], x = [-o[1], o[0]], z = [-o[0], -o[1]];
-    town.matrix.set(x[0], 0, x[1], c - X[0] * x[0] - X[1] * x[1], 0, 1, 0, -level(floor), z[0], 0, z[1], -0.3 - X[0] * z[0] - X[1] * z[1], 0, 0, 0, 1); U.uTurnN.value.setFromMatrix4(town.matrix); town.updateMatrixWorld(true); if (!U.uShade.value) shade(); /* a flat always faces the same way */ };
+    town.matrix.set(x[0], 0, x[1], c - X[0] * x[0] - X[1] * x[1], 0, 1, 0, -level(floor), z[0], 0, z[1], -0.3 - X[0] * z[0] - X[1] * z[1], 0, 0, 0, 1); U.uTurnN.value.setFromMatrix4(town.matrix); town.updateMatrixWorld(true); };
+  town.paint = async (img, run) => { const S = img.width, n = img.height / S, data = new Uint8Array(S * S * 4 * n), c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true });
+    for (let k = 0; k < n; k++) await run(() => { x.clearRect(0, 0, S, S); x.drawImage(img, 0, -k * S); data.set(x.getImageData(0, 0, S, S).data, k * S * S * 4); });
+    await run(() => { const t = board(data, S, n); t.onUpdate = () => { t.image.data = null; }; renderer.initTexture(t); U.uFronts.value.dispose(); U.uFronts.value = t; }); };
   return town;
 }

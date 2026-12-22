@@ -1,11 +1,11 @@
 // Walk-inside page: walk.html?flat=<id>&floor=<3-42>. Room geometry is in flat.js, furniture in furnish.js.
 // Bounced light is baked (assets/bake). The sun, its shadows and the reflections are live.
 import * as THREE from 'three';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { Reflector } from './vendor/addons/objects/Reflector.js';
 import { FLATS, HEIGHT, FLOORS, flatOn, nearest } from './layouts.mjs';
 import { Kit, TILE } from './flat.js';
 import { outlook } from './outside.js';
+import { unpack } from './pack.mjs';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const id = Object.hasOwn(FLATS, q.get('flat') || '') ? q.get('flat') : flatOn(+q.get('floor')) || 'one-bed', flat = FLATS[id];
@@ -16,8 +16,8 @@ const EYE = 1.6, EL = 20 * Math.PI / 180, SUN = new THREE.Vector3(-0.7071 * Math
 const VIEWTURN = 0.534; // turns the panorama so that the city stands in front of the main windows
 const LIGHT = { expo: 1, dim: 1.9, sun: 9, out: 1 }; // exposure, how far the eye opens in a room without a window, sun strength, brightness of the view
 
-const arrive = q.has('arrive') && !still.matches; // flown in from the tower: home.js leaves its last frame, which stands alone on the screen, no card, until the room is ready behind it
-{ let shot = null; try { shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } if (arrive && /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '')) { $('load').style.backgroundImage = `url(${shot})`; $('load').classList.add('shot'); document.body.classList.add('flying'); } }
+let arrive = q.has('arrive') && !still.matches; // flown in from the tower: home.js leaves its last frame, which stands alone on the screen, no card, until the room is ready behind it
+{ let shot = null; try { shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } if (arrive && /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '')) { $('load').style.backgroundImage = `url(${shot})`; $('load').classList.add('shot'); document.body.classList.add('flying'); $('still')?.remove(); } else { arrive = false; if (!$('still')) { const i = new Image(); i.id = 'still'; i.alt = ''; i.src = `assets/still/${id}${innerWidth < innerHeight ? '-tall' : ''}.webp`; $('load').prepend(i); } } }
 if (q.has('arrive')) { q.delete('arrive'); history.replaceState(null, '', '?' + q); }
 
 // ---- page furniture ----
@@ -31,7 +31,7 @@ const pickOf = () => { const v = +lift.value, n = nearest(v); return n === floor
 const moveTo = (n) => { if (flatOn(n) === id) return true; location.href = `?flat=${flatOn(n)}&floor=${n}`; }; // another kind of flat is another page
 addEventListener('pageshow', (e) => { if (e.persisted) { lift.value = floor; storey(floor); } });
 $('lt').textContent = `${flat.name}, floor ${floor}`; $('title').textContent = `Walk inside: ${flat.name}`; facts();
-const fail = (msg) => { $('load').classList.remove('off', 'shot'); document.body.classList.remove('flying'); $('load').classList.add('fail'); $('ls').textContent = msg; };
+const fail = (msg) => { $('load').classList.remove('off', 'shot'); document.body.classList.remove('flying'); $('still')?.remove(); $('load').classList.add('fail'); $('ls').textContent = msg; };
 
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { fail('This browser cannot show 3D (WebGL is off or missing). Try another browser, or turn on hardware acceleration in its settings.'); }
@@ -43,57 +43,55 @@ async function start() {
   const px = { still: low ? 1e6 : 2.5e6, move: low ? 4.5e5 : 1.1e6 }; let sharp = true; // pixels per frame, whatever the window size: sharp when still, lighter while you move
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 9000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
 
-  // ---- load only what this flat uses ----
-  const want = new Kit(id).build(), man = new THREE.LoadingManager(), assets = { models: {} }, tex = {};
-  man.onProgress = (_, n, all) => { const v = n / all; $('fill').style.transform = `scaleX(${v})`; $('track').setAttribute('aria-valuenow', Math.round(v * 100)); $('ls').textContent = `${n} of ${all} files`; };
-  const tl = new THREE.TextureLoader(man), gl = new GLTFLoader(man), aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const file = (url) => new THREE.FileLoader(man).setResponseType('arraybuffer').loadAsync(url);
-  const tile = (t, n) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1 / TILE[n]); t.anisotropy = aniso; return t; };
-  // weave and grain (a quarter of the download) come after the room is on screen: one flat pixel stands in for each until then
+  // ---- loading: what the first room needs, then the other rooms in the order you would walk. The files come from assets/tools/shrink.mjs ----
+  if (q.has('export')) return (await import('./assets/tools/export.js')).run(id);
+  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy()), sharpFar = !low && renderer.capabilities.maxTextureSize >= 8192;
+  let entered = false, got = 0, all = 0; const bar = () => { const v = got / all; $('fill').style.transform = `scaleX(${v})`; $('track').setAttribute('aria-valuenow', Math.round(v * 100)); $('ls').textContent = `${got} of ${all} files`; };
+  const get = async (url, as) => { const first = !entered; if (first) all++; const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); const v = await r[as](); if (first) { got++; bar(); } return v; };
+  // pieces of work: one after another before you enter, one per frame afterwards, so that nothing stutters
+  const soon = (f) => new Promise((ok, no) => setTimeout(() => { try { ok(f()); } catch (e) { no(e); } })), jobs = [], later = (f) => new Promise((ok, no) => jobs.push(() => { try { ok(f()); } catch (e) { no(e); } })), run = (f) => (entered ? later : soon)(f);
+  const slices = async (it) => { for (;;) { const r = await run(() => { const t = performance.now(); let r; do r = it.next(); while (!r.done && performance.now() - t < 6); return r; }); if (r.done) return r.value; } };
+  // pictures are unpacked off the main thread; Safari before 17 cannot turn them over while it does
+  const ua = navigator.userAgent, whole = typeof createImageBitmap === 'function' && !(/^((?!chrome|android).)*safari/i.test(ua) && +(ua.match(/Version\/(\d+)/)?.[1] ?? 17) < 17);
+  const pic = async (url, flip) => { const b = await get(url, 'blob'); if (whole) return createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); const u = URL.createObjectURL(b), i = new Image(); i.src = u; await i.decode(); return i; };
+  // a surface starts with one flat pixel in each place and gets its picture when that is there, without a new shader
   const flatPx = (c) => { const e = document.createElement('canvas'); e.width = e.height = 1; const x = e.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return e; };
-  const relief = [...new Set([...want.tex, ...want.nr])].flatMap((n) => [['n', '#8080ff'], ['r', '#c0c0c0']].map(([s, c]) => { const t = tex[n + s] = tile(new THREE.Texture(flatPx(c)), n); t.needsUpdate = true; return n + s; }));
-  const [view, atlas, bin, city, land, street, tree, fronts, streets] = await Promise.all([
-    tl.loadAsync(`assets/t/view${low || renderer.capabilities.maxTextureSize < 8192 ? '-s' : ''}.webp`),
-    q.has('export') ? null : tl.loadAsync(`assets/bake/${id}.webp`).catch(() => null), q.has('export') ? null : file(`assets/bake/${id}.bin`).catch(() => null),
-    file('city/city.json').then((b) => JSON.parse(new TextDecoder().decode(b))), tl.loadAsync('city/ground.webp'),
-    tl.loadAsync(`city/street${low ? '-s' : ''}.webp`), tl.loadAsync('city/tree.webp'), new THREE.ImageLoader(man).loadAsync('city/fronts.webp'), file('city/streets.json').then((b) => JSON.parse(new TextDecoder().decode(b))),
-    ...[...want.models].map(async (m) => { assets.models[m] = (await gl.loadAsync(`assets/m/${m}.glb`)).scene; }),
-    ...[...want.tex].map(async (n) => { const t = tex[n + 'c'] = tile(await tl.loadAsync(`assets/t/${n}_c.webp`), n); t.colorSpace = THREE.SRGBColorSpace; }),
-  ]);
-  $('ls').textContent = 'Letting the light in'; await new Promise((r) => setTimeout(r, 30));
-  const kit = new Kit(id, assets).build(), parts = kit.parts();
-  if (q.has('export')) return (await import('./assets/tools/export.js')).send(id, kit, parts, tex);
+  const tex = {}, hold = (key, url, px, how = {}, flip = true, small = null) => { if (tex[key]) return tex[key]; const t = Object.assign(new THREE.Texture(flatPx(px)), how); t.flipY = flip && !whole; t.needsUpdate = true; return tex[key] = { t, copies: [t], small, file: () => tex[key].coming ||= pic(url, flip) , sketch: () => pic(small, flip) }; };
+  const fill = (e, img) => { e.t.image = img; for (const c of e.copies) c.dispose(); /* all let go first: copies share one texture on the card */ e.t.needsUpdate = true; for (const c of e.copies) { if (c !== e.t) c.version++; renderer.initTexture(c); } img.close?.(); };
+  $('view').addEventListener('webglcontextrestored', () => location.reload()); // the pictures are let go once they are on the card
+  const full = async (e) => { const img = await e.file(); await run(() => fill(e, img)); }, owing = [];
+  const bring = (e) => e.here ||= (async () => { if (entered || !e.small) return full(e); const img = await e.sketch(); await run(() => fill(e, img)); owing.push(e); })(); // before you enter, small pictures will do
+  const RGB = { colorSpace: THREE.SRGBColorSpace }, REP = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
+  const atlas = hold('atlas', `assets/bake/${id}.webp`, '#888', { generateMipmaps: false, minFilter: THREE.LinearFilter }, false), view = hold('view', 'assets/t/view-s.webp', '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping }), far = sharpFar && hold('far', 'assets/t/view-far.webp', '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping });
+  const land = hold('land', 'city/ground.webp', '#000', { anisotropy: aniso }, false, 'assets/pack/s/ground.webp'), street = hold('street', `city/street${low ? '-s' : ''}.webp`, '#444', { ...RGB, anisotropy: aniso }, false, low ? null : 'city/street-s.webp'), tree = hold('tree', 'city/tree.webp', '#454', RGB, true, 'assets/pack/s/tree.webp');
+  const base = [atlas, view, far, land, street, tree].filter(Boolean).map(bring), city = Promise.all([get('city/city.json', 'json'), get('city/streets.json', 'json')]), fronts = pic('assets/pack/s/fronts.webp', false);
+  const bins = {}, bin = (n) => bins[n] ||= get(`assets/pack/${id}-${n}.bin`, 'blob').then((b) => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  bin('shell'); for (const p of [...base, city, fronts, bins.shell]) p.catch(() => {}); // a failure is told where it is waited for
+  const list = await get(`assets/pack/${id}.json`, 'json'), kit = Object.assign(new Kit(id), { solids: list.solids, mirrors: list.mirrors.map((d) => ({ ...d, M: new THREE.Matrix4().fromArray(d.M) })) });
+  const shared = { uMap: { value: atlas.t }, uV: { value: list.light[0] }, uLo: { value: Math.log2(list.light[1]) }, uSpan: { value: Math.log2(list.light[2] / list.light[1]) } };
 
-  // ---- baked light ----
-  const nv = parts.reduce((a, p) => a + (p.kind === 'vx' ? p.g.attributes.position.count : 0), 0);
-  let head = bin && new Float32Array(bin, 0, 4); const baked = !!(atlas && head && head[3] === nv);
-  if (!baked) { head = [1, 1, 1, nv]; console.warn('No baked light for this flat, using a flat fill.'); }
-  if (atlas) { atlas.flipY = false; atlas.generateMipmaps = false; atlas.minFilter = THREE.LinearFilter; }
-  const shared = { uMap: { value: atlas }, uV: { value: head[0] }, uLo: { value: Math.log2(head[1]) }, uSpan: { value: Math.log2(head[2] / head[1]) } };
-
-  // ---- outside: one photographed city, so far off that it does not move as you walk ----
-  view.colorSpace = THREE.SRGBColorSpace; view.wrapS = THREE.RepeatWrapping; view.anisotropy = 1; view.minFilter = THREE.LinearMipmapLinearFilter;
-  const outU = { uView: { value: view }, uGain: { value: LIGHT.out }, uHdr: { value: 0 }, uTurn: { value: VIEWTURN }, uLod: { value: 0 } };
+  // ---- outside: one photographed city, so far off that it does not move as you walk. The band round the horizon, the only part seen from near enough, is there twice as sharp ----
+  const BAND = [-12.0043, 5.9801], outU = { uView: { value: view.t }, uFar: { value: far ? far.t : view.t }, uHalf: { value: sharpFar ? 1 : 0 }, uGain: { value: LIGHT.out }, uHdr: { value: 0 }, uTurn: { value: VIEWTURN }, uLod: { value: 0 } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: outU,
     vertexShader: 'varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D uView; uniform float uGain, uHdr, uTurn, uLod; varying vec3 vP;
+    fragmentShader: `uniform sampler2D uView, uFar; uniform float uGain, uHdr, uTurn, uLod, uHalf; varying vec3 vP;
       void main() { vec3 d = normalize(vP - cameraPosition); float e = asin(clamp(d.y, -1.0, 1.0)) * 57.29578;
-        vec3 c = textureLod(uView, vec2(atan(d.z, d.x) * 0.15915494 + 0.5 + uTurn, clamp((e + 62.0) / 124.0, 0.002, 0.998)), uLod).rgb;
+        float a = atan(d.z, d.x) * 0.15915494 + 0.5 + uTurn, k = uHalf * smoothstep(${BAND[0]}, ${BAND[0] + 1.5}, e) * smoothstep(${BAND[1]}, ${BAND[1] - 1.5}, e); vec3 c = textureLod(uView, vec2(a, clamp((e + 62.0) / 124.0, 0.002, 0.998)), max(0.0, uLod - uHalf)).rgb;
+        if (k > 0.0) c = mix(c, textureLod(uFar, vec2(a, (e - (${BAND[0]})) / ${(BAND[1] - BAND[0]).toFixed(4)}), uLod).rgb, k);
         float l = dot(c, vec3(0.3, 0.59, 0.11)); gl_FragColor = vec4(c * uGain * (1.0 + uHdr * l * l * 4.0), 1.0);
         #include <colorspace_fragment>
       }` }));
   dome.frustumCulled = false; dome.renderOrder = 4; dome.onBeforeRender = (_, __, c) => { dome.position.setFromMatrixPosition(c.matrixWorld); dome.updateMatrixWorld(); dome.modelViewMatrix.multiplyMatrices(c.matrixWorldInverse, dome.matrixWorld); }; scene.add(dome);
   // the streets below: the real buildings round the plot, seen from this floor and this side of the tower. The photograph stays level behind them
-  land.flipY = street.flipY = false; land.anisotropy = street.anisotropy = aniso; street.colorSpace = tree.colorSpace = THREE.SRGBColorSpace; const town = outlook(renderer, city, { ground: land, street, tree, fronts, streets }, outU, SUN, low), setFloor = () => town.stand(id, floor, flat.openings.find((o) => o.glaze && o.axis === 'z').c); setFloor(); scene.add(town);
+  let town = null; const setFloor = () => town.stand(id, floor, flat.openings.find((o) => o.glaze && o.axis === 'z').c);
 
   // ---- sun ----
   const sun = new THREE.DirectionalLight('#ffd8a6', LIGHT.sun), mid = new THREE.Vector3(flat.w / 2 - (flat.rooms.some((r) => r.out) ? 2 : 0), 1, flat.d / 2), R = Math.hypot(flat.w + (flat.rooms.some((r) => r.out) ? 4.5 : 1), flat.d + 1) / 2 + 0.3;
   sun.position.copy(mid).addScaledVector(SUN, 25); sun.target.position.copy(mid); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 45 }); sun.shadow.mapSize.setScalar(low ? 2048 : 4096); sun.shadow.normalBias = 0.012; sun.shadow.bias = -0.0002; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
-  if (!baked) scene.add(new THREE.HemisphereLight('#e8eef2', '#b9a98f', 2.2));
 
   // ---- materials ----
-  const rooms = Object.fromEntries(flat.rooms.map((r) => [r.id, { r, mats: [], u: { uP: { value: new THREE.Vector3((r.x0 + r.x1) / 2, 1.35, (r.z0 + r.z1) / 2) }, uA: { value: new THREE.Vector3(r.x0 - (r.out ? 60 : 0.02), r.out ? -80 : -0.02, r.z0 - (r.out ? 60 : 0.02)) }, uB: { value: new THREE.Vector3(r.x1 + (r.out ? 0 : 0.02), r.out ? 200 : HEIGHT + 0.02, r.z1 + (r.out ? 60 : 0.02)) }, uRef: { value: 1 } } }]));
+  const rooms = Object.fromEntries(flat.rooms.map((r) => [r.id, { r, mats: [], colour: new Set(), relief: new Set(), ready: false, u: { uP: { value: new THREE.Vector3((r.x0 + r.x1) / 2, 1.35, (r.z0 + r.z1) / 2) }, uA: { value: new THREE.Vector3(r.x0 - (r.out ? 60 : 0.02), r.out ? -80 : -0.02, r.z0 - (r.out ? 60 : 0.02)) }, uB: { value: new THREE.Vector3(r.x1 + (r.out ? 0 : 0.02), r.out ? 200 : HEIGHT + 0.02, r.z1 + (r.out ? 60 : 0.02)) }, uRef: { value: 1 } } }]));
   rooms.out = rooms[flat.rooms.find((r) => r.out)?.id] || rooms[flat.rooms[0].id];
   const envPars = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
     vec3 bq = max((uB - vWp) / reflectVec, (uA - vWp) / reflectVec); reflectVec = vWp + reflectVec * max(min(min(bq.x, bq.y), bq.z), 0.0) - uP;`);
@@ -115,45 +113,59 @@ async function start() {
       if (how === 'pane' || how === 'sheet') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', how === 'pane' ? PANE : PANE.replace('* 0.9', '* 0.35')).replace('#include <premultiplied_alpha_fragment>', '');
       const V = kind === 'vx';
       s.vertexShader = `varying vec3 vWp; ${V ? 'attribute vec4 bk; varying vec3 vBk; uniform float uV;' : 'attribute vec2 uvb; varying vec2 vUvb;'}\n` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; ${V ? 'vBk = bk.rgb * bk.a * bk.a * uV;' : 'vUvb = uvb;'}`);
-      s.fragmentShader = `varying vec3 vWp; uniform vec3 uP, uA, uB; uniform float uRef; ${V ? 'varying vec3 vBk;' : 'varying vec2 vUvb; uniform sampler2D uMap; uniform float uLo, uSpan;'}\n` + s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', envPars).replace('#include <lights_fragment_maps>', baked ? `
+      s.fragmentShader = `varying vec3 vWp; uniform vec3 uP, uA, uB; uniform float uRef; ${V ? 'varying vec3 vBk;' : 'varying vec2 vUvb; uniform sampler2D uMap; uniform float uLo, uSpan;'}\n` + s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', envPars).replace('#include <lights_fragment_maps>', `
         vec3 bE = ${V ? 'vBk' : 'exp2(texture2D(uMap, vUvb).rgb * uSpan + uLo)'};
         float bL = dot(bE, vec3(0.3, 0.59, 0.11));
         ${low ? '' : `#if defined(USE_NORMALMAP_TANGENTSPACE)
         bE *= clamp(1.0 + 0.8 * dot(geometryNormal - nonPerturbedNormal, (viewMatrix * vec4(0.0, 0.45, -0.9, 0.0)).xyz), 0.6, 1.5); // light mostly comes from the window side, so the weave catches it
         #endif`}
         irradiance += bE;
-        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(pow(bL / uRef, 0.75), 0.06, 1.0);` : 'radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness);');
+        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(pow(bL / uRef, 0.75), 0.06, 1.0);`);
     };
-    m.customProgramCacheKey = () => kind + baked + low + how;
+    m.customProgramCacheKey = () => kind + low + how;
   };
   const canvasTex = (draw) => { const c = document.createElement('canvas'); c.width = 384; c.height = 512; draw(c.getContext('2d'), 384, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
-  const fine = {}, finer = (n, k) => (k === 1 ? tex[n] : fine[n + k] ||= Object.assign(tex[n].clone(), { needsUpdate: true, repeat: tex[n].repeat.clone().multiplyScalar(k) }));
+  const kitTex = (room, n, s, k = 1) => { const e = hold(n + s, `assets/t/${n}_${s}.webp`, s === 'n' ? '#8080ff' : s === 'r' ? '#c0c0c0' : list.means[n], { ...REP, anisotropy: aniso, ...(s === 'c' && RGB) }, true, s === 'c' && list.small.includes(n + '_c') ? `assets/pack/s/${n}_c.webp` : null); e.t.repeat.setScalar(1 / TILE[n]); (s === 'c' ? room.colour : room.relief).add(e); if (k === 1) return e.t;
+    const c = (e.fine ||= {})[k]; if (c) return c; const t = e.fine[k] = e.t.clone(); t.repeat.multiplyScalar(k); t.version = 1; /* the picture itself is not sent again */ e.copies.push(t); return t; };
+  const modelTex = (room, n, colour) => { const e = hold(n, `assets/pack/${n}.webp`, colour ? '#fff' : /* no relief */ '#8080ff', { ...REP, ...(colour && RGB) }, false, colour && list.small.includes(n) ? `assets/pack/s/${n}.webp` : null); (colour ? room.colour : room.relief).add(e); return e.t; };
   const art = {}, cache = new Map();
-  const material = (p) => {
-    const key = (p.mat || p.src.uuid) + '|' + p.room + p.kind; if (cache.has(key)) return cache.get(key);
-    const d = p.mat && kit.mats[p.mat], T = d?.tex; let m;
-    if (d) {
+  const even = (type, v) => { const t = new THREE.DataTexture(v, 1, 1, THREE.RGBAFormat, type); t.needsUpdate = true; return t; }, flush = even(THREE.FloatType, new Float32Array([0.5, 0.5, 1, 1])), rough1 = even(THREE.UnsignedByteType, new Uint8Array([255, 255, 255, 255]));
+  const material = (p, kind) => {
+    const key = (p.mat || p.src) + '|' + p.room + kind; if (cache.has(key)) return cache.get(key);
+    const d = p.mat ? kit.mats[p.mat] : list.mats[p.src], room = rooms[p.room]; let m;
+    if (p.mat) {
       m = new THREE.MeshStandardMaterial({ color: d.color || '#fff', roughness: d.rough ?? 1, metalness: d.metal || 0, transparent: !!d.transparent, opacity: d.opacity ?? 1, side: d.side || 0 });
       if (d.emissive) { m.emissive.set(d.emissive); m.emissiveIntensity = d.ei; }
-      if (T) { m.map = tex[T + 'c']; m.normalMap = tex[T + 'n']; m.roughnessMap = tex[T + 'r']; m.normalScale.setScalar(d.n ?? 1); }
-      if (d.nr) { m.normalMap = finer(d.nr + 'n', d.k); m.roughnessMap = finer(d.nr + 'r', d.k); m.normalScale.setScalar(d.n); }
+      if (d.tex) { m.map = kitTex(room, d.tex, 'c'); m.normalMap = kitTex(room, d.tex, 'n'); m.roughnessMap = kitTex(room, d.tex, 'r'); m.normalScale.setScalar(d.n ?? 1); }
+      if (d.nr) { m.normalMap = kitTex(room, d.nr, 'n', d.k); m.roughnessMap = kitTex(room, d.nr, 'r', d.k); m.normalScale.setScalar(d.n); }
       if (d.draw) m.map = art[p.mat] ||= canvasTex(d.draw);
       if (d.transparent) m.depthWrite = false;
-    } else { m = p.src.clone(); if (m.transparent && m.opacity === 1 && m.map) { m.transparent = false; m.alphaTest = 0.5; } }
-    m.dithering = true; const room = rooms[p.room]; const how = ['curtain', 'blind'].includes(p.mat) ? 'cloth' : p.mat === 'glass' ? 'pane' : p.mat === 'glassSheet' ? 'sheet' : ''; if (how === 'pane' || how === 'sheet') m.premultipliedAlpha = true; patch(m, p.kind, room.u, how); room.mats.push(m); m.userData.see = !!m.transparent; cache.set(key, m); return m;
+    } else {
+      const { color, physical: ph, map, normalMap, roughnessMap, normalScale, ...rest } = d; m = new THREE[ph ? 'MeshPhysicalMaterial' : 'MeshStandardMaterial'](rest); m.color.fromArray(color); if (ph) { const { specularColor, ...more } = ph; Object.assign(m, more); m.specularColor.fromArray(specularColor); }
+      if (map) m.map = modelTex(room, map, true); if (normalMap) { m.normalMap = modelTex(room, normalMap); m.normalScale.fromArray(normalScale); } if (roughnessMap) m.roughnessMap = m.metalnessMap = modelTex(room, roughnessMap);
+      if (m.transparent && m.opacity === 1 && m.map) { m.transparent = false; m.alphaTest = 0.5; }
+    }
+    m.dithering = true; m.envMap = room.env; const how = ['curtain', 'blind'].includes(p.mat) ? 'cloth' : p.mat === 'glass' ? 'pane' : p.mat === 'glassSheet' ? 'sheet' : ''; if (how === 'pane' || how === 'sheet') m.premultipliedAlpha = true; else if (!how && !m.normalMap && !m.roughnessMap) { m.normalMap = flush; m.roughnessMap = rough1; } /* exactly flat: the same picture from one shader less to make */ patch(m, kind, room.u, how); room.mats.push(m); m.userData.see = !!m.transparent; cache.set(key, m); return m;
   };
 
-  // ---- meshes, in bake order ----
-  const shell = []; let at = 0; const bytes = baked && new Uint8Array(bin, 16);
-  for (const p of parts) {
-    const g = p.M ? new THREE.BufferGeometry() : p.g, n = p.g.attributes.position.count;
-    if (p.M) { for (const k in p.g.attributes) g.setAttribute(k, p.g.attributes[k]); g.setIndex(p.g.index); if (!g.attributes.normal) g.computeVertexNormals(); }
-    if (p.kind === 'vx') { g.setAttribute('bk', new THREE.BufferAttribute(baked ? bytes.subarray(at, at + 4 * n) : new Uint8Array(4 * n), 4, true)); at += 4 * n; } else { g.setAttribute('uvb', g.attributes.uv1); g.deleteAttribute('uv1'); }
-    const m = new THREE.Mesh(g, material(p)); if (p.M) { m.matrix.copy(p.M); } m.matrixAutoUpdate = false; m.matrixWorldNeedsUpdate = true;
-    m.castShadow = !m.material.userData.see && !['shade', 'globe', 'glow'].includes(p.mat); m.receiveShadow = true; if (m.material.userData.see) m.renderOrder = 5;
-    m.userData.room = p.room; scene.add(m); if (p.kind === 'lm') shell.push(m);
-  }
-  scene.updateMatrixWorld(true);
+  // ---- meshes ----
+  const shell = [], solid = [], own = (n, p) => ({ ...p, room: p.room || n }), stand = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3)) /* without normals three.js makes another shader */, rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  // shaders are made by the card beside everything else, for the screen and for the reflections, before anything is drawn with them: a first use would hold up the page
+  const shaders = async (meshes, screen = true) => { const wait = [], make = (l) => { const g = new THREE.Group(); g.children = l; if (screen) wait.push(renderer.compileAsync(g, camera, scene)); renderer.setRenderTarget(rt); wait.push(renderer.compileAsync(g, camera, scene)); renderer.setRenderTarget(null); }, side = (l, v) => l.forEach((o) => { o.material.side = v; o.material.needsUpdate = true; });
+    for (let i = 0; i < meshes.length; i += 4) await run(() => { const some = meshes.slice(i, i + 4), thick = some.filter((o) => o.material.transmission > 0 && o.material.side === THREE.DoubleSide); make(some); if (thick.length) { side(thick, THREE.BackSide); make(thick); side(thick, THREE.DoubleSide); } /* three.js draws the far side of clear glass on its own */ }); await Promise.all(wait); };
+  const dress = async (n) => { const had = cache.size; await run(() => { for (const p of list.rooms[n].parts) material(own(n, p), p.lm ? 'lm' : 'vx'); }); await shaders([...cache.values()].slice(had).map((m) => new THREE.Mesh(stand, m))); };
+  const build = async (n) => {
+    const R = list.rooms[n], { geos, light } = await slices(unpack(R, await bin(n))); delete bins[n]; const A = (a, k, norm) => a && new THREE.BufferAttribute(a, k, norm);
+    const G = geos.map((g, i) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', A(g.position, 3)); b.setAttribute('normal', A(g.normal, 4, true)); b.setAttribute('uv', A(g.uv, 2)); if (g.uv1) b.setAttribute('uvb', A(g.uv1, 2)); b.setIndex(A(g.index, 1)); return b; });
+    return R.parts.map((q, i) => {
+      const p = own(n, q); let g = G[p.g]; if (!p.lm) { const b = new THREE.BufferGeometry(); for (const k in g.attributes) b.setAttribute(k, g.attributes[k]); b.setIndex(g.index); b.setAttribute('bk', A(light[i], 4, true)); g = b; }
+      const m = new THREE.Mesh(g, material(p, p.lm ? 'lm' : 'vx')); if (p.M) m.matrix.fromArray(p.M); m.matrixAutoUpdate = false; m.matrixWorld.copy(m.matrix);
+      m.castShadow = !m.material.userData.see && !['shade', 'globe', 'glow'].includes(p.mat); m.receiveShadow = true; if (m.material.userData.see) m.renderOrder = 5; m.userData.room = p.room; if (p.lm) shell.push(m); return m;
+    });
+  };
+  // first use of a mesh: its points go to the card and its shader is tied to them. A few at a time, on a few pixels, before the room is shown
+  const warm = async (meshes) => { for (let i = 0; i < meshes.length; i += 16) await run(() => { const was = scene.children, some = meshes.slice(i, i + 16), v = renderer.getViewport(new THREE.Vector4()), px = renderer.getPixelRatio(); renderer.shadowMap.needsUpdate = !sun.shadow.map; scene.children = [sun, sun.target, ...some]; for (const m of some) { m.frustumCulled = false; m.visible = true; } renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setViewport(0, 0, 4 / px, 4 / px); renderer.render(scene, camera); renderer.setViewport(v); for (const m of some) m.frustumCulled = true; scene.children = was; dirty = true; }); };
+  const put = (meshes) => { for (const m of meshes) { scene.add(m); solid.push(m); } };
 
   // ---- mirrors: a real reflection while you are near, the room probe otherwise ----
   const mirrors = kit.mirrors.map((d) => {
@@ -162,7 +174,7 @@ async function start() {
   });
 
   // ---- only what can be seen: follow the line of sight from room to room through the doorways ----
-  const solid = scene.children.filter((m) => m.userData.room), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), glazed = new Set(), doors = [];
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), glazed = new Set(), doors = [];
   const roomAt = (x, z) => flat.rooms.find((r) => x > r.x0 - 0.06 && x < r.x1 + 0.06 && z > r.z0 - 0.06 && z < r.z1 + 0.06), openAir = flat.rooms.some((r) => r.out);
   for (const o of flat.openings) {
     const [a, b] = o.at, side = (v) => (o.axis === 'z' ? roomAt(o.c, v) : roomAt(v, o.c)), A = side(a - 0.1), B = side(b + 0.1), m = (a + b) / 2;
@@ -181,7 +193,7 @@ async function start() {
   const show = (seen) => { for (const m of solid) { const o = rooms[m.userData.room]; m.visible = !seen || !o || !!o.r.out || seen.has(m.userData.room); } outside = dome.visible = !seen || openAir || [...seen].some((r) => glazed.has(r)); };
   // the town is drawn only when a window is in the picture, asked again for every mirror; mirrors leave out the cars and lamps
   let outside = true; const sees = new THREE.Frustum(), m4 = new THREE.Matrix4(), panes = flat.openings.filter((o) => o.glaze).map((o) => { const [a, b] = o.at, [l, r] = [o.c - o.w / 2, o.c + o.w / 2]; return new THREE.Box3(new THREE.Vector3(...(o.axis === 'z' ? [l, 0, a] : [a, 0, l])), new THREE.Vector3(...(o.axis === 'z' ? [r, o.h, b] : [b, o.h, r]))); });
-  scene.onBeforeRender = (_, __, c) => { sees.setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); town.visible = outside && (openAir || c.matrixWorld.elements[14] < 0 || panes.some((b) => sees.intersectsBox(b))); for (const o of town.small) o.visible = c === camera; };
+  scene.onBeforeRender = (_, __, c) => { sees.setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); if (town) town.visible = outside && (openAir || c.matrixWorld.elements[14] < 0 || panes.some((b) => sees.intersectsBox(b))); if (town) for (const o of town.small) o.visible = c === camera; };
   const sight = () => {
     const at = roomAt(me.x, me.z); if (!at || at.out) { mirrors.forEach((m) => { m.visible = false; }); return show(null); }
     const tan = Math.tan(camera.fov * Math.PI / 360), half = Math.min(Math.PI, Math.atan(tan * camera.aspect) + Math.abs(me.pitch) * 0.9 + 0.05), seen = look(new Set(), at.id, me.x, me.z, me.yaw + Math.PI, half), own = [...seen];
@@ -193,15 +205,17 @@ async function start() {
   };
 
   // ---- reflections: one probe per room, captured from the finished scene ----
-  const pm = new THREE.PMREMGenerator(renderer), size = low ? 128 : 256, seat = [];
-  const lod = () => { outU.uLod.value = Math.max(0, Math.log2(view.image.width / 6.2832 * 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height)); };
-  const setEnv = (room, t) => { room.mats.forEach((m) => { m.envMap = t; }); };
-  { const s = new THREE.Scene(); s.add(dome); const t = pm.fromScene(s, 0, 0.1, 9000, { size }).texture; scene.add(dome); Object.values(rooms).forEach((r) => setEnv(r, t)); }
-  function probes() {
-    show(null); outU.uHdr.value = 1; outU.uLod.value = 3; /* reflections need the sky's real range */ renderer.shadowMap.needsUpdate = true; const vis = mirrors.map((m) => m.visible); mirrors.forEach((m) => { m.visible = false; });
-    const next = flat.rooms.map((r) => [rooms[r.id], pm.fromScene(scene, 0, 0.05, 9000, { size, position: rooms[r.id].u.uP.value })]);
-    seat.splice(0).forEach((t) => t.dispose()); for (const [r, t] of next) { setEnv(r, t.texture); seat.push(t); } mirrors.forEach((m, i) => { m.visible = vis[i]; }); outU.uHdr.value = 0; lod();
-  }
+  const pm = new THREE.PMREMGenerator(renderer), size = low ? 128 : 256;
+  const lod = () => { outU.uLod.value = Math.max(0, Math.log2((sharpFar ? 8192 : 4096) / 6.2832 * 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height)); };
+  const setEnv = (room, t) => { room.env = t; room.mats.forEach((m) => { m.envMap = t; }); };
+  { const t = pm.fromScene(new THREE.Scene(), 0, 0.1, 10, { size }).texture; Object.values(rooms).forEach((r) => setEnv(r, t)); } // the shaders need to know that there is one
+  const skyOnly = () => { const s = new THREE.Scene(); s.add(dome); const t = pm.fromScene(s, 0, 0.1, 9000, { size }).texture; scene.add(dome); Object.values(rooms).forEach((r) => setEnv(r, t)); };
+  const capture = (room, shadows) => { // with everything in it that is there by now
+    show(null); outU.uHdr.value = 1; outU.uLod.value = 3; /* reflections need the sky's real range */ renderer.shadowMap.needsUpdate = !!shadows; const vis = mirrors.map((m) => m.visible); mirrors.forEach((m) => { m.visible = false; });
+    const t = pm.fromScene(scene, 0, 0.05, 9000, { size, position: room.u.uP.value }); mirrors.forEach((m, i) => { m.visible = vis[i]; }); outU.uHdr.value = 0; lod(); return t;
+  };
+  const wear = (room, t) => { room.probe?.dispose(); room.probe = t; setEnv(room, t.texture); dirty = true; };
+  let round = 0; const probes = async () => { const my = ++round, next = []; for (const r of flat.rooms) { const t = await run(() => (my === round ? capture(rooms[r.id]) : null)); if (!t) return next.forEach(([, o]) => o.dispose()); next.push([rooms[r.id], t]); } await run(() => next.forEach(([r, t]) => wear(r, t))); }; // all rooms change together
 
   // ---- where you can stand ----
   const pass = flat.openings.filter((o) => !o.entry && !o.glaze).map((o) => { const a = [o.at[0] - 0.26, o.at[1] + 0.26], b = [o.c - o.w / 2 + 0.2, o.c + o.w / 2 - 0.2]; return o.axis === 'z' ? [b[0], a[0], b[1], a[1]] : [a[0], b[0], a[1], b[1]]; });
@@ -228,7 +242,7 @@ async function start() {
     const o = flat.openings.find((v) => !v.entry && !v.glaze && [0, 1].some((i) => (v.axis === 'z' ? v.c > r.x0 && v.c < r.x1 && Math.abs((i ? r.z0 : r.z1) - v.at[i]) < 0.01 : v.c > r.z0 && v.c < r.z1 && Math.abs((i ? r.x0 : r.x1) - v.at[i]) < 0.01)));
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2; if (!o) return [cx, cz, 0]; const [x, z] = o.axis === 'z' ? [o.c, o.at[0] > cz ? r.z1 - 0.45 : r.z0 + 0.45] : [o.at[0] > cx ? r.x1 - 0.45 : r.x0 + 0.45, o.c]; return [x, z, cx, cz];
   };
-  const jump = (r) => { const go = () => { fly = null; document.body.classList.remove('flying'); const [x, z, cx, cz, tilt] = landing(r); place(x, z); me.yaw = Math.atan2(me.x - cx, me.z - cz); me.pitch = tilt ?? ((r.x1 - r.x0) * (r.z1 - r.z0) < 6 ? -0.26 : -0.08); /* small rooms: look down at what stands in them */ path = []; turnTo = null; dirty = true; $('cut').classList.remove('on'); }; if (still.matches) go(); else { $('cut').classList.add('on'); setTimeout(go, 170); } };
+  const jump = (r) => { const go = () => { fly = null; document.body.classList.remove('flying'); const [x, z, cx, cz, tilt] = landing(r); place(x, z); me.yaw = Math.atan2(me.x - cx, me.z - cz); me.pitch = tilt ?? ((r.x1 - r.x0) * (r.z1 - r.z0) < 6 ? -0.26 : -0.08); /* small rooms: look down at what stands in them */ path = []; turnTo = null; dirty = true; $('cut').classList.remove('on'); }, there = rooms[r.id].ready; if (still.matches && there) return go(); $('cut').classList.add('on'); const p = furnish(r.id); setTimeout(() => (there ? go() : p.then(go, go)), 170); };
 
   // ---- corner plan ----
   const svg = (t, a, p) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); p?.append(e); return e; };
@@ -275,19 +289,39 @@ async function start() {
     const r = flat.rooms.find((v) => me.x > v.x0 - 0.06 && me.x < v.x1 + 0.06 && me.z > v.z0 - 0.06 && me.z < v.z1 + 0.06); if (r && r !== here) { here && rooms[here.id].g.classList.remove('on'); here = r; rooms[r.id].g.classList.add('on'); $('room').textContent = r.name; }
     const deg = -me.yaw * 180 / Math.PI; dot.setAttribute('cx', me.x); dot.setAttribute('cy', me.z); cone.setAttribute('transform', `translate(${me.x} ${me.z}) rotate(${deg})`);
   }, v3 = new THREE.Vector3();
-  probes(); if (!low && !fly) probes(); // the second pass puts reflections inside reflections: flown in, it waits until you have landed
-  if (q.has('debug')) window.__w = { me, scene, camera, renderer, kit, rooms, LIGHT, sun, outU, shared, draw, jump, place, cell, xy, landing, flood, free, reach, probes, parts, flat, set: () => { dirty = true; } };
-  await renderer.compileAsync(scene, camera);
-  const warm = () => { for (const m of mirrors) { const { p, n } = m.userData; camera.position.copy(p).addScaledVector(n, 1); camera.lookAt(p); camera.updateMatrixWorld(); m.visible = true; show(null); renderer.render(scene, camera); m.visible = false; } }; // first look in a mirror would stall otherwise
-  let owed = !!fly; if (!owed) warm();
-  const fresh = []; { const il = new THREE.ImageLoader(); for (const k of relief) il.loadAsync(`assets/t/${k.slice(0, -1)}_${k.slice(-1)}.webp`).then((i) => i.decode().then(() => fresh.push([k, i])), () => {}); } // one that fails stays flat
-  if (fly) { glide(0); draw(); await new Promise(requestAnimationFrame); } else draw(); $('load').classList.add('off'); el.focus({ preventScroll: true });
+
+  // ---- come in ----
+  // a room with its furniture: shaders and files side by side, then the work in pieces. Weave and grain follow by themselves
+  const furnish = (n) => rooms[n].coming ||= (async () => {
+    const r = rooms[n], shade = dress(n); shade.catch(() => {}); bin(n); await run(() => {}); await Promise.all([bin(n), ...[...r.colour].map(bring)]); const meshes = await build(n); await shade; await warm(meshes);
+    if (entered) { await run(() => put(meshes)); const t = await run(() => capture(r, true)); r.ready = true; wear(r, t); grain(r); } else { put(meshes); r.ready = true; }
+  })().catch((e) => { rooms[n].coming = null; throw e; });
+  const gently = (e) => e.file().then((i) => new Promise((ok) => soft.push([e, i, ok])), () => {}); // goes to the card while you stand still: a big picture takes a few frames
+  const grain = (r) => { for (const e of r.relief) e.asked ||= gently(e); }, soft = []; // one that fails stays flat
+  const at = roomAt(me.x, me.z) || flat.rooms[0], [sx, sz] = fly ? fly.to : [me.x, me.z], first = [...look(new Set(), fly ? flat.rooms[0].id : at.id, sx, sz, me.yaw + Math.PI, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.05)];
+  const outsideReady = (async () => { const [c, streets] = await city; await run(() => { town = outlook(renderer, c, { ground: land.t, street: street.t, tree: tree.t, streets }, outU, SUN, low); }); await run(() => { setFloor(); scene.add(town); }); await Promise.all([town.shade(run), shaders([dome, ...town.children].map((m) => new THREE.Mesh(stand, m.material))), fronts.then((i) => town.paint(i, run))]); })();
+  const dot1 = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  await Promise.all([...base, outsideReady, shaders([{}, { map: dot1 }, { map: dot1, side: THREE.DoubleSide, alphaTest: 0.5 }].map((o) => new THREE.Mesh(stand, new THREE.MeshDepthMaterial({ side: THREE.BackSide, ...o }))), false) /* the same shaders as three.js makes for shadows */, dress('shell').then(() => build('shell')).then(async (m) => { await warm(m); put(m); }), ...first.map(furnish)]);
+  $('ls').textContent = 'Letting the light in'; await soon(skyOnly);
+  renderer.toneMappingExposure = fly ? LIGHT.expo : wants();
+  for (const [i, n] of first.entries()) await soon(() => wear(rooms[n], capture(rooms[n], !i)));
+  if (q.has('debug')) window.__w = { me, scene, camera, renderer, kit, rooms, LIGHT, sun, outU, shared, draw, jump, place, cell, xy, landing, flood, free, reach, probes, list, flat, first, done: false, set: () => { dirty = true; } };
+  if (fly) glide(0); await soon(draw); await new Promise(requestAnimationFrame); entered = true; performance.mark('in'); $('load').classList.add('off'); el.focus({ preventScroll: true });
+  (async () => { // the rest, nearest first
+    pic('city/fronts.webp', false).then((i) => town.paint(i, run)).catch(() => {}); const sharpen = owing.map(gently); first.forEach((n) => grain(rooms[n]));
+    const next = () => { const seen = [roomAt(me.x, me.z)?.id || flat.rooms[0].id], left = []; for (const n of seen) { if (!rooms[n].ready && !rooms[n].lost) left.push(n); for (const d of doors) for (const [a, b] of [[d.A, d.B], [d.B, d.A]]) if (a === n && !seen.includes(b)) seen.push(b); } for (const r of flat.rooms) if (!seen.includes(r.id) && !rooms[r.id].ready && !rooms[r.id].lost) left.push(r.id); return left; };
+    for (let l; (l = next()).length;) { if (l[1]) bin(l[1]).catch(() => {}); await furnish(l[0]).catch(() => furnish(l[0])).catch((e) => { rooms[l[0]].lost = true; console.warn(`${l[0]} stays empty:`, e); }); }
+    await probes(); // the first rooms were caught before the others were there
+    for (const m of mirrors) await later(() => { const { p, n } = m.userData; camera.position.copy(p).addScaledVector(n, 1); camera.lookAt(p); camera.updateMatrixWorld(); m.visible = true; show(null); renderer.render(scene, camera); m.visible = false; dirty = true; }); // first look in a mirror would stall otherwise
+    await Promise.all([...sharpen, ...Object.values(rooms).flatMap((r) => [...r.relief].map((e) => e.asked))]); await probes(); if (!low) await probes(); // once more with every grain and gloss in; the second pass puts reflections inside reflections
+    if (window.__w) window.__w.done = true;
+  })();
   renderer.setAnimationLoop((t) => {
-    const raw = (t - last) / 1000, dt = Math.min(0.05, raw); last = t; step(dt); if (owed && !fly && t - moved > 180) { owed = false; if (!low) probes(); warm(); dirty = true; }
-    if (fresh.length && !fly && !owed && t - moved > 60) { const [k, i] = fresh.shift(), all = [tex[k], ...Object.entries(fine).filter(([n]) => n.replace(/[\d.]+$/, '') === k).map((e) => e[1])]; tex[k].image = i; for (const x of all) x.dispose(); for (const x of all) { x.needsUpdate = true; renderer.initTexture(x); } /* all let go first: copies share one texture on the card */ if (!fresh.length) dirty = true; }
+    const raw = (t - last) / 1000, dt = Math.min(0.05, raw); last = t; step(dt); const job = !fly && jobs.shift(); if (job) job();
+    else if (soft.length && !fly && t - moved > 60) { const [e, i, ok] = soft.shift(); fill(e, i); ok(); if (!soft.length) dirty = true; }
     if (!dirty) { busy = 0; if (!sharp && t - moved > 180) { sharp = true; resize(); dirty = false; draw(); } return; }
     if (sharp && t - moved < 60) { sharp = false; resize(); } // a second frame in a row means you are moving
     dirty = false; moved = t; draw();
-    if (++busy > 12 && raw < 0.5) { slow = slow * 0.92 + raw * 0.08; if (slow > 0.0185 && px.move > 4e5) { px.move *= 0.8; slow = 0.016; resize(); draw(); dirty = false; } } // drop sharpness before smoothness
+    if (++busy > 12 && raw < 0.5 && !job) { slow = slow * 0.92 + raw * 0.08; if (slow > 0.0185 && px.move > 4e5) { px.move *= 0.8; slow = 0.016; resize(); draw(); dirty = false; } } // drop sharpness before smoothness
   });
 }

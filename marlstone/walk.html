@@ -11,14 +11,14 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
-<link rel="modulepreload" href="vendor/addons/loaders/GLTFLoader.js">
 <link rel="modulepreload" href="vendor/addons/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="vendor/addons/utils/SkeletonUtils.js">
 <link rel="modulepreload" href="vendor/addons/objects/Reflector.js">
 <link rel="modulepreload" href="layouts.mjs">
 <link rel="modulepreload" href="flat.js">
 <link rel="modulepreload" href="furnish.js">
 <link rel="modulepreload" href="town.js">
+<link rel="modulepreload" href="outside.js">
+<link rel="modulepreload" href="pack.mjs">
 </head>
 <body>
 <main>
@@ -29,7 +29,9 @@
   <div class="bar glass"><a class="back" href="index.html#flats"><span aria-hidden="true">&larr;</span><span class="more">Back to the building</span></a><nav class="kinds" id="flat" aria-label="Kind of flat"></nav></div>
   <div class="where glass"><div><p class="room" id="room" aria-live="polite"></p><p class="fact" id="fact"></p></div><div class="plan" id="plan"></div></div>
   <p class="hint glass" id="hint">Drag to look. <span class="mouse">Click</span><span class="touch">Tap</span> the floor to walk.</p>
-  <div class="load" id="load"><div><p class="lt" id="lt"></p><div class="track" role="progressbar" aria-label="Loading the flat" aria-valuemin="0" aria-valuemax="100" id="track"><i id="fill"></i></div><p class="ls" id="ls">Fetching the furniture</p></div></div>
+  <div class="load" id="load"><script>
+  { const f = /[?&]flat=(studio|one-bed|two-bed|three-bed)(&|$)/.exec(location.search); if (f && !/[?&]arrive/.test(location.search)) document.write(`<img id="still" alt="" fetchpriority="high" src="assets/still/${f[1]}${innerWidth < innerHeight ? '-tall' : ''}.webp">`); }
+</script><div><p class="lt" id="lt"></p><div class="track" role="progressbar" aria-label="Loading the flat" aria-valuemin="0" aria-valuemax="100" id="track"><i id="fill"></i></div><p class="ls" id="ls">Fetching the furniture</p></div></div>
   <div class="cut" id="cut"></div>
 </main>
 <noscript><p class="nojs">This walk-through needs JavaScript. <a href="index.html#flats">Back to the building</a></p></noscript>
