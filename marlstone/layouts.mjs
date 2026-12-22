@@ -4,10 +4,9 @@
 export const HEIGHT = 2.7;
 export const STOREY = 3.3;
 const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-export const FLOORS = span(3, 42);
-// what fits: above 38 only the west block goes on, and a three-bedroom flat takes its whole south end, which leaves the north for a studio.
-// On 27 and 28 the west block is a garden, and the east one has no corner for a two-bedroom flat
-const BOTH = span(3, 38);
+// One kind of flat to each part of the tower, smallest at the bottom. The limits are the building's own: the planted floors, 14 and 15 on the east block and 27 and 28 on the west,
+// belong to everyone, and above 38 only the west block goes on, with a terrace on each floor for the three-bedroom flat
+export const GARDENS = [14, 15, 27, 28];
 
 const door = (axis, at, c, hinge, into, angle = 90, w = 0.84) => ({ axis, at, c, w, h: 2.06, sill: 0, hinge, into, angle });
 const entry = (at, c) => ({ axis: 'z', at, c, w: 0.94, h: 2.1, sill: 0, entry: true });
@@ -19,7 +18,7 @@ const room = (id, name, x0, z0, x1, z1, more) => ({ id, name, x0, z0, x1, z1, ..
 
 export const FLATS = {
   studio: {
-    name: 'Studio', size: 39, w: 5.6, d: 7, floors: FLOORS,
+    name: 'Studio', short: 'Studio', size: 39, w: 5.6, d: 7, floors: span(3, 13),
     rooms: [
       room('main', 'Living, kitchen and bed', 0, 0, 5.6, 4.85),
       room('hall', 'Hall', 2.3, 4.95, 4.4, 7, { view: [3.6, 6.6, 3.05, 4.9] }),
@@ -36,7 +35,7 @@ export const FLATS = {
     start: [3.3, 6.3, 0],
   },
   'one-bed': {
-    name: 'One bedroom', size: 52, w: 8, d: 6.5, floors: BOTH,
+    name: 'One bedroom', short: '1 bed', size: 52, w: 8, d: 6.5, floors: span(16, 26),
     rooms: [
       room('living', 'Living and kitchen', 0, 0, 4.4, 6.5),
       room('bed', 'Bedroom', 4.5, 0, 8, 3.4),
@@ -55,7 +54,7 @@ export const FLATS = {
     start: [5.1, 5.6, 0.5],
   },
   'two-bed': {
-    name: 'Two bedrooms', size: 74, w: 10.6, d: 7, floors: BOTH.filter((n) => n !== 27 && n !== 28),
+    name: 'Two bedrooms', short: '2 bed', size: 74, w: 10.6, d: 7, floors: span(29, 38),
     rooms: [
       room('living', 'Living and kitchen', 0, 0, 4.6, 7),
       room('bed', 'Main bedroom', 4.7, 0, 7.7, 3.9),
@@ -79,7 +78,7 @@ export const FLATS = {
     start: [5.35, 6.3, 0],
   },
   'three-bed': {
-    name: 'Three bedrooms', size: 104, w: 13, d: 8, floors: span(39, 42),
+    name: 'Three bedrooms', short: '3 bed', size: 104, w: 13, d: 8, floors: span(39, 42),
     rooms: [
       room('living', 'Living and kitchen', 0, 0, 5.2, 8),
       room('bed', 'Main bedroom', 5.3, 0, 9.3, 4.2),
@@ -109,6 +108,10 @@ export const FLATS = {
     start: [6, 7.3, 0],
   },
 };
+
+export const FLOORS = Object.values(FLATS).flatMap((f) => f.floors); // every floor with flats, from the bottom
+export const flatOn = (n) => Object.keys(FLATS).find((id) => FLATS[id].floors.includes(n)); // undefined for the lobby and the gardens
+export const nearest = (n, on = FLOORS) => on.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
 export const area = (f) => f.w * f.d; // gross internal area: rooms plus the partitions, as agents measure it
 export const holesOn = (f, r, side) => {

@@ -2,14 +2,14 @@
 export const SITE = { name: 'Marlstone Rise', builder: 'Hallam & Pike', street: 'Great Jackson Street', area: 'Manchester', phone: '0161 496 0142' }; // 0161 496 0xxx is Ofcom's range for drama
 
 // Sizes, floors and plans come from layouts.mjs, the same rooms you walk through, so the two cannot drift apart
-import { FLATS as PLANS, FLOORS } from './layouts.mjs';
-export { FLOORS }; // 3 to 42; the lobby takes the first two
+import { FLATS as PLANS, FLOORS, GARDENS, flatOn, nearest } from './layouts.mjs';
+export { FLOORS, GARDENS, flatOn, nearest };
 // from: price on the lowest floor it is on. step: added for every floor above that
-const flat = (id, more) => ({ name: PLANS[id].name, area: PLANS[id].size, floors: PLANS[id].floors, plan: PLANS[id], ...more });
+const flat = (id, more) => ({ name: PLANS[id].name, short: PLANS[id].short, area: PLANS[id].size, floors: PLANS[id].floors, plan: PLANS[id], ...more });
 export const FLATS = {
   studio: flat('studio', { from: 236000, step: 2400, aspect: 'Faces north-west' }),
-  'one-bed': flat('one-bed', { from: 318000, step: 3400, aspect: 'Faces south-east' }),
-  'two-bed': flat('two-bed', { from: 452000, step: 5200, aspect: 'South-east and south-west' }),
+  'one-bed': flat('one-bed', { from: 362000, step: 3400, aspect: 'Faces south-east' }),
+  'two-bed': flat('two-bed', { from: 587000, step: 5200, aspect: 'South-east and south-west' }),
   'three-bed': flat('three-bed', { from: 1290000, step: 45000, aspect: 'South-east and north-east, terrace' }),
 };
 // A plain description of the tower as drawn in tower.js, plus what a flat comes with. No claims, no ratings
@@ -23,8 +23,7 @@ export const SPEC = [
   ['Heating', 'Underfloor heating and hot water from heat pumps in the crown.'],
   ['Outside', 'Planted terraces round the shorter block at floor 14 and the taller at 27, a garden on the shorter roof, and a terrace with every three-bedroom flat.'],
 ];
-export const flatsOn = floor => Object.keys(FLATS).filter(id => FLATS[id].floors.includes(floor));
-export const floorsOf = id => { const f = FLATS[id].floors, runs = f.filter(n => !f.includes(n - 1)).map(n => { let e = n; while (f.includes(e + 1)) e++; return `${n} to ${e}`; }); return runs.join(' and '); };
+export const floorsOf = id => `${FLATS[id].floors[0]} to ${FLATS[id].floors.at(-1)}`;
 export const priceOf = (id, floor) => { const f = FLATS[id]; return f.floors.includes(floor) ? f.from + f.step * (floor - f.floors[0]) : null; };
 export const walkLink = (id, floor) => `walk.html?flat=${id}&floor=${floor}`;
 export const gbp = n => '£' + n.toLocaleString('en-GB');
@@ -35,7 +34,10 @@ if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('data.mjs')) {
     ok(Math.abs(f.plan.w * f.plan.d - f.area) < 0.6, `${id}: outline is ${f.plan.w * f.plan.d} m2, not ${f.area}`);
     f.floors.slice(1).forEach(n => ok(priceOf(id, n) > priceOf(id, n - 1), `${id}: price does not rise`));
   }
-  ok(FLOORS[0] === 3 && FLOORS.at(-1) === 42, 'flats are on 3 to 42'); ok(!flatsOn(38).includes('three-bed') && flatsOn(39).join() === 'studio,three-bed' && flatsOn(28).join() === 'studio,one-bed' && flatsOn(24).length === 3 && priceOf('two-bed', 28) === null, 'which flats are on which floor');
-  ok(floorsOf('two-bed') === '3 to 26 and 29 to 38' && floorsOf('three-bed') === '39 to 42', 'floors in words');
+  // one kind of flat to a floor, in unbroken parts from the bottom, with the gardens left out
+  ok(Object.keys(FLATS).map(floorsOf).join() === '3 to 13,16 to 26,29 to 38,39 to 42', 'the four parts of the tower');
+  for (let n = 1; n <= 43; n++) { const on = Object.keys(FLATS).filter(id => FLATS[id].floors.includes(n)); ok(on.length === (n > 2 && n < 43 && !GARDENS.includes(n) ? 1 : 0) && on[0] === flatOn(n), `floor ${n} has ${on.length} kinds of flat`); }
+  FLOORS.slice(1).forEach((n, i) => ok(priceOf(flatOn(n), n) > priceOf(flatOn(FLOORS[i]), FLOORS[i]), `floor ${n} is not dearer than the one below`));
+  ok(priceOf('two-bed', 24) === null && priceOf('one-bed', 24) === 389200 && nearest(14) === 13 && nearest(15) === 16 && nearest(24, FLATS['three-bed'].floors) === 39, 'prices and nearest floors');
   console.log('data ok');
 }

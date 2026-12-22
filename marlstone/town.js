@@ -6,12 +6,12 @@ export const FH = 3.3, level = n => (n - 1) * FH;                               
 export const A = { x0: -17, x1: -1, z0: -14, z1: 8, top: 42, belt: 27, k: 0 }, B = { x0: 1, x1: 17, z0: -8, z1: 14, top: 38, belt: 14, k: 1 }, BLADES = [A, B];
 export const RAD = 5;
 // the window that belongs to each flat: a bay of three panels between two fins, on the side the flat faces. x, z: the middle of the glass. side: the bearing it faces, from the tower's own south.
-// panels: its numbers in ring(). A flat moves to the other blade where its own has a garden floor, or has stopped
-export const bayOf = (id, n) => {
-  const free = (b, o) => n > b.top || n === b.belt || n === b.belt + 1 ? o : b, south = b => ({ b, x: b.x0 + RAD + 2.25, z: b.z1, side: 0, panels: [0, 2] });
-  if (id === 'studio') { const b = free(A, B); return { b, x: b.x0 + RAD + 0.75, z: b.z0, side: -PI, panels: [24, 26] }; }
+// panels: its numbers in ring(). No flat is on a garden floor of its own blade, or above it (layouts.mjs)
+export const bayOf = id => {
+  const south = b => ({ b, x: b.x0 + RAD + 2.25, z: b.z1, side: 0, panels: [0, 2] });
+  if (id === 'studio') return { b: A, x: A.x0 + RAD + 0.75, z: A.z0, side: -PI, panels: [24, 26] };
   if (id === 'two-bed') return { b: A, x: A.x0, z: A.z1 - RAD - 2.25, side: -PI / 2, panels: [36, 38] };
-  return south(id === 'one-bed' ? free(B, A) : free(A, B));
+  return south(id === 'one-bed' ? B : A);
 };
 
 export function cityOf(list) {

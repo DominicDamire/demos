@@ -162,7 +162,7 @@ export function outlook(renderer, city, art, view, sun, low) {
     renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); b.dispose(); m.dispose(); s.children.forEach((c) => c.material.dispose()); U.uShade.value = a.texture;
   };
   // the walk's own axes: x to the right as you look out, z into the building, the origin at the left end of the front, c along it to the middle of the bay
-  town.stand = (id, floor, c) => { const b = bayOf(id, floor), r = city.tower.rotY, az = b.side + r, o = [sin(az), cos(az)], X = [b.x * cos(r) + b.z * sin(r), b.z * cos(r) - b.x * sin(r)], x = [-o[1], o[0]], z = [-o[0], -o[1]];
+  town.stand = (id, floor, c) => { const b = bayOf(id), r = city.tower.rotY, az = b.side + r, o = [sin(az), cos(az)], X = [b.x * cos(r) + b.z * sin(r), b.z * cos(r) - b.x * sin(r)], x = [-o[1], o[0]], z = [-o[0], -o[1]];
     town.matrix.set(x[0], 0, x[1], c - X[0] * x[0] - X[1] * x[1], 0, 1, 0, -level(floor), z[0], 0, z[1], -0.3 - X[0] * z[0] - X[1] * z[1], 0, 0, 0, 1); U.uTurnN.value.setFromMatrix4(town.matrix); town.updateMatrixWorld(true); if (!U.uShade.value) shade(); /* a flat always faces the same way */ };
   return town;
 }

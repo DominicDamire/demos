@@ -11,7 +11,8 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 :is(a, button, .plan g):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; border-radius: 3px; }
 
 /* The floor you are on, next to the lift: the same big number as outside */
-.lift::after { content: ""; position: absolute; left: 42%; width: 3px; bottom: calc(var(--end) + var(--lo) / 42 * (100% - 2 * var(--end))); height: calc((var(--hi) - var(--lo)) / 42 * (100% - 2 * var(--end))); background: var(--ink); } /* the floors that have this flat */
+.band { position: absolute; left: 0; width: 50%; bottom: calc(var(--end) + (var(--lo) - .4) / 42 * (100% - 2 * var(--end))); height: calc((var(--hi) - var(--lo) + .8) / 42 * (100% - 2 * var(--end))); display: grid; place-items: center; writing-mode: vertical-rl; rotate: 180deg; border: 0 solid #12242b59; border-left-width: 2px; font: 600 clamp(.7rem, 2vmin, .9rem)/1 var(--font-head); white-space: nowrap; color: var(--quiet); } /* the four parts of the tower, one kind of flat in each */
+.band.on { border-color: var(--ink); border-left-width: 3px; color: var(--ink); font-weight: 800; }
 .storey { position: absolute; left: calc(var(--m) * 2 + var(--rail)); top: var(--m); display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: .8rem; }
 .storey b { grid-column: 1 / -1; min-width: 2ch; text-align: center; font: 700 clamp(3.4rem, min(15svh, 9vw), 9rem)/.84 var(--font-head); font-variant-numeric: tabular-nums lining-nums; }
 .storey button { min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 3px; background: #12242b14; font: 600 1.5rem/1 var(--font-head); cursor: pointer; } .storey button:hover:enabled { background: var(--accent); } .storey button:disabled { opacity: .35; cursor: default; }

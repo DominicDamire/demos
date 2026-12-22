@@ -22,7 +22,7 @@ a { color: inherit; } button, input, select, textarea { font: inherit; color: in
 /* One stage stands still behind the story and behind the finder */
 .world { position: relative; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: var(--sky); }
-#building { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; touch-action: pan-y; } .live #building { opacity: 1; } .picking #building { cursor: pointer; }
+#building { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; touch-action: pan-y; } .live #building { opacity: 1; }
 .poster { position: absolute; top: 0; height: 100%; width: auto; max-width: none; left: calc(var(--cx) - 86.4svh); } .live .poster { visibility: hidden; transition: visibility 0s .6s; } /* the picture is 2.4 times as wide as high and the tower stands at 36% of it */
 #making { height: 760vh; height: 760svh; margin-top: -100vh; margin-top: -100svh; pointer-events: none; position: relative; }
 #flats { height: 250vh; height: 250svh; pointer-events: none; position: relative; }
@@ -37,6 +37,17 @@ a { color: inherit; } button, input, select, textarea { font: inherit; color: in
 .count b { display: block; min-width: 2ch; font-weight: 700; font-size: clamp(3rem, min(27svh, 14vw), 19rem); margin-left: -.04em; line-height: .8; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; } .count span { display: block; margin-top: .6rem; font-weight: 600; font-size: clamp(1.05rem, 3svh, 1.7rem); line-height: 1; }
 .dusky .count { color: #fff; } .count::before { content: ''; position: absolute; z-index: -1; left: -30vw; top: -30vh; width: 90vw; height: 110vh; background: radial-gradient(closest-side, rgb(24 12 28 / .2) 30%, rgb(24 12 28 / .15) 55%, rgb(24 12 28 / .05) 80%, transparent); opacity: 0; transition: opacity .4s; } .dusky .count::before { opacity: 1; } /* white on the dusk sky alone is 4.2:1 */
 
+/* On the tower while you pick: a label beside the lit floor with a line to it, and the four parts of the building along the other side. home.js places them after every frame */
+.zones, .lead, .tag { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .picking :is(.zones, .lead, .tag) { opacity: 1; visibility: visible; transition: opacity .3s; }
+.tag { z-index: 1; width: max-content; padding: .5rem .8rem .55rem; text-decoration: none; line-height: 1.3; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tag p { display: flex; align-items: baseline; gap: 0 .6rem; transition: scale .12s; } .tag b { font: 700 1.45rem/1.15 var(--font-head); } .tag :is(span, em) { font-weight: 600; } .tag em { font-style: normal; font-size: .95rem; } .tag em::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; background: var(--accent); box-shadow: 0 0 0 1px var(--ink); }
+.tag:hover { background: #fff; } .tag:is(:active, .press) { background: var(--accent); } .tag:is(:active, .press) p { scale: .97; } .tag.none { background: rgb(236 243 245 / .8); pointer-events: none; } .tag.none em { color: var(--quiet); } .tag.none em::before { content: none; }
+.lead { width: 1px; height: 2px; margin-top: -1px; transform-origin: 0 50%; background: var(--accent); pointer-events: none; }
+.zone { position: absolute; left: 0; top: 0; width: 7px; margin-left: -7px; border: solid rgb(255 255 255 / .6); border-width: 1.5px 0 1.5px 1.5px; font-style: normal; color: #fff; pointer-events: none; transition: border-color .2s; } .zone.on { border-color: var(--accent); border-left-width: 3px; }
+.zone span { position: absolute; right: calc(100% + .5rem); top: 50%; translate: 0 -50%; text-align: right; white-space: nowrap; font: 600 1.1rem/1.05 var(--font-head); text-shadow: 0 0 .5rem #180c1ce0, 0 0 .2rem #180c1cb0; cursor: pointer; pointer-events: auto; } .zone small { display: block; font: 500 .82rem/1.2 var(--font-body); font-variant-numeric: tabular-nums; } .zone.on span { font-weight: 800; font-size: 1.3rem; }
+.nameless .zone span, .tight :is(.tag, .lead) { visibility: hidden !important; } .leftward .zone { margin-left: 0; border-width: 1.5px 1.5px 1.5px 0; } .leftward .zone.on { border-right-width: 3px; } .leftward .zone span { right: auto; left: calc(100% + .4rem); text-align: left; }
+.leftward .tag { max-width: 8.4rem; padding: .4rem .55rem .45rem; font-size: .92rem; } .leftward .tag p { flex-wrap: wrap; } .leftward .tag b { font-size: 1.25rem; } .leftward .tag em { font-size: .84rem; line-height: 1.25; }
+
 /* The words: one pane at a time, in the sky beside the tower */
 .step { position: absolute; z-index: 1; left: var(--words); top: calc(var(--m) * 2 + var(--bar) + max(0rem, 5svh - 1rem)); width: min(31rem, 100vw - var(--words) - var(--m)); padding: clamp(.7rem, 3svh, 1.7rem) clamp(.7rem, 1.7vw, 1.9rem); opacity: 0; visibility: hidden; } .step:first-of-type { opacity: 1; visibility: visible; }
 .step h1 { font-size: clamp(1.5rem, min(5.2vw, 10svh), 4.7rem); line-height: .98; } .step h2 { font-size: clamp(1.4rem, min(4vw, 7.6svh), 3.3rem); }
@@ -48,7 +59,7 @@ a { color: inherit; } button, input, select, textarea { font: inherit; color: in
 .deal { display: flex; align-items: center; gap: .5rem 1.4rem; } .deal b { font: 700 1.5rem/1.1 var(--font-head); white-space: nowrap; font-variant-numeric: tabular-nums; } .deal p { line-height: 1.2; } .deal p b { display: block; } .deal span { font-size: .95rem; color: var(--quiet); white-space: nowrap; }
 .picking .finder { width: min(27rem, 100vw - var(--words) - var(--m)); padding: clamp(.8rem, 3svh, 1.6rem); display: grid; gap: clamp(.5rem, 2.2svh, 1.1rem); } .picking .finder > * { display: grid; }
 .finder h2 { font-size: clamp(1.7rem, 7svh, 2.9rem); }
-.picking .kinds { grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; border-radius: 4px; background: #12242b1f; } .kinds button { min-height: 2.75rem; padding: 0 .2rem; border: 0; border-radius: 3px; background: none; font-weight: 600; cursor: pointer; white-space: nowrap; } .kinds button:hover { background: #fff8; } .kinds .else { color: var(--quiet); font-weight: 500; } .kinds [aria-pressed=true] { background: #fff; box-shadow: inset 0 -3px var(--accent); }
+.picking .kinds { grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; border-radius: 4px; background: #12242b1f; } .kinds button { min-height: 2.75rem; padding: 0 .2rem; border: 0; border-radius: 3px; background: none; font-weight: 600; cursor: pointer; white-space: nowrap; } .kinds button:hover { background: #fff8; } .kinds [aria-pressed=true] { background: #fff; box-shadow: inset 0 -3px var(--accent); }
 .picking .floors { grid-template-columns: 2.75rem 1fr 2.75rem; align-items: center; } .floors button { height: 2.75rem; border: 0; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--ink); background: none; font: 600 1.5rem/1 var(--font-head); cursor: pointer; } .floors button:hover:enabled { background: #fff; } .floors button:disabled { opacity: .35; cursor: default; }
 .floors output { text-align: center; font: 700 1.9rem/1 var(--font-head); font-variant-numeric: tabular-nums; }
 .picking .look { grid-template-columns: 1.25fr 1fr; gap: 1.2rem; align-items: center; } .look svg { display: block; width: 100%; height: clamp(4.6rem, 19svh, 9.5rem); } .facts { font-size: .97rem; line-height: 1.4; } .facts b { display: block; font: 700 1.5rem/1.2 var(--font-head); }
@@ -81,7 +92,7 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
   .finder { left: var(--side); right: var(--side); height: var(--foot); padding: .35rem .4rem .35rem 1rem; } .deal { height: 100%; } .deal > b { margin-left: auto; }
   .picking .finder { width: auto; height: min(17.6rem, 36svh); padding: .8rem; gap: 0; align-content: space-between; } .finder h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .picking .look { gap: 1rem; } .look svg { height: min(5.6rem, 10svh); } .facts { font-size: .92rem; line-height: 1.3; } .facts b { font-size: 1.25rem; }
-  .picking .deal { height: auto; display: flex; } .picking .deal > b { font-size: 1.5rem; } .picking .deal .main { min-height: 2.75rem; }
+  .picking .deal { height: auto; display: flex; gap: .4rem .6rem; } .picking .deal > b { font-size: clamp(1.2rem, 5.6vw, 1.5rem); } .picking .deal .main { min-height: 2.75rem; }
 }
 /* Short phones: the finder comes when the tower stands, and without the drawing */
 @media (max-aspect-ratio: 3/5) and (max-height: 720px) {
@@ -109,7 +120,7 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
 }
 /* The flight to a window: the page steps aside */
 .flying body { pointer-events: none; } .flying .stage { position: fixed; inset: 0; height: auto; z-index: 3; } .flying #making { margin-top: 0; }
-.flying :is(.top, .lift, .count, .finder, .step) { opacity: 0 !important; transition: opacity .3s; }
+.flying :is(.top, .lift, .count, .finder, .step, .zones, .lead, .tag) { opacity: 0 !important; transition: opacity .3s; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { transition: none !important; animation: none !important; } }
 /* Nothing to draw with: the picture, then the words one after another, then the finder */
 .nogl .stage { position: relative; height: auto; overflow: visible; padding: max(67svh, 40vw) var(--m) var(--m); display: grid; gap: .8rem; justify-items: center; } .nogl .sheet { margin-top: 0; } .nogl :is(#building, #making, #flats, .lift, .count) { display: none; } .nogl .poster { inset: 0 0 auto; width: 100%; height: max(70svh, 42vw); object-fit: cover; object-position: 36% 50%; clip-path: none; } .nogl :is(.step, .finder) { position: relative; inset: auto; width: min(100%, 40rem); height: auto; opacity: 1; visibility: visible; }

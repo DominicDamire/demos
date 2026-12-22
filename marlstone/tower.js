@@ -2,7 +2,7 @@
 // Nothing is animated piece by piece in JavaScript: every piece carries the moment it arrives (and leaves) as a vertex attribute,
 // and one number, uP, moves them all in the shader. So the same p is always the same picture, forwards and backwards.
 import * as THREE from 'three';
-import { FLATS } from './layouts.mjs';
+import { FLATS, flatOn } from './layouts.mjs';
 import { FH, level, A, B, BLADES, RAD, bayOf, cityOf } from './town.js';
 export { level };
 
@@ -191,7 +191,7 @@ function form() { const k = new Kit(); k.look('#c98d1c', 0.6).box(-1.5, 0.2, 0, 
 
 // ---------------------------------------------------------------- shader pieces shared by every material
 const AZ_DAY = -0.95, AZ_DUSK = -2.45;                                                // where the sun stands, in radians from south, east positive: south-west by day, north-west at midsummer dusk
-const G_SKY = `uniform sampler2D uDay, uDusk; uniform float uNight, uPaper, uWipe; uniform vec3 uPick; uniform float uReal;
+const G_SKY = `uniform sampler2D uDay, uDusk; uniform float uNight, uPaper, uWipe; uniform vec3 uPick; uniform vec2 uBand; uniform float uReal;
   vec3 openSky(sampler2D m, vec3 d, float az, float lod) { vec3 t = textureLod(m, vec2(.6 + (atan(d.x, d.z) - az) / 6.28318, clamp(asin(clamp(d.y, -1., 1.)) / 1.5708, .01, .99)), lod).rgb; return t * t * 8.; }
   vec3 skyAt(vec3 d, float lod) { vec3 a = openSky(uDay, d, ${AZ_DAY.toFixed(3)}, lod) * vec3(1.05, 1.24, 1.3), b = openSky(uDusk, d, ${AZ_DUSK.toFixed(3)}, lod) * vec3(.3, .3, .36); return mix(mix(a, b, uNight), vec3(.79, .835, .835), uPaper * .92); }
   float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 k = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 4375.5); return mix(mix(k.x, k.y, f.x), mix(k.z, k.w, f.x), f.y); }
@@ -248,7 +248,7 @@ const glassOf = (U, extra) => new THREE.ShaderMaterial({
       float picked = uPick.z * step(uPick.x, vAt.y) * step(vAt.y, uPick.y), on = step(r1 * .2 + storey / 42. * .8, uLit * 1.02) * step(r3, kind < .5 ? .66 : 1.); on = max(on, picked); vec3 lamp = mix(vec3(1., .6, .28), vec3(1., .76, .5), r2) * mix(.75, 1.25, r1);
       float pool = exp(-3.2 * length(vec2(q.x - wide * (.25 + .5 * r2), q.z - 2.4))) * 2.2 * float(t == ty && d.y > 0.); vec3 lit = base * lamp * (.5 + pool + .5 * (1. - away)) * mix(.55, 1.15, r3 / .66); lit = mix(lit, linen * lamp * .7, cloth * .8); lit *= 1. + own * uHalo * 1.8;
       if (kind > .5 && kind < 1.5) { on = max(on, .35); lit = base * vec3(1., .82, .6) * 1.7; } if (kind > 1.5 && kind < 2.5) { on = step(storey / 42., uLit); lit = vec3(1., .85, .66) * 1.5; }
-      inside += lit * on * mix(kind > .5 && kind < 2.5 ? .16 : .0, 1.55, max(uNight, picked * .8)); inside *= mix(.45, 1., uNight); inside *= mix(1., .34, uPick.z * (1. - picked));
+      inside += lit * on * mix(kind > .5 && kind < 2.5 ? .16 : .0, 1.55, max(uNight, picked * .8)); inside *= mix(.45, 1., uNight); float band = uPick.z * step(uBand.x, vAt.y) * step(vAt.y, uBand.y); inside *= mix(1., mix(.3, .72, band), min(1., uPick.z) * (1. - picked)); // the part of the tower with this kind of flat keeps its lamps, the rest steps back
       // spandrel, transoms and the joints between panels
       float fx = fwidth(vUv.x) + 1e-4, fy = fwidth(vUv.y) + 1e-4, sp = kind > .5 && kind < 1.5 ? 0. : smoothstep(H - .62 - fy, H - .62 + fy, vUv.y) + 1. - smoothstep(.1 - fy, .1 + fy, vUv.y);
       float side = min(vUv.x, vUv.z - vUv.x), joint = 1. - smoothstep(.028, .028 + fx * 1.2, side); joint = max(joint * min(1., .045 / fx + .25), (1. - smoothstep(.035, .035 + fy * 1.2, min(vUv.y, abs(vUv.y - (H - .62))))) * min(1., .05 / fy + .3));
@@ -257,7 +257,7 @@ const glassOf = (U, extra) => new THREE.ShaderMaterial({
       vec3 env = mix(textureCube(uCubeDay, vec3(-R.x, R.yz)).rgb, textureCube(uCubeDusk, vec3(-R.x, R.yz)).rgb, uNight); float c = max(0., -dot(V, n)), F = (.3 + .7 * pow(1. - c, 5.)) * (1. - .72 * own * (1. - uHalo));
       vec3 body = mix(inside * vec3(.8, .93, .9), mix(vec3(.2, .27, .28), vec3(.012, .017, .024), uNight), clamp(sp, 0., 1.)); vec3 col = body * (1. - F) + min(env, vec3(5.)) * F * mix(vec3(.8, .97, 1.07), vec3(.95, 1., 1.02), uNight);
       col = mix(col, mix(vec3(.3, .31, .3), vec3(.03, .032, .036), uNight) + env * .12, joint * .8);
-      col += picked * sp * vec3(1., .72, .42) * .7; { float off = max(0., abs(vAt.y - (uPick.x + uPick.y) * .5) - 1.65); col += vec3(1., .6, .26) * uPick.z * uHalo * (picked * .9 + (1. - picked) * .75 * exp(-off * .42)); }
+      col += band * vec3(1., .6, .26) * .03 + picked * sp * vec3(1., .72, .42) * .9; { float off = max(0., abs(vAt.y - (uPick.x + uPick.y) * .5) - 1.65); col += vec3(1., .6, .26) * uPick.z * uHalo * (picked * 1.1 + max(0., 1. - picked) * .75 * exp(-off * .42)); }
       gl_FragColor = vec4(col, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>
       // the real flat, laid on the walls of its own room and seen from here. At the end of the flight the camera is where the pictures were taken, so they are the first frame of walk.html, pixel for pixel
       if (own * uShown > 0. && vUv.y < ${BAY[1]}) {
@@ -325,7 +325,7 @@ export class Tower {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(17, 1, 20, 5000);
-    const v = value => ({ value }); this.U = { uP: v(END), uWipe: v(999), uNight: v(0), uPaper: v(0), uHalo: v(0), uPick: v(new THREE.Vector3()), uDay: v(null), uDusk: v(null), uReal: v(0) }; this.L = { uRoom: v(null), uFrame: v(null), uWalls: v(new THREE.Vector3()), uBay: v(new THREE.Vector3()), uShown: v(0), uHome: v(new THREE.Vector4()), uLit: v(0), uCubeDay: v(null), uCubeDusk: v(null) };
+    const v = value => ({ value }); this.U = { uP: v(END), uWipe: v(999), uNight: v(0), uPaper: v(0), uHalo: v(0), uPick: v(new THREE.Vector3()), uBand: v(new THREE.Vector2()), uDay: v(null), uDusk: v(null), uReal: v(0) }; this.L = { uRoom: v(null), uFrame: v(null), uWalls: v(new THREE.Vector3()), uBay: v(new THREE.Vector3()), uShown: v(0), uHome: v(new THREE.Vector4()), uLit: v(0), uCubeDay: v(null), uCubeDusk: v(null) };
     this.seen = new ResizeObserver(() => this.size()); this.sight = new IntersectionObserver(e => { this.seenNow = e.at(-1).isIntersecting; if (this.seenNow) this.ask(); }); this.sight.observe(canvas); this.ready = this.make();
   }
   async make() {
@@ -381,19 +381,20 @@ export class Tower {
   making(p) { this.want = clamp(p, 0, 7); if (this.want !== this.p) { this.p = this.want; this.ask(); } return this; }
   place(...box) { if (String(box) !== String(this.box)) { this.box = box; this.ask(); } return this; } // the free part of the canvas, left, top, right, bottom in CSS pixels: whatever the chapter is about is fitted into it. close: go nearer for the glass
   turn(deg) { this.yaw = deg; this.ask(); return this; }
-  floor(n, ms = 350) { // 0 puts the lights back
-    if (n === this.pick.n) return this; const v = this.U.uPick.value, k0 = v.z; this.pick.n = n; if (n) { v.x = level(n) - 0.01; v.y = level(n + 1) - 0.01; } this.ease('floor', ms, k => { v.z = mix(n ? max(0.5, k0) : k0, n ? 1 : 0, k); }); return this;
+  floor(n, ms = 350) { // 0 puts the lights back. From one floor to another the light runs along the front: the edge in front leaves first, the one behind catches up
+    if (n === this.pick.n) return this; const v = this.U.uPick.value, { x, y, z } = v, a = level(n) - 0.01, b = level(n + 1) - 0.01, slide = z > 0.3; this.pick.n = n;
+    if (n) { const on = FLATS[flatOn(n)]?.floors || [n]; this.U.uBand.value.set(level(on[0]) - 0.01, level(on.at(-1) + 1) - 0.01); }
+    this.ease('floor', ms, k => { if (n) { const fast = slide ? min(1, k * 1.25) : 1, slow = slide ? k * k : 1; v.x = mix(x, a, a < x ? fast : slow); v.y = mix(y, b, a < x ? slow : fast); } v.z = mix(n ? max(0.5, z) : z, n ? 1 : 0, k); }); return this;
   }
-  hit(x, y) { // client pixels to a floor with flats, or 0
-    if (!this.boxes) return 0; const b = this.canvas.getBoundingClientRect(), ray = this.ray ||= new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.cam); const h = ray.intersectObjects(this.boxes)[0]; return h ? clamp(floor(h.point.y / FH) + 1, 3, FLOORS) : 0;
+  press() { const v = this.U.uPick.value; this.ease('press', 260, k => { v.z = 1 + 0.7 * sin(PI * k); }); } // the lit floor answers a click
+  hit(x, y) { // client pixels to a storey, 1 to 42, or 0 beside the tower. Two boxes, one for each block, stand in for the whole of it
+    if (!this.boxes) return 0; const b = this.canvas.getBoundingClientRect(), ray = this.ray ||= new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.cam); const h = ray.intersectObjects(this.boxes)[0]; return h ? clamp(floor(h.point.y / FH) + 1, 1, FLOORS) : 0;
   }
-  // glide to a floor and come a little closer. The first call leaves the view of the whole tower
-  near(n, ms = 800, to = 1) { const f = this.focus ||= { y: 74, k: 0 }, y = f.y, k0 = f.k; this.ease('near', ms, k => { f.y = mix(y, level(n) + ARRIVE.eye, k); f.k = mix(k0, to, k); }); return this; }
   // the pictures of a flat for its window, fetched once. fly() asks for them itself; asking sooner only means they are there from the start
   room(id) { const all = this.rooms ||= {}; return all[id] ||= Promise.all(['', '-frame'].map(async x => { const t = await new THREE.TextureLoader().loadAsync(new URL(`assets/arrive/${id}${x}.webp`, import.meta.url).href); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; this.r.initTexture(t); return t; })).catch(e => { delete all[id]; console.warn(e); return null; }); }
   // fly from wherever the camera is to the window of a flat, by dusk. Resolves in front of the glass, in the same task as the last frame. Needs no scroll position: whatever is not built yet finishes on the way
   fly(id, n, ms = 0) {
-    const bay = bayOf(id, n), long = ms || 1700 - 500 * bay.side / PI, p0 = this.p, v = this.view, was = { ...v, h: v.h }; clearTimeout(this.calm); cancelAnimationFrame(this.frame); this.frame = 0; this.moves.delete('near'); this.floor(n, 350); this.L.uHome.value.set(bay.b.k, ...bay.panels, 0);
+    const bay = bayOf(id), long = ms || 1700 - 500 * bay.side / PI, p0 = this.p, v = this.view, was = { ...v, h: v.h }; clearTimeout(this.calm); cancelAnimationFrame(this.frame); this.frame = 0; this.floor(n, 350); this.L.uHome.value.set(bay.b.k, ...bay.panels, 0);
     const T = this.trip = { was, bay, y: level(n) + ARRIVE.eye, k: 0, seen: 0, late: 0 }; let pics = null; this.L.uShown.value = 0; { const r = this.base.rotation.y; this.L.uBay.value.set(bay.x * cos(r) + bay.z * sin(r), bay.z * cos(r) - bay.x * sin(r), bay.side + r); } this.room(id).then(p => { pics = p; T.late = p ? T.late : 1e9; if (p && this.trip === T) { [this.L.uRoom.value, this.L.uFrame.value] = p; this.L.uWalls.value.set(...roomOf(id)); } });
     return new Promise(done => { let last = 0; const step = now => {
       if (!this.alive || this.trip !== T) return done(); const dt = last ? min(100, now - last) : 0; T.k = min(1, T.k + dt / long); if (pics) T.seen = min(1, T.seen + dt / 250); if (T.k === 1) T.late += dt; last = now; // a long frame or a hidden tab holds the flight up, it does not skip it
@@ -412,8 +413,7 @@ export class Tower {
   ease(key, ms, fn) { const id = {}; this.moves.set(key, id); const t0 = performance.now(), step = now => { if (this.moves.get(key) !== id || !this.alive) return; const k = ms ? clamp((now - t0) / ms) : 1; fn(1 - (1 - k) ** 3); this.ask(); if (k < 1) requestAnimationFrame(step); else this.moves.delete(key); }; ms ? requestAnimationFrame(step) : step(t0); }
   static mood(p) { return { paper: smooth(0.2, 0.9, p) * (1 - smooth(1.12, 1.5, p)), night: smooth(5.35, 5.65, p) }; } // for the page round it: how much paper, how much evening
   pose(w, h) {
-    if (this.trip) return this.aloft(w, h); const i = min(6, floor(this.p)), k = this.p - i, a = VIEWS[STEPS[i]], b = VIEWS[STEPS[i + 1]], both = n => a[n].map((x, j) => mix(x, b[n][j], k)), at = both(0), box = both(4), F = this.focus, near = F ? F.k * smooth(6.2, 7, this.p) : 0, mid = F ? clamp(F.y, 50, TIP - 50) : 0, el = mix(mix(a[2], b[2], k), F ? mix(7, 2, F.y / ROOF) : 0, near) * PI / 180, dist = mix(a[3], b[3], k) * 1.42 * mix(1, 0.75, near), c = this.cam, [X0, Y0, X1, Y1, close] = this.box || [0, 0, w, h]; if (close) box[2] += 42 * max(0, 1 - abs(this.p - 5) * 1.6); // beside the words there is room to step closer to the glass and let the street go
-    if (near) { at[1] = mix(at[1], mid, near); box[2] = mix(box[2], mid - 54, near); box[3] = mix(box[3], mid + 54, near); }
+    if (this.trip) return this.aloft(w, h); const i = min(6, floor(this.p)), k = this.p - i, a = VIEWS[STEPS[i]], b = VIEWS[STEPS[i + 1]], both = n => a[n].map((x, j) => mix(x, b[n][j], k)), at = both(0), box = both(4), el = mix(a[2], b[2], k) * PI / 180, dist = mix(a[3], b[3], k) * 1.42, c = this.cam, [X0, Y0, X1, Y1, close] = this.box || [0, 0, w, h]; if (close) box[2] += 42 * max(0, 1 - abs(this.p - 5) * 1.6); // beside the words there is room to step closer to the glass and let the street go
     const stand = az => { c.position.set(at[0] + sin(az) * cos(el) * dist, max(1.7, at[1] + sin(el) * dist), at[2] + cos(az) * cos(el) * dist); c.lookAt(...at); c.updateMatrixWorld(); }, az = mix(a[1], b[1], k) * PI / 180;
     c.fov = 17; c.near = 20; c.aspect = w / h; c.zoom = 1; c.clearViewOffset(); c.updateProjectionMatrix(); stand(az); const [x0, y0, x1, y1] = this.span(box, w, h), wide = (X1 - X0) / (x1 - x0), high = (Y1 - Y0) / (y1 - y0);
     // the whole box if it fits, but never so far away that the thing standing there turns into a speck
@@ -424,7 +424,7 @@ export class Tower {
   span(b, w = this.canvas.clientWidth, h = this.canvas.clientHeight) { const r = this.base.rotation.y, v = new THREE.Vector3(), o = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < 8; i++) { const x = b[i & 1], z = b[4 + (i >> 2)]; v.set(x * cos(r) + z * sin(r), b[2 + (i >> 1 & 1)], z * cos(r) - x * sin(r)).project(this.cam); const X = (v.x + 1) / 2 * w, Y = (1 - v.y) / 2 * h; o[0] = min(o[0], X); o[1] = min(o[1], Y); o[2] = max(o[2], X); o[3] = max(o[3], Y); } return o; }
   // what is standing at this moment, crane included, on the canvas; null while there is only a hole in the ground
   standing() { const p = this.p; if (p > 1.2 && p < 2.8) return null; const top = p > 1.2 && p < 5.42 ? max(this.jib.position.y + 10, 0) : TIP; return this.span([-17, 17, 0, top, -14, 14]); }
-  mark(n) { const s = this.span([-17, 17, level(n), level(n + 1), -14, 14]); return [s[0], (s[1] + s[3]) / 2]; } // the left end of a floor
+  mark(y0 = this.U.uPick.value.x, y1 = this.U.uPick.value.y) { const s = BLADES.filter(b => y0 < level(b.top + 1) - 0.1).map(b => { const s = this.span([b.x0, b.x1, y0, y1, b.z0, b.z1]), f = this.span([b.x0, b.x1, y0, y1, b.z1, b.z1]); return [s[0], f[1], s[2], f[3]]; }); return [min(...s.map(b => b[0])), min(...s.map(b => b[1])), max(...s.map(b => b[2])), max(...s.map(b => b[3]))]; } // a slice of the tower, or the lit floor, wherever its light is at this moment
   draw(w = this.canvas.clientWidth, h = this.canvas.clientHeight) {
     if (!this.open || !w || !h) return; const p = this.p, U = this.U, eve = this.eve || 0, { night: late, paper } = Tower.mood(p), night = max(late, eve), q = p < 1 ? END : min(p, END);
     U.uP.value = q; U.uWipe.value = p < 1 && p > 0 ? mix(TIP + 4, -8, clamp((p - 0.04) / 0.86)) : 999; U.uNight.value = night; U.uPaper.value = paper; this.L.uLit.value = max(eve, smooth(5.58, 6, p)); this.light(night); this.std.envMapIntensity = mix(0.6, 0.1, night); this.lamp.intensity = night * 900;
@@ -434,7 +434,7 @@ export class Tower {
     this.rigs.forEach((m, i) => { m.visible = p > 1.36 && p < 1.9; const t = clamp((p - 1.42) / 0.0085 / 6 / 1, 0, 7.9), n = floor(t), k = smooth(0.7, 1, t - n); m.position.set(-17.5 + (n + k) * 5, PIT.y, i ? 2.5 : -7.5); });
     this.form.visible = q > 2.33 && q < 4.6; this.form.position.y = step(coreTop(q) / FH) * FH; this.nets.forEach((m, i) => { const t = (q - 2.72) / 0.039 + 1, top = BLADES[i].top + 1; m.visible = q < 4.7 && t > 4 && t < top + 1; m.position.y = level(min(top, step(t))) - 7; });
     const key = q.toFixed(4) + this.world.visible + (this.crane.visible && this.jib.rotation.y.toFixed(3)); /* only what moves a shadow */ if (key !== this.shade) { this.shade = key; this.r.shadowMap.needsUpdate = true; }
-    let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 9, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); this.after?.();
+    let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 17, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); this.after?.();
   }
   async still(w, h, cx = 0.5) { await this.ready; const r = this.r, was = this.box; r.setPixelRatio(1); r.setSize(w, h, false); this.box = [w * cx - h, h * 0.07, w * cx + h, h * 0.93]; this.draw(w, h); const b = await new Promise(ok => this.canvas.toBlob(ok, 'image/webp', 0.86)); this.box = was; this.size(); return b; } // cx: how far across the picture the tower stands
   dispose() { this.alive = false; cancelAnimationFrame(this.frame); clearTimeout(this.calm); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.r.dispose(); }

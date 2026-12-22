@@ -3,14 +3,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { Reflector } from './vendor/addons/objects/Reflector.js';
-import { FLATS, HEIGHT, FLOORS } from './layouts.mjs';
+import { FLATS, HEIGHT, FLOORS, flatOn, nearest } from './layouts.mjs';
 import { Kit, TILE } from './flat.js';
 import { outlook } from './outside.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
-const id = Object.hasOwn(FLATS, q.get('flat') || '') ? q.get('flat') : 'one-bed', flat = FLATS[id];
-const floors = flat.floors || FLOORS, clampFloor = (n) => floors.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a)); // the nearest floor this flat is on
-let floor = clampFloor(parseInt(q.get('floor'), 10) || (floors.includes(24) ? 24 : floors[0]));
+const id = Object.hasOwn(FLATS, q.get('flat') || '') ? q.get('flat') : flatOn(+q.get('floor')) || 'one-bed', flat = FLATS[id];
+let floor = nearest(parseInt(q.get('floor'), 10) || 24, flat.floors); // each part of the tower has one kind of flat: the kind in the address wins over the floor
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const low = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const EYE = 1.6, EL = 20 * Math.PI / 180, SUN = new THREE.Vector3(-0.7071 * Math.cos(EL), Math.sin(EL), -0.7071 * Math.cos(EL)); // the bearing of the sun in the photograph, higher so it reaches the floor
@@ -22,10 +21,15 @@ const arrive = q.has('arrive') && !still.matches; // flown in from the tower: ho
 if (q.has('arrive')) { q.delete('arrive'); history.replaceState(null, '', '?' + q); }
 
 // ---- page furniture ----
-const facts = () => { $('fact').textContent = `${flat.name}, ${flat.size} m²`; document.title = `${flat.name} on floor ${floor} | Marlstone Rise`; };
-const links = () => { $('flat').innerHTML = Object.entries(FLATS).map(([k, f]) => `<a href="?flat=${k}&floor=${floor}" aria-label="${f.name}"${k === id ? ' aria-current="page"' : ''}>${{ studio: 'Studio', 'one-bed': '1 bed', 'two-bed': '2 bed', 'three-bed': '3 bed' }[k]}</a>`).join(''); };
-const lift = $('floor'), storey = (n) => { $('count').textContent = n; $('car').style.setProperty('--car', n / 42); lift.setAttribute('aria-valuetext', `Floor ${n}`); document.querySelectorAll('[data-by]').forEach((b) => { b.disabled = b.dataset.by > 0 ? n >= floors.at(-1) : n <= floors[0]; }); };
-lift.min = floors[0]; lift.max = floors.at(-1); lift.value = floor; for (const [k, n] of [['--lo', floors[0]], ['--hi', floors.at(-1)]]) lift.parentElement.style.setProperty(k, n); storey(floor); links(); const pickOf = () => { const v = +lift.value, n = clampFloor(v); return n === floor && v !== floor ? floors[floors.indexOf(floor) + Math.sign(v - floor)] ?? floor : n; }; /* an arrow key steps over the floors that do not have this flat */ lift.oninput = () => storey(pickOf());
+const facts = () => { document.title = `${flat.name} on floor ${floor} | Marlstone Rise`; };
+const links = () => { $('flat').innerHTML = Object.entries(FLATS).map(([k, f]) => `<a href="?flat=${k}&floor=${k === id ? floor : f.floors[0]}" aria-label="${f.name}, floors ${f.floors[0]} to ${f.floors.at(-1)}"${k === id ? ' aria-current="page"' : ''}>${f.short}</a>`).join(''); };
+// the lift runs the whole tower. Inside this part of it only the view changes; past its ends it takes you to the next kind of flat
+const lift = $('floor'), storey = (n) => { const k = flatOn(n), f = FLATS[k]; $('count').textContent = n; $('car').style.setProperty('--car', n / 42); lift.setAttribute('aria-valuetext', `Floor ${n}, ${f.name}`); $('fact').textContent = `${f.name}, ${f.size} m²`; document.querySelectorAll('.band').forEach((b) => b.classList.toggle('on', b.dataset.id === k)); document.querySelectorAll('[data-by]').forEach((b) => { b.disabled = !FLOORS[FLOORS.indexOf(n) + +b.dataset.by]; }); };
+lift.insertAdjacentHTML('beforebegin', Object.entries(FLATS).map(([k, f]) => `<i class="band" data-id="${k}" style="--lo:${f.floors[0]};--hi:${f.floors.at(-1)}" aria-hidden="true">${f.short}</i>`).join(''));
+lift.min = FLOORS[0]; lift.max = FLOORS.at(-1); lift.value = floor; storey(floor); links();
+const pickOf = () => { const v = +lift.value, n = nearest(v); return n === floor && v !== floor ? FLOORS[FLOORS.indexOf(floor) + Math.sign(v - floor)] ?? floor : n; }; /* an arrow key steps over the gardens */ lift.oninput = () => storey(pickOf());
+const moveTo = (n) => { if (flatOn(n) === id) return true; location.href = `?flat=${flatOn(n)}&floor=${n}`; }; // another kind of flat is another page
+addEventListener('pageshow', (e) => { if (e.persisted) { lift.value = floor; storey(floor); } });
 $('lt').textContent = `${flat.name}, floor ${floor}`; $('title').textContent = `Walk inside: ${flat.name}`; facts();
 const fail = (msg) => { $('load').classList.remove('off', 'shot'); document.body.classList.remove('flying'); $('load').classList.add('fail'); $('ls').textContent = msg; };
 
@@ -245,8 +249,8 @@ async function start() {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (ring.visible) { ring.visible = false; dirty = true; } });
   const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
   addEventListener('keydown', (e) => { const k = K[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(document.activeElement?.tagName)) return; e.preventDefault(); keys.add(k); path = []; turnTo = null; quiet(); dirty = true; }); addEventListener('keyup', (e) => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
-  document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { const by = +b.dataset.by, n = floors[floors.indexOf(floor) + by]; if (n) { lift.value = n; lift.onchange(); } }; });
-  lift.onchange = () => { floor = pickOf(); lift.value = floor; storey(floor); links(); history.replaceState(null, '', `?flat=${id}&floor=${floor}`); facts(); setFloor(); probes(); dirty = true; };
+  document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { const n = FLOORS[FLOORS.indexOf(floor) + +b.dataset.by]; if (n) { lift.value = n; lift.onchange(); } }; });
+  lift.onchange = () => { const n = pickOf(); if (!moveTo(n)) return; floor = n; lift.value = floor; storey(floor); links(); history.replaceState(null, '', `?flat=${id}&floor=${floor}`); facts(); setFloor(); probes(); dirty = true; };
   const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt((sharp ? px.still : px.move) / (w * h)))); renderer.setSize(w, h, false); for (const m of mirrors) { const k = low ? 384 : sharp ? 1024 : 512; const t = m.getRenderTarget(); t.samples = low || !sharp ? 0 : 4; t.setSize(k, low ? k : Math.round(k * m.userData.tall)); } camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); lod(); dirty = true; }; addEventListener('resize', resize); resize();
 
   // ---- every frame, but draw only when something changed ----
