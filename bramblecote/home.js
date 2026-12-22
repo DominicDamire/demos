@@ -1,7 +1,7 @@
-import { Garden } from './garden.js';
 import { FIRST, groundOf, priceOf, gbp } from './data.mjs';
+import { fit as place, beside, OPENING } from './fit.mjs';
 
-const $ = s => document.querySelector(s), making = $('#making'), stage = $('.stage'), canvas = stage.querySelector('canvas');
+const $ = s => document.querySelector(s), making = $('#making'), stage = $('.stage'), canvas = stage.querySelector('canvas'), poster = $('.poster');
 const steps = [...stage.querySelectorAll('.step')], top = $('.top'), LAST = steps.length - 1, REST = 0.22;
 const clamp = x => Math.min(1, Math.max(0, x)), ease = t => t * t * (3 - 2 * t), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const choice = { ...FIRST };
@@ -37,7 +37,7 @@ function draw(t) {
   if (flat) return;
   const to = calm.matches ? Math.round(aim()) : aim(), dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   const next = p < 0 || calm.matches || Math.abs(to - p) < 0.0005 ? to : p + Math.max(-dt * 5, Math.min(dt * 5, (to - p) * (1 - Math.exp(-dt * 9)))); // however far the jump, the camera travels the way there
-  if (next !== p) { p = next; garden?.making(p); fit(); tell(); }
+  if (next !== p) { p = next; garden?.making(p); if (p > 0.01) poster.classList.add('past'); fit(); tell(); }
   if (p !== to) ask();
 }
 const ask = () => { raf ||= requestAnimationFrame(draw); };
@@ -49,9 +49,14 @@ function room() {
   edge.t = (top.offsetTop + top.offsetHeight + gap) / H;
   rooms = steps.map((el, i) => {
     if (tall) return { ...edge, tall, t: (el.offsetTop + el.offsetHeight + gap) / H, b: (block.offsetTop - gap) / H, x: 0 };
-    const at = el.dataset.at, r = { ...edge, br: low(block), [at]: [at[1] === 'l' ? (el.offsetLeft + el.offsetWidth + gap) / W : low(el)[0], at[0] === 't' ? high(el)[1] : low(el)[1]] }; return { ...r, x: garden?.aside(i, r) ?? 0 };
+    const at = el.dataset.at, r = { ...edge, br: low(block), [at]: [at[1] === 'l' ? (el.offsetLeft + el.offsetWidth + gap) / W : low(el)[0], at[0] === 't' ? high(el)[1] : low(el)[1]] }; return { ...r, x: garden ? garden.aside(i, r) : beside(x => place(OPENING.wide.points, W / H, { ...r, x })[2]) };
   });
-  fit(); ask(); point();
+  if (!garden && !flat) stand(W, H, tall); fit(); ask(); point();
+}
+// The still picture, exactly where the 3D will stand
+function stand(W, H, tall) {
+  const { points, taken: [tx, ty, tz] } = OPENING[tall ? 'tall' : 'wide'], [x, y, z] = place(points, W / H, rooms[0]), h = H * z / tz, w = h * (tall ? 860 / 1120 : 1600 / 1100);
+  Object.assign(poster.style, { height: `${h}px`, left: `${(1 + x) / 2 * W - tx * w / 2}px`, top: `${(1 - y) / 2 * H + ty * h / 2}px` });
 }
 // Between two chapters the model moves over once the old note has gone, and is in place before the new one comes
 function fit() {
@@ -93,13 +98,13 @@ addEventListener('keydown', e => {
 });
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', room); document.fonts.ready.then(() => garden && p >= 0 && room()); calm.addEventListener('change', ask);
 
+room();
 try {
-  garden = new Garden(canvas); garden.set(choice);
-  await garden.ready;
+  const { Garden } = await import('./garden.js'), g = new Garden(canvas); g.set(choice); await g.ready; garden = g.set(choice); // chosen meanwhile
   p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live');
 } catch (e) {
   console.warn('No 3D here, showing the picture instead.', e);
-  garden = null; flat = true; making.classList.add('flat');
+  garden = null; flat = true; making.classList.add('flat'); poster.removeAttribute('style');
   for (const s of steps) { s.removeAttribute('style'); s.inert = false; }
   for (const b of document.querySelectorAll('.plots button')) b.hidden = true;
 }

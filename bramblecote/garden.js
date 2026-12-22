@@ -3,10 +3,10 @@
 // Every piece carries its own time in an attribute, the shaders do the rest: making(p) only sets one number.
 import * as THREE from 'three';
 import { FIRST, PAVING, PLANTING, LAYOUTS, PLOT } from './data.mjs';
+import { FIRST_SEEN, picture } from './pictures.mjs';
+import { clamp, mix, smooth, fit, beside } from './fit.mjs';
 
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, sqrt, hypot, floor, PI } = Math;
-const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a * (1 - t) + b * t;
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const LOW = -PLOT.drop, EDGE = -6 + PLOT.patio, DECK = LOW + 0.16;        // EDGE: where the patio ends and the wall stands
 // The terrace: top(x) is its surface, level with y = 0 at the house and falling 1 in PLOT.fall to RIM at the wall. Under it slab, bed and sub-base; the steps share out what is left
@@ -46,8 +46,12 @@ vec3 onto(vec3 pos, vec3 n, vec2 uv, vec3 m, float str){ // a normal map without
   l=inversesqrt(l)*faceDirectionOf; m=m*2.-1.; return normalize(T*l*m.x*str+B*l*m.y*str+n*m.z); }`;
 const SPECK = { value: new THREE.Data3DTexture(Uint8Array.from({ length: 32768 }, (r => () => r() * 256)(lots(5))), 32, 32, 32) };
 Object.assign(SPECK.value, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, unpackAlignment: 1, needsUpdate: true });
-// a lamp that does not reach a point costs nothing there
-const LAMPS = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo[\s\S]*?)(RE_Direct\()/, '$1if(directLight.visible) $2');
+// The evening lamps are ours, not lights of three.js: those would need a second set of all shaders. By day the loop is skipped, and a lamp that does not reach a point costs nothing there
+const BULBS = 8, BULB = `uniform float uLit; uniform vec4 uLampAt[${BULBS}]; uniform vec3 uLampCol[${BULBS}];`;
+const LAMPS = THREE.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', `IncidentLight directLight;
+  if(uLit>.5) for(int i=0;i<${BULBS};i++){ vec3 lv=(viewMatrix*vec4(uLampAt[i].xyz,1.)).xyz-geometryPosition; float ld=length(lv); if(ld>=uLampAt[i].w) continue;
+    directLight.direction=lv/ld; directLight.color=uLampCol[i]*getDistanceAttenuation(ld,uLampAt[i].w,1.7); directLight.visible=true; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }`);
+const lamplit = (mat, u) => { mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${BULB}`).replace('#include <lights_fragment_begin>', LAMPS); }; mat.customProgramCacheKey = () => 'lamplit'; return mat; }; // for a material with nothing else of its own
 const TIME = /* glsl */`
 uniform float uP,uLay; uniform mat4 uPV; uniform vec3 uWay; // the camera; what counts as the side: x or z, and how far across
 float come(float t, float a, float d){ return clamp((t-a)/d,0.,1.); }
@@ -81,7 +85,7 @@ function patch(mat, kind, surf = '', uni, o = {}) {
     } else if (o.vert) s.vertexShader = o.vert(s.vertexShader);
     if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.cut}`).replace('#include <map_fragment>', FRONT);
     if (!surf) return;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} uniform sampler2D tC,tN; uniform vec3 tMean;\n${NOISE}\n${MAPS.replace('*faceDirectionOf', '')}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${NOISE}\n${MAPS.replace('*faceDirectionOf', '')}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n float hgt=0., rgh=roughness; vec3 tan3=vec3(.5,.5,1.); vec2 tuv=vec2(0.); float tStr=0.; vec3 c=diffuseColor.rgb; ${surf} diffuseColor.rgb=c;`)
       .replace('#include <lights_fragment_begin>', LAMPS).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
       .replace('#include <normal_fragment_maps>', o.soft ? '' : 'normal=bump(-vViewPosition,normal,hgt,faceDirection); if(tStr>0.) normal=onto(-vViewPosition,normal,tuv,tan3,tStr);');
@@ -301,25 +305,26 @@ export const ROAD = [
   { yaw: 0.70, pitch: 0.46, tall: { yaw: 1.44, pitch: 0.82 } },    // evening
 ].map(r => ({ size: 11.6, look: [-0.9, 0, 0.1], ...r }));
 // the outline of the whole model, in points
-const SHAPE = [[-8.1, 6.2].flatMap(x => [-4.2, 4.2].map(z => [x, -1.85, z])), [-7.95, -5.95].flatMap(x => [-4.05, 4.05].map(z => [x, 3.08, z])), [[6.05, LOW + 1.85, -4.05], [6, LOW + 0.75, 4], [6, LOW + 0.75, 0]],
+export const SHAPE = [[-8.1, 6.2].flatMap(x => [-4.2, 4.2].map(z => [x, -1.85, z])), [-7.95, -5.95].flatMap(x => [-4.05, 4.05].map(z => [x, 3.08, z])), [[6.05, LOW + 1.85, -4.05], [6, LOW + 0.75, 4], [6, LOW + 0.75, 0]],
   [2.35, 5.95].flatMap(x => [-3.95, -0.7].map(z => [x, DECK + 2.5, z])), [[-1.9, 2.1, -3.1], [0.1, 2.1, -3.1], [-0.9, 3.0, -3.1]]].flat().map(p => V(...p));
-// the outline of flat points, without the ones inside it
-const hull = pts => { const s = [...pts].sort((p, q) => p[0] - q[0] || p[1] - q[1]), half = l => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0])) h.pop(); h.push(p); } return h.slice(0, -1); }; return [...half(s), ...half(s.reverse())]; };
 const STAND = ROAD.map(({ tall, ...r }) => ({ wide: r, tall: { ...r, ...tall } }));
 const VIEWS = { hero: ROAD[0], plan: { yaw: 0.0, pitch: 1.45, size: 11, look: [-0.6, 0, 0] }, patio: { yaw: 0.95, pitch: 0.42, size: 6.4, look: [-3.4, 0.4, 0.2] }, lawn: { yaw: 0.35, pitch: 0.42, size: 7.6, look: [1.2, 0.2, -0.4] }, deck: { yaw: 0.5, pitch: 0.3, size: 5.4, look: [3.6, 0.6, -1.6] } };
 // what a visitor cannot fly through, and from which step it stands there: ground and terrace, then house, fence, pergola, bench, table, raised bed, beds, hedge, tree
 const SOLID = [[-8.1, 6.1, -2, LOW, -4.05, 4.05, 0], [-8.1, EDGE, -2, 0, -4.05, 4.05, 0], [-8.0, -5.95, -0.2, 3.1, -4.05, 4.05, 0], [-6, 6, LOW, 1.45, -4.02, -3.88, 3.5], [2.3, 5.9, DECK + 2.1, DECK + 2.5, -3.95, -0.65, 3.9], [2.9, 5.3, DECK, DECK + 0.75, -3.6, -2.8, 5.2], [-5, -3, 0, 0.85, 0.9, 2.9, 5.1], [-5.65, -2.7, 0, 0.8, -3.85, -3.0, 4.6], [EDGE + 0.42, 2.3, LOW, 0.2, -3.85, -2.5, 4.6], [EDGE + 0.42, 5, LOW, -0.1, 3.15, 3.9, 4.6], [5.55, 5.95, LOW, 0.15, -0.6, 3.9, 4.6], [-1.7, -0.1, 0.9, 2.8, -3.8, -2.4, 4.6]]
   .map(([a, b, c, d, e, f, from]) => ({ box: new THREE.Box3(V(a, c, e), V(b, d, f)), from }));
-const QUIET = p => (p > 0.6 && p <= 1 ? 1 : p < 0.02 || p > 6.62 ? 2 : 0); // stretches where only the camera moves: the shadows are still good
+export const QUIET = p => (p > 0.6 && p <= 1.1 ? 1 : p < 0.02 || p > 6.62 ? 2 : p > 5.76 && p <= 6.1 ? 3 : 0); // stretches where only the camera moves: the shadows are still good
 const REST = 2.5e6, MOVE = 1.15e6;                     // the most pixels in one picture, standing still and moving: a big window costs no more than a small one
 const FURTHEST = -0.5, NEAREST = 2.2, // explore mode: out to 60% of the opening size, in to 2.2 m from the thing looked at
   rested = () => ({ yaw: 0, pitch: 0, zoom: 0, x: 0, y: 0, z: 0 });
 const DAY = { sun: rgb('#fff0d8'), power: 4.1, sky: rgb('#cfdff0'), earth: rgb('#7d7052'), fill: 0.80, env: 0.34, back: 1.7 }, DUSK = { sun: rgb('#6f93d6'), power: 1.15, sky: rgb('#6f8fc4'), earth: rgb('#2c3440'), fill: 1.55, env: 0.26, back: 0.25 };
 const HIGH = [-4.6, 11, -6.4], EVENING = [-10, 6.5, -6.5];                 // where the sun stands by day, and as it goes down
 
+const MEAN = { wood: [0.201, 0.128, 0.077], stone: [0.739, 0.601, 0.412], gravel: [0.282, 0.273, 0.193], turf: [0.060, 0.109, 0.023], soil: [0.098, 0.052, 0.021], clay: [0.311, 0.183, 0.084], cut: [0.151, 0.076, 0.024], tired: [0.332, 0.308, 0.111] }; // the average colour of each surface, so that a tint stays the tint
+const pause = () => globalThis.scheduler?.yield?.() ?? new Promise(ok => setTimeout(ok)), idle = () => new Promise(ok => (globalThis.requestIdleCallback ?? setTimeout)(ok, { timeout: 500 }));
+
 export class Garden {
   #c; #r; #scene; #cam; #u; #p = 0; #choice = { ...FIRST }; #place = [0, 0, 1]; #fixed = null; #glide = null; #raf = 0; #off = []; #dead = false; #seen = true; #dirty = true; #moved = false; #stale = true; #last = 0; #slow = 0;
-  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #shown = false; #soft = false; #rest = 0;
+  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #up = false; #shown = false; #soft = false; #rest = 0;
   // the visitor's hand on top of the chapter's camera: #want is where it asks to be, #hand follows softly. zoom is a logarithm. x y z: in parts of the stage's height on the page, in metres in explore mode
   #free = false; #hand = rested(); #want = rested(); #back = false; #letGo = 0; #touch = new Map(); #pan = false; #now = null; #whence = null;
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -331,15 +336,46 @@ export class Garden {
     const r = this.#r = new THREE.WebGLRenderer({ canvas: this.#c, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setPixelRatio(1); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.#scene = new THREE.Scene(); this.#cam = new THREE.PerspectiveCamera(FOV, 1, 1, 100);
-    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) } };
-    await this.#pictures(); if (this.#dead) return; this.#lights(); this.#materials(); this.#base(); this.#build();
-    for (const lit of [true, false]) { for (const { l } of this.#lamps) l.visible = lit; await r.compileAsync(this.#scene, this.#cam); if (this.#dead) return; } // by day the lamps cost nothing: two sets of shaders, both ready before the first picture
-    for (const p of [6, 5, 0]) { this.#p = p; this.#shoot(0, 64, 40, 1, [0, 0, 1]); } this.#stale = true; this.#listen(); this.#ask(); // drawn once in advance: the first evening must not stop to think
+    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] } };
+    // Nothing is drawn before every shader it needs is ready: a draw that meets an unfinished one stops the page until the driver is done. Shaders do not depend on what is in the pictures, so they are made while those are on the way
+    const pictures = this.#pictures(FIRST_SEEN); pictures.catch(() => {}); this.skyPic = await this.#picture('sky.jpg', true); if (this.#dead) return; this.#lights(); this.#materials(); const wait = [];
+    await this.#bits(this.#base()); if (this.#dead) return; await this.#shaders(this.#still, wait);
+    for (let built; built !== this.#choice;) { built = this.#choice; await this.#bits(this.#build()); if (this.#dead) return; } // a choice made meanwhile counts
+    await this.#shaders(this.#parts, wait); await Promise.all([pictures, ...wait]); if (this.#dead) return;
+    this.#shoot(0, 64, 40, 1, [0, 0, 1]); const gl = r.getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); // drawn once in advance: the driver finishes its own part of the shaders here, unseen
+    do await new Promise(ok => setTimeout(ok, 8)); while (!this.#dead && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED);
+    if (this.#dead) return; this.#stale = this.#up = true; this.#listen(); this.#ask(); this.extra = this.#later().catch(e => console.warn('Some surfaces stay plain.', e));
+  }
+  // runs a job that stops at every `yield`, and lets the page breathe about once a frame
+  async #bits(job) { for (let t = performance.now(); !job.next().done;) if (performance.now() - t > 10) { await pause(); if (this.#dead) return; t = performance.now(); } }
+  // asks for the shaders of everything in `group`, those of the shadows too, a few at a time. wait: the promises that they are ready
+  async #shaders(group, wait, all = false) {
+    const r = this.#r, dummy = this.dummy ??= new THREE.WebGLRenderTarget(1, 1), flip = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }, seen = this.asked ??= new Set(), list = []; group.traverse(m => m.material && list.push(m));
+    for (const m of list) for (const shade of [false, true]) {
+      const own = m.material, mat = shade ? m.castShadow && m.customDepthMaterial : own; if (!mat || seen.has(mat) || !all && (m === this.halos || this.plan?.includes(m))) continue; seen.add(mat);
+      if (shade) { mat.side = flip[own.side]; m.material = mat; r.setRenderTarget(dummy); } wait.push(r.compileAsync(m, this.#cam, this.#scene)); if (shade) { m.material = own; r.setRenderTarget(null); }
+      await pause(); if (this.#dead) return;
+    }
+  }
+  // what the opening does not need, fetched while nobody waits for it: the old lawn and the clay under it, the shaders of the plan, the lamps' glow and the other paving
+  async #later() {
+    const wait = [], slabs = this.slabs, own = slabs.material; for (const m of Object.values(this.#mats.pave)) { slabs.material = m; const q = this.#shaders(slabs, wait); slabs.material = own; await q; }
+    await this.#shaders(this.#scene, wait, true); await Promise.all(wait);
+    for (const p of [0.9, 5.9]) { await idle(); if (this.#dead) return; const was = this.#p; this.#p = p; this.#stale = true; this.#shoot(0, 64, 40, 1, [0, 0, 1]); this.#p = was; this.#stale = true; this.draw(); } // drawn over at once, so nobody sees it
+    await this.#pictures(Object.keys(MEAN).filter(k => !FIRST_SEEN.includes(k)));
   }
 
-  async #pictures() {                                // photographed surfaces, tex/ (README: credits). mean: the average colour, so that a tint stays the tint
-    const mean = { wood: [0.201, 0.128, 0.077], stone: [0.739, 0.601, 0.412], gravel: [0.282, 0.273, 0.193], turf: [0.060, 0.109, 0.023], soil: [0.098, 0.052, 0.021], clay: [0.311, 0.183, 0.084], cut: [0.151, 0.076, 0.024], tired: [0.332, 0.308, 0.111] }, L = new THREE.TextureLoader(), get = async (f, colour) => { const t = await L.loadAsync(new URL(`tex/${f}`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
-    this.tex = {}; await Promise.all([...Object.entries(mean).map(async ([k, m]) => { const [c, n] = await Promise.all([get(k + '.webp', true), get(k + '-n.webp')]); this.tex[k] = { tC: { value: c }, tN: { value: n }, tMean: { value: V(...m) } }; }), get('sky.jpg', true).then(t => { this.skyPic = t; })]);
+  // photographed surfaces, tex/ (README: credits). Until one is there its average colour stands in. tex/far is as fine as the whole garden in the picture can show; tex/ is for a visitor who comes near
+  async #pictures(names, near) {
+    this.tex ??= Object.fromEntries(Object.entries(MEAN).map(([k, m]) => { const plain = (v, space) => { const t = new THREE.DataTexture(new Uint8Array([...v, 255]), 1, 1); t.colorSpace = space; t.needsUpdate = true; return { value: t }; }; return [k, { tC: plain(tint.setRGB(...m).convertLinearToSRGB().toArray().map(x => x * 255), THREE.SRGBColorSpace), tN: plain([128, 128, 255], ''), tMean: { value: V(...m) } }]; }));
+    await Promise.all(names.flatMap(k => ['tC', 'tN'].map(async slot => {
+      const t = await this.#picture(`${near ? '' : 'far/'}${k}${slot === 'tN' ? '-n' : ''}.webp`, slot === 'tC'); if (this.#shown) await idle(); if (this.#dead) return;
+      this.#r.initTexture(t); this.tex[k][slot].value.dispose(); this.tex[k][slot].value = t; if (this.#shown) { this.#moved = true; this.#ask(); } // on the card before anything is drawn with it
+    })));
+  }
+  async #picture(file, colour) {
+    const t = new THREE.Texture(await picture(file));
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
   }
 
   // ---- light
@@ -349,7 +385,7 @@ export class Garden {
     const pm = new THREE.PMREMGenerator(this.#r); s.environment = pm.fromEquirectangular(this.skyPic).texture; pm.dispose(); this.skyPic.dispose();
     // [place, candela, colour, reach, when it is switched on]
     for (const [at, power, col, far, on] of [[[-6.9, 1.9, -0.1], 11, '#ffc078', 7, 5.40], [[-5.75, 1.78, 2.35], 3.4, '#ffb869', 4.5, 5.50], [[-5.75, 1.78, -2.45], 3.0, '#ffb869', 4.5, 5.54], [[-1.6, -0.12, 0.0], 0.9, '#ffbf7a', 2.6, 5.60], [[4.1, 1.75, -2.3], 8.5, '#ffb765', 6.5, 5.68], [[-0.7, -0.25, -3.1], 3.6, '#ffc98e', 4.2, 5.74], [[5.4, -0.2, 0.3], 1.6, '#ffc98e', 3.0, 5.78], [[0.4, -0.15, 3.45], 1.3, '#ffc98e', 3.0, 5.80]]) {
-      const l = new THREE.PointLight(col, 0, far, 1.7); l.position.set(...at); s.add(l); this.#lamps.push({ l, power, on: when(on) });
+      this.#u.uLampAt.value.push(new THREE.Vector4(...at, far)); this.#u.uLampCol.value.push(V(0, 0, 0)); this.#lamps.push({ col: V(...rgb(col)), power, on: when(on) });
     }
   }
   #materials() {
@@ -358,7 +394,7 @@ export class Garden {
     const T = this.tex, block = (s, uni = P.fixed, o) => patch(std(o), 'block', SURF[s], uni, { map: s === 'wood' ? T.wood : T.stone }), soft = o => patch(std({ side: THREE.DoubleSide, ...o }), 'root', SURF.leaf, P.plants, { soft: 1 });
     this.#mats = { stone: block('stone'), brick: block('brick'), wood: block('wood'), plain: block('plain'), metal: block('plain', P.fixed, { roughness: 0.5, metalness: 0.3 }), pave: { sandstone: block('stone', P.paving), porcelain: block('smoothstone', P.paving), brick: block('brick', P.paving) }, heart: block('plain', P.plants, { roughness: 1 }),
       leaf: soft(), leafy: patch(std({ side: THREE.DoubleSide }), 'root', SURF.leafy, P.plants, { soft: 1, key: 'leafy' }), bloom: patch(std({ side: THREE.DoubleSide }), 'root', SURF.bloom, P.plants, { soft: 1, key: 'bloom' }),
-      pad: patch(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'block', SURF.pad, P.fixed, { key: 'pad', head: '\n#define roughness 1.\n' }), core: patch(std({ roughness: 1 }), 'root', SURF.round, P.plants, { key: 'core' }), stick: patch(std(), 'root', SURF.round, P.plants, { key: 'st' }), thing: patch(std(), 'root', SURF.round, P.fixed, { key: 'th' }),
+      pad: patch(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'block', SURF.pad, P.fixed, { key: 'pad', head: '\n#define roughness 1.\n' }), core: patch(std({ roughness: 1 }), 'root', SURF.round, P.plants), stick: patch(std(), 'root', SURF.round, P.plants), thing: patch(std(), 'root', SURF.round, P.fixed),
       bulb: patch(std({ color: '#fff3dd', emissive: '#ffb45e' }), 'root', 'c*=1.;', P.fixed, { key: 'bulb', head: 'uniform float uOn;', glow: 'totalEmissiveRadiance*=5.*uOn;' }) };
     this.depth = { block: depth('block', P.fixed), blockPave: depth('block', P.paving), blockPlant: depth('block', P.plants), root: depth('root', P.plants), thing: depth('root', P.fixed) };
   }
@@ -376,9 +412,9 @@ export class Garden {
   }
 
   // ---- what never changes: ground, house, wall, fence, deck, pergola, the drawing
-  #base() {
+  *#base() {
     const s = this.#scene, u = this.#u, M = this.#mats, rnd = lots(7), F = this.#still = new THREE.Group(); s.add(F); this.loose = new Pieces(lots(9));
-    F.add(this.#ground());
+    F.add(this.#ground()); yield;
     const box = softBox(0.004), wide = softBox(0.012), pillow = softBox(0.035), stone = new Pieces(rnd), brick = new Pieces(rnd), wood = new Pieces(rnd), plain = new Pieces(rnd), metal = new Pieces(rnd), thing = new Pieces(rnd), pots = new Pieces(rnd), bulbs = new Pieces(rnd), cushion = new Pieces(rnd);
     const still = () => ALWAYS;
     // the house, cut off above the doors
@@ -395,12 +431,13 @@ export class Garden {
     wood.block([-7.35, 0.42, 2.6], [0.7, 0.09, 1.7], '#c8b08a', ALWAYS); for (const z of [1.9, 3.3]) wood.block([-7.35, 0.25, z], [0.6, 0.28, 0.08], '#a88f6a', ALWAYS); cushion.block([-7.55, 0.42, -1.6], [0.62, 0.32, 1.9], '#5d7a78', ALWAYS); cushion.block([-7.76, 0.70, -1.6], [0.18, 0.5, 1.9], '#54706e', ALWAYS); plain.block([-7.81, 1.65, -1.5], [0.03, 0.7, 1.1], '#7f9a9a', ALWAYS); plain.block([-7.81, 1.6, 2.4], [0.03, 0.9, 0.7], '#c59b57', ALWAYS);
     thing.leaf([-7.3, 1.95, 2.6], [0, 1, 0], 0.012, 0.8, '#222', ALWAYS, [0, 0, 0], [-7.3, 2.7, 2.6]); bulbs.leaf([-7.3, 1.85, 2.6], [0, 1, 0], 0.30, 0.22, '#fff', ALWAYS, [0, 0, 0], [-7.3, 1.85, 2.6]);
     // doors and window
-    const frame = '#2b3533', pane = (z0, z1, y0, y1, n) => { const w = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + i * w, x = -6.11 + (i % 2) * 0.045; for (const z of [a + 0.03, a + w - 0.03]) metal.block([x, (y0 + y1) / 2, z], [0.05, y1 - y0, 0.055], frame, ALWAYS); for (const y of [y0 + 0.035, y1 - 0.035]) metal.block([x, y, a + w / 2], [0.05, 0.07, w], frame, ALWAYS); const g = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.1), this.glass ??= new THREE.MeshStandardMaterial({ color: '#8fa5a5', transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.5, depthWrite: false })); g.rotation.y = PI / 2; g.position.set(x, (y0 + y1) / 2, a + w / 2); F.add(g); } };
+    const frame = '#2b3533', pane = (z0, z1, y0, y1, n) => { const w = (z1 - z0) / n; for (let i = 0; i < n; i++) { const a = z0 + i * w, x = -6.11 + (i % 2) * 0.045; for (const z of [a + 0.03, a + w - 0.03]) metal.block([x, (y0 + y1) / 2, z], [0.05, y1 - y0, 0.055], frame, ALWAYS); for (const y of [y0 + 0.035, y1 - 0.035]) metal.block([x, y, a + w / 2], [0.05, 0.07, w], frame, ALWAYS); const g = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, y1 - y0 - 0.1), this.glass ??= lamplit(new THREE.MeshStandardMaterial({ color: '#8fa5a5', transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0.5, depthWrite: false }), u)); g.rotation.y = PI / 2; g.position.set(x, (y0 + y1) / 2, a + w / 2); F.add(g); } };
     pane(...doors, 3); pane(...win, 1); stone.block([-5.99, win[2] - 0.03, (win[0] + win[1]) / 2], [0.2, 0.06, win[1] - win[0] + 0.1], '#c9c2b0', ALWAYS); stone.block([-5.98, DPC - 0.03, -0.1], [0.24, 0.06, 3.66], '#b9b3a4', ALWAYS);
     thing.leaf([-5.93, -0.02, -3.55], [0, 1, 0], 0.075, 3.0, '#2b3533', ALWAYS, [0, 0, 0], [-5.93, 0, -3.55]); for (const y of [0.6, 1.7, 2.7]) metal.block([-5.96, y, -3.55], [0.07, 0.03, 0.12], frame, ALWAYS);
     metal.block([-5.89, -0.004, -3.55], [0.2, 0.014, 0.2], frame, built(2.9, 0.1)); metal.block([-5.95, 0.62, 3.76], [0.1, 0.24, 0.17], frame, built(5.36, 0.12)); // the gully under the downpipe, the transformer of the garden lights
     for (const z of [2.17, -2.27]) { metal.block([-5.94, 1.86, z], [0.09, 0.20, 0.09], frame, built(5.36, 0.12)); for (const y of [1.75, 1.97]) bulbs.leaf([-5.94, y - 0.02, z], [0, 1, 0], 0.07, 0.03, '#fff', built(5.36, 0.12), [0, 0, 0], [-5.94, y, z]); }
 
+    yield;
     // the wall's footing, the land drain behind it on the side that holds the terrace, a duct for the lights, then stone over all of it once the wall stands
     const back = EDGE - 0.195, cut = EDGE - 0.6, seam = -2.9, L4 = [-3.99, 3.99], pipe = DEEP + 0.115;
     plain.block([EDGE - 0.10, DEEP + 0.085, 0], [0.42, 0.17, 7.98], '#b9b8b0', built(1.54, 0.12, 3.3)); plain.block([EDGE + 0.32, LOW - 0.13, -0.1], [0.72, 0.16, 1.9], '#b9b8b0', built(1.60, 0.12, 3.3));
@@ -420,6 +457,7 @@ export class Garden {
     const SB = RAISED; for (let r = 0; r < 3; r++) { const h = r ? 0.146 : 0.19, y = 0.148 + r * 0.15 - h / 2, t = built(2.72 + r * 0.06, 0.12); for (const z of [SB[3], SB[2] + 0.06]) wood.block([(SB[0] + SB[1]) / 2, y, z], [SB[1] - SB[0], h, 0.12], '#8a6c4a', t); for (const x of [SB[0] + 0.06, SB[1] - 0.06]) wood.block([x, y, (SB[2] + SB[3]) / 2 + 0.03], [0.12, h, SB[3] - SB[2] - 0.19], '#866846', t); }
     F.add(this.#sheet([SB[0] + 0.1, SB[1] - 0.1, SB[2] + 0.1, SB[3] - 0.05], 0.02, 0.40, '#3a281b', [0.09, 4.06, 4.2], 0.9));
 
+    yield;
     // fence: posts, then boards from the ground up
     const y0 = x => (x < EDGE ? 0 : LOW), bays = BAYS, hole = PLOT.post / 1000, open = 5; // from bay `open` on the boards are still going up in the fourth chapter
     bays.forEach((x, i) => { const head = (x <= EDGE ? 0 : LOW) + 1.86, g = x < EDGE ? top(x) : LOW, foot = g - hole, cap = g - (x < EDGE ? UNDER + 0.01 : 0.10); wood.block([x, (head + foot) / 2, -3.96], [0.09, head - foot, 0.09], '#8c6b4a', built(3.02 + i * 0.026, 0.14)); plain.block([min(x, 5.84), (cap + foot - 0.04) / 2, -3.9], [0.3, cap - foot + 0.04, 0.216], '#b4b2a8', built(3.10 + i * 0.026, 0.1, 0)); });
@@ -433,6 +471,7 @@ export class Garden {
     const [px, pz] = PERGOLA, pt = DECK + 2.2; px.forEach((x, i) => pz.forEach((z, j) => { const t = 3.52 + (i + j) * 0.03; plain.block([x, LOW - 0.28, z], [0.36, 0.56, 0.36], '#b9b8b0', built(3.06, 0.1, 2.8)); metal.block([x, LOW + 0.03, z], [0.14, 0.07, 0.14], '#8d9492', built(t + 0.04, 0.14)); wood.block([x, (pt + LOW + 0.03) / 2, z], [0.12, pt - LOW - 0.03, 0.12], COLOUR.oak, built(t + 0.04, 0.14)); })); pz.forEach((z, i) => wood.block([(dx0 + dx1) / 2, pt + 0.09, z], [dl + 0.35, 0.18, 0.07], COLOUR.oak, built(3.74 + i * 0.02, 0.12)));
     for (let i = 0; i < 11; i++) wood.block([dx0 + 0.0 + i * dl / 10, pt + 0.235, (dz0 + dz1) / 2], [0.045, 0.13, dz1 - dz0 + 0.30], COLOUR.oak, built(i < 7 ? 3.80 + i * 0.013 : 4.02 + (i - 7) * 0.02, 0.09));
 
+    yield;
     // chapter 6: furniture and lamps
     const f = (t, way) => built(5.06 + t, 0.13, way), tx = -4.0, tz = 1.9, ty = top(tx);
     for (let i = 0; i < 5; i++) wood.block([tx - 0.36 + i * 0.18, ty + 0.735, tz], [0.172, 0.035, 1.9], COLOUR.oak, f(0), { at: [tx, tz] }); for (const z of [tz - 0.7, tz + 0.7]) { for (const x of [tx - 0.34, tx + 0.34]) wood.block([x, ty + 0.36, z], [0.065, 0.72, 0.065], '#9b7d57', f(0), { at: [tx, tz] }); wood.block([tx, ty + 0.68, z], [0.7, 0.07, 0.045], '#9b7d57', f(0), { at: [tx, tz] }); }
@@ -455,10 +494,11 @@ export class Garden {
     px.forEach((x, i) => pz.forEach((z, j) => pad(x, DECK, z, 0.12, 0.12, 0.16, built(3.66 + (i + j) * 0.03, 0.14)))); pad((SB[0] + SB[1]) / 2, 0, SB[3] + 0.02, SB[1] - SB[0], 0.1, 0.24, built(2.80, 0.1)); pad(-5.97, 0, 0, 0.06, 7.9, 0.34, built(2.45, 0.2));
     pad(dx0 - 0.02, LOW, (dz0 + dz1) / 2, 0.06, dz1 - dz0, 0.36, built(4.6, 0.2)); pad((dx0 + dx1) / 2, LOW, dz1 + 0.03, dl, 0.06, 0.36, built(4.6, 0.2));
     const shades = pads.mesh(GEO.pad(), M.pad, 'block', null, { cast: false }); shades.renderOrder = 2; F.add(shades);
+    yield;
     F.add(stone.mesh(wide, M.stone, 'block', this.depth.block), brick.mesh(box, M.brick, 'block', this.depth.block), wood.mesh(box, M.wood, 'block', this.depth.block), plain.mesh(box, M.plain, 'block', this.depth.block), metal.mesh(box, M.metal, 'block', this.depth.block), cushion.mesh(pillow, M.plain, 'block', this.depth.block));
     F.add(thing.mesh(GEO.stick(), M.thing, 'root', this.depth.thing), pots.mesh(GEO.pot(), M.thing, 'root', this.depth.thing), bulbs.mesh(GEO.bead(), M.bulb, 'root', this.depth.thing, { cast: false }));
     // the board the model stands on, and its shadow on the table
-    const board = new THREE.Mesh(new THREE.BoxGeometry(14.3, 0.1, 8.4), new THREE.MeshStandardMaterial({ color: '#d9c7a4', roughness: 0.7 })); board.position.set(-0.95, -1.70, 0); board.castShadow = board.receiveShadow = true;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(14.3, 0.1, 8.4), lamplit(new THREE.MeshStandardMaterial({ color: '#d9c7a4', roughness: 0.7 }), u)); board.position.set(-0.95, -1.70, 0); board.castShadow = board.receiveShadow = true; board.customDepthMaterial = new THREE.MeshDepthMaterial();
     // under it the dark of the block itself, closest and deepest at its foot; over that the sun's own shadow, which moves with everything that moves
     const flat = (m, y, order) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(40, 34).rotateX(-PI / 2), m); q.position.set(-0.95, y, 0); q.renderOrder = order; return q; };
     const foot = flat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float uDusk; void main(){ float d=length(max(abs(v)-vec2(7.05,4.1),0.)), e=length(max(abs(v-vec2(.5,.6))-vec2(6.6,3.7),0.)); float a=.50*exp(-d*5.)+.30*exp(-e*1.15)+.10*exp(-e*.42); a*=smoothstep(12.,5.,e); a+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.012*step(.002,a); gl_FragColor=vec4(vec3(.070,.060,.042),a); }' }), -1.765, -2);
@@ -524,11 +564,11 @@ export class Garden {
   }
 
   // ---- what the choices change: paving, lawn or gravel, planting
-  #build() {
+  *#build() {
     const { paving: style, planting, layout } = this.#choice, M = this.#mats, rnd = lots(21), where = layoutOf(layout), pal = PAL[planting], G = new THREE.Group(), deep = this.depth; this.loose = new Pieces(lots(9));
     const slabs = new Pieces(rnd); paving(slabs, style, [-5.99, COPING, -3.985, 3.985], 0, 2.12, 2.72, rnd, true); paving(slabs, style, where.landing, LOW + 0.002, 2.66, 2.78, rnd); where.steps.forEach(([x, z], i) => slabs.block([x, LOW - 0.018, z], [0.55, 0.05, 0.42], COLOUR[style], built(4.30 + i * 0.015, 0.1), { order: 0.7 }));
     if (where.lawn?.disc) { const [x, z, r] = where.lawn.disc; for (let i = 0, n = 64; i < n; i++) { const a = i / n * TAU; slabs.block([x + cos(a) * (r + 0.06), LOW - 0.02, z + sin(a) * (r + 0.06)], [0.1, 0.075, 0.196], style === 'porcelain' ? COLOUR.porcelain : COLOUR.brick, built(4.27 + i * 0.002, 0.08), { ry: -a }); } }
-    G.add(slabs.mesh(softBox(style === 'brick' ? 0.005 : 0.004), M.pave[style], 'block', deep.blockPave));
+    G.add(this.slabs = slabs.mesh(softBox(style === 'brick' ? 0.005 : 0.004), M.pave[style], 'block', deep.blockPave)); yield;
     const list = () => new Pieces(rnd), pl = new Planter({ leaves: list(), blades: list(), blooms: list(), plumes: list(), cores: list(), sticks: list(), hearts: list() }, pal, rnd, this.#low ? 0.6 : 1), grass = list(), S0 = LOW - 0.03;
     // lawn: rolls of turf, side by side
     if (where.lawn) {
@@ -543,23 +583,24 @@ export class Garden {
       const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), '', SURF.turf, uni, { vert, key: 'turf', map: this.tex.turf, head: 'varying vec3 vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil; uniform vec4 uShape;' }));
       const dm = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dm.defines = { SHADE: 1 }; dm.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + vert('#include <common>').slice(18)).replace('#include <begin_vertex>', 'vec3 nn; vec3 transformed=roll(nn); vL=vW=transformed; vN=nn;').replace('#include <project_vertex>', '#include <project_vertex>' + FLAT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; varying float vK,vCoil; uniform vec4 uShape;').replace('#include <map_fragment>', cut); }; dm.customProgramCacheKey = () => 'turfdepth';
       m.customDepthMaterial = dm; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; G.add(m);
-      for (let i = 0, N = this.#low ? 9000 : 34000; i < N; i++) { const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()); if (!where.onLawn(x, z, 0.01) || where.steps.some(([a, c]) => abs(x - a) < 0.285 && abs(z - c) < 0.22)) continue; const j = min(n - 1, floor((z - z0) / w)), t = row(j), q = R.find(q => q.row === j && x <= q.x + q.l + 1e-6); grass.leaf([x, LOW - 0.002, z], [(rnd() - 0.5) * 0.9, 1, (rnd() - 0.5) * 0.9], 0.011, 0.034 + rnd() * 0.026, j % 2 ? '#5d8a2c' : '#6f9c37', [t[0] + 0.14 * (1 - (x - q.x) / q.l) - 0.03, t[1] + t[2] * (x - x0) / L, 0.02, 0], [x, LOW - 1, z], [x, LOW, z], { vary: 0.16 }); }
+      for (let i = 0, N = this.#low ? 9000 : 34000; i < N; i++) { if (i % 3000 === 0) yield; const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()); if (!where.onLawn(x, z, 0.01) || where.steps.some(([a, c]) => abs(x - a) < 0.285 && abs(z - c) < 0.22)) continue; const j = min(n - 1, floor((z - z0) / w)), t = row(j), q = R.find(q => q.row === j && x <= q.x + q.l + 1e-6); grass.leaf([x, LOW - 0.002, z], [(rnd() - 0.5) * 0.9, 1, (rnd() - 0.5) * 0.9], 0.011, 0.034 + rnd() * 0.026, j % 2 ? '#5d8a2c' : '#6f9c37', [t[0] + 0.14 * (1 - (x - q.x) / q.l) - 0.03, t[1] + t[2] * (x - x0) / L, 0.02, 0], [x, LOW - 1, z], [x, LOW, z], { vary: 0.16 }); }
     } else {
       G.add(this.#sheet([EDGE + 0.42, 5.99, -3.86, 3.985], LOW - 0.06, LOW - 0.006, '#c9b48e', [0.36, 4.2, 4.42], 1.25, 0, this.lays.plants)); G.add(this.#poured());
     }
     // trees first, then the beds between them
     const soil = LOW - 0.02, trees = layout === 'gravel' ? [[-0.6, -3.05, 3.1, 1.0, 3], [5.45, 0.5, 2.1, 0.62, 3]] : [[-0.9, -3.1, 3.3, 1.15, 3]]; for (const [x, z, h, r, n] of trees) pl.tree(x, soil, z, h, r, pal.tree, built(4.78, 0.16), n, planting === 'dry' ? '#8d8272' : '#d6d0c4');
     const clear = m => (x, z, r) => where.free(x, z, r) && !trees.some(([a, b]) => hypot(x - a, z - b) < 0.22 + r) && !this.spots.some(([a, b]) => hypot(x - a, z - b) < 0.10 + r * 0.7) && x + r < 5.97 && z + r < 3.97 && m;
-    const K = KINDS[planting], front = (x, z) => clamp((3.0 - z) * 0.2) * 0.5; pl.fill(where.beds[0], soil, clear(1), 34, (x, z) => clamp((-2.3 - z) / 1.3), K, pal);
-    if (planting !== 'dry') { pl.hedge(HEDGE, soil, 0.62); pl.fill([5.05, 5.5, -0.7, 3.2], soil, clear(1), 14, () => 0.12, K, pal); } else pl.fill(where.beds[1], soil, clear(1), 12, () => 0.35, K, pal);
-    pl.fill(where.beds[2], soil, clear(1), 34, () => 0.14, K, pal); pl.fill([5.05, 5.9, 3.1, 3.9], soil, clear(1), 5, () => 0.2, K, pal);
-    if (layout === 'round') { pl.fill([EDGE + 0.5, 5.0, -0.75, 3.2], soil, clear(1), 24, () => 0.22, K, pal); } if (layout === 'gravel') { pl.fill([-0.9, 5.0, -0.9, 3.2], soil, (x, z, r) => clear(1)(x, z, r) && !(x < 0.6 && z < 0.9 && z > -1.4), 17, (x, z) => 0.10 + 0.45 * noise2(x, z), K, pal); }
+    const K = KINDS[planting], front = (x, z) => clamp((3.0 - z) * 0.2) * 0.5; yield; pl.fill(where.beds[0], soil, clear(1), 34, (x, z) => clamp((-2.3 - z) / 1.3), K, pal);
+    if (planting !== 'dry') { pl.hedge(HEDGE, soil, 0.62); yield; pl.fill([5.05, 5.5, -0.7, 3.2], soil, clear(1), 14, () => 0.12, K, pal); } else pl.fill(where.beds[1], soil, clear(1), 12, () => 0.35, K, pal);
+    yield; pl.fill(where.beds[2], soil, clear(1), 34, () => 0.14, K, pal); yield; pl.fill([5.05, 5.9, 3.1, 3.9], soil, clear(1), 5, () => 0.2, K, pal);
+    if (layout === 'round') { yield; pl.fill([EDGE + 0.5, 5.0, -0.75, 3.2], soil, clear(1), 24, () => 0.22, K, pal); } if (layout === 'gravel') { yield; pl.fill([-0.9, 5.0, -0.9, 3.2], soil, (x, z, r) => clear(1)(x, z, r) && !(x < 0.6 && z < 0.9 && z > -1.4), 17, (x, z) => 0.10 + 0.45 * noise2(x, z), K, pal); }
     if (layout === 'lawn') for (let i = 0; i < 7; i++) { const x = EDGE + 0.72 + (i % 2) * 0.3, z = 1.12 + i * 0.29; if (!this.spots.some(([a, b]) => hypot(x - a, z - b) < 0.2)) pl.spires(x, soil, z, 0.17, 0.36, pal.flower[0]); }
-    pl.fill([-5.45, -2.9, -3.66, -3.15], 0.38, () => true, 11, (x, z) => clamp((-3.1 - z) / 0.7) * 0.7, K, pal);
+    yield; pl.fill([-5.45, -2.9, -3.66, -3.15], 0.38, () => true, 11, (x, z) => clamp((-3.1 - z) / 0.7) * 0.7, K, pal);
     for (const [x, z, w] of POTS) { const T = built(5.2, 0.14); w > 0.45 ? pl.ball(x, w * 0.86 + top(x), z, w * 0.52, pal.green, T) : pl.mound(x, w * 0.86 + top(x), z, w * 0.5, 0.3, pal.flower[0], T); }
-    this.green = []; const g = [[pl.leaves, GEO.leaf(), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(), M.leaf, false], [pl.blooms, GEO.bloom(), M.bloom], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { const m = l.mesh(geo, mat, 'root', deep.root, { cast }); this.green.push(m); G.add(m); }
+    yield;
+    this.green = []; const g = [[pl.leaves, GEO.leaf(), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(), M.leaf, false], [pl.blooms, GEO.bloom(), M.bloom], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { yield; const m = l.mesh(geo, mat, 'root', deep.root, { cast }); this.green.push(m); G.add(m); }
     if (pl.hearts.m.length) G.add(pl.hearts.mesh(softBox(0.02), M.heart, 'block', deep.blockPlant));
-    this.#drawing(G, slabs, where, pl.marks, planting !== 'dry');
+    yield; this.#drawing(G, slabs, where, pl.marks, planting !== 'dry');
     if (this.#parts) { this.#scene.remove(this.#parts); this.#parts.traverse(o => o.geometry?.dispose()); } this.#parts = G; this.#scene.add(G); this.#dirty = true;
   }
 
@@ -578,7 +619,7 @@ export class Garden {
     this.#off.push(() => c.parentNode?.removeEventListener('wheel', this.#wheel));
   }
   #wheel = e => { e.preventDefault(); this.zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX, e.clientY); }; // only listens in explore mode, so the page never waits for it; on the whole stage, so it also works over the buttons and the panel
-  #ask() { if (!this.#raf && this.#parts && !this.#dead) this.#raf = requestAnimationFrame(t => this.#tick(t)); }
+  #ask() { if (!this.#raf && this.#up && !this.#dead) this.#raf = requestAnimationFrame(t => this.#tick(t)); }
   #tick(t) {
     this.#raf = 0; if (!this.#seen || this.#dead) { this.#last = 0; return; }
     const gap = this.#last ? t - this.#last : 16, dt = min(0.05, gap / 1000); let live = false;
@@ -613,15 +654,7 @@ export class Garden {
   #fit(a, { l, t, r, b, x: aside = 0, ...corner }, hand) {
     const flat = p => { D.copy(p).project(this.#cam); return [D.x * a / 2, -D.y / 2]; };
     const out = smooth(0.4, 0.8, this.#p) * (1 - smooth(1.2, 1.5, this.#p)), hang = out > 0 ? [[-6, -4.75], [7.1, -4.75], [7.35, 0], [7.1, 4]].map(([x, z]) => { const X = clamp(x, -6, 6), Z = clamp(z, -4, 4); return flat(AT.set(mix(X, x, out), oldY(X, Z), mix(Z, z, out))); }) : []; // the drawing's measures hang over the edge
-    const q = hull([...SHAPE.map(flat), ...hang]), xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys);
-    const reach = (X0, X1, s) => { let m = -9; for (const [i, [xa, ya]] of q.entries()) { const [xb, yb] = q[(i + 1) % q.length]; if (xa >= X0 && xa <= X1) m = max(m, ya * s); for (const X of [X0, X1]) if ((xa - X) * (xb - X) < 0) m = max(m, mix(ya, yb, (X - xa) / (xb - xa)) * s); } return m; }; // how far down (s 1) or up (s -1) the model comes between two uprights
-    const near = hand ? smooth(0, 0.35, hand.zoom) : 0, held = Object.entries(corner).filter(([k, v]) => v?.[1] > 0 && 'tl tr bl br'.includes(k)).map(([k, [w, h]]) => (k === 'br' ? [k, w, h] : [k, w, h * (1 - near)])); // the words step aside for a visitor who comes near
-    const span = (z, cx, lo, hi) => { for (const [k, w, h] of held) { const s = k[0] === 'b' ? 1 : -1, m = (k[1] === 'l' ? reach(-9, (w * a - cx) / z, s) : reach(((1 - w) * a - cx) / z, 9, s)); if (m > -9) s > 0 ? hi = min(hi, 1 - h - m * z) : lo = max(lo, h + m * z); } return [lo, hi]; };
-    const at = z => clamp(((l + r) / 2 + aside) * a - (x0 + x1) / 2 * z, l * a - x0 * z, max(l * a - x0 * z, r * a - x1 * z)), room = z => span(z, at(z), t - y0 * z, b - y1 * z);
-    let lo = 0, hi = (r - l) * a / (x1 - x0); for (let i = 0; i < 30; i++) { const z = (lo + hi) / 2, [p, q] = room(z); p <= q ? lo = z : hi = z; }
-    let z = lo, cx = at(z), cy = clamp((t + b) / 2 - (y0 + y1) / 2 * z, ...room(z));
-    if (hand && (hand.zoom || hand.x || hand.y)) { const k = Math.exp(hand.zoom), mx = (x0 + x1) / 2 * z + cx, my = (y0 + y1) / 2 * z + cy; cx = mx - (mx - cx) * k + hand.x; cy = my - (my - cy) * k + hand.y; z *= k; const [p, q] = span(z, cx, -9, 9); cy = min(max(cy, p), q); } // however far the visitor goes, the words stay free
-    return [cx / a * 2 - 1, 1 - cy * 2, z];
+    return fit([...SHAPE.map(flat), ...hang], a, { l, t, r, b, x: aside, ...corner }, hand);
   }
   #camera(t, W, H, place) {
     const a = W / H; let P = this.#pose(a, place); if (this.#glide) { const A = this.#glide.from, k = smooth(0, 1, (t - this.#glide.t0) / this.#glide.ms), g = n => A[n] ** (1 - k) * P[n] ** k, m = n => mix(A[n], P[n], k); P = { yaw: m('yaw'), pitch: m('pitch'), d: g('d'), z: g('z'), x: m('x'), y: m('y'), look: P.look.map((q, i) => mix(A.look[i], q, k)) }; }
@@ -636,7 +669,7 @@ export class Garden {
   #solid() { return SOLID.filter(o => this.#p >= o.from || this.#p < 0.3); }
   #eye(w = this.#want) { const b = this.#whence, y = b.yaw + w.yaw, q = b.pitch + w.pitch, d = b.d / Math.exp(w.zoom); return V(b.look[0] + w.x + d * sin(y) * cos(q), b.look[1] + w.y + d * sin(q), b.look[2] + w.z + d * cos(y) * cos(q)); }
   #keep(was) {                                       // what a visitor may do. Explore: above the ground, outside every solid thing, near the plot
-    const w = this.#want;
+    const w = this.#want; if (w.zoom > 0.3) this.fine ??= this.extra?.then(() => this.#pictures(Object.keys(MEAN), true)).catch(() => {}); // near: the fine pictures
     if (!this.#free) { w.zoom = clamp(w.zoom, -0.3, 0.9); w.yaw = clamp(w.yaw, -0.6, 0.65); w.pitch = clamp(w.pitch, -0.35, 0.6); w.x = clamp(w.x, -0.4, 0.4); w.y = clamp(w.y, -0.4, 0.4); }
     else if (this.#whence) {
       const b = this.#whence, L = b.look; w.zoom = clamp(w.zoom, FURTHEST, Math.log(b.d / NEAREST)); w.pitch = clamp(w.pitch, 0.03 - b.pitch, 1.52 - b.pitch); w.x = clamp(w.x, -6.5 - L[0], 6 - L[0]); w.z = clamp(w.z, -4 - L[2], 4 - L[2]); w.y = clamp(w.y, LOW - L[1], 2.4 - L[1]);
@@ -658,11 +691,10 @@ export class Garden {
     u.uP.value = p; u.uDusk.value = dusk; u.uOn.value = on;
     this.#aim(low); this.back.intensity = mix(DAY.back, DUSK.back, k); sun.color.setRGB(...DAY.sun.map((c, i) => mix(c, DUSK.sun[i], k))); if (low > 0.01 && p < 6) sun.color.lerp(new THREE.Color('#ff9a52'), low * 0.6); sun.intensity = mix(DAY.power, DUSK.power, k);
     this.sky.color.setRGB(...DAY.sky.map((c, i) => mix(c, DUSK.sky[i], k))); this.sky.groundColor.setRGB(...DAY.earth.map((c, i) => mix(c, DUSK.earth[i], k))); this.sky.intensity = mix(DAY.fill, DUSK.fill, k); this.#scene.environmentIntensity = mix(DAY.env, DUSK.env, k);
-    for (const { l, power, on: at } of this.#lamps) l.intensity = power * smooth(at, at + 0.07, p) * (1 - smooth(6.1, 6.45, p));
+    u.uLit.value = +(p > 5.57 && p < 6.45); this.#lamps.forEach(({ col, power, on: at }, i) => u.uLampCol.value[i].copy(col).multiplyScalar(power * smooth(at, at + 0.07, p) * (1 - smooth(6.1, 6.45, p))));
     const draw = p < 1 ? smooth(0.58, 0.99, p) : 1, fade = 1 - smooth(1.02, 1.16, p); this.ink.uDraw.value = draw * 1.0; this.ink.uFade.value = fade; for (const m of this.plan) m.visible = p > 0.58 && p < 1.16; this.halos.visible = on > 0;
     this.#scene.traverse(m => { const w = m.userData.when; if (w) m.visible = p < 1 ? p < w[0] : p > w[1] && p < (w[2] ?? 9); });      // what is not there yet, or lies buried, costs nothing
     for (const m of this.green) m.visible &&= p < 1 || p > 4;
-    for (const { l } of this.#lamps) l.visible = p > 5.57 && p < 6.45;
     if (this.#stale) { this.#r.shadowMap.needsUpdate = true; this.#stale = false; } // drawn again only when a piece or the sun has moved, and then in the same picture
   }
   #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); const q = this.#hand; if (!this.#free && !this.#glide && !(q.yaw || q.pitch || q.zoom || q.x || q.y)) { this.#u.uPV.value.multiplyMatrices(this.#cam.projectionMatrix, this.#cam.matrixWorldInverse); place.tall ? this.#u.uWay.value.set(0, 1, 0) : this.#u.uWay.value.set(1, 0, 3.2); } // the ways in belong to the chapter's own camera, not to the visitor's hand
@@ -676,7 +708,7 @@ export class Garden {
   set(part) {
     const next = { ...this.#choice, ...part }, was = this.#choice; if (!PAVING[next.paving] || !PLANTING[next.planting] || !LAYOUTS[next.layout]) throw new RangeError('This garden cannot be built: ' + JSON.stringify(part));
     if (['paving', 'planting', 'layout'].every(k => next[k] === was[k])) return this;
-    this.#choice = next; if (!this.#parts) return this; this.#build();
+    this.#choice = next; if (!this.#parts) return this; for (const _ of this.#build());
     const names = [...(next.paving !== was.paving ? ['paving'] : []), ...(next.planting !== was.planting || next.layout !== was.layout ? ['plants'] : [])]; for (const n of ['paving', 'plants']) this.lays[n].uLay.value = 1;
     if (this.#shown && !this.#calm.matches && this.#seen) { for (const n of names) this.lays[n].uLay.value = 0; this.#lay = { names, t0: performance.now() }; } else this.#lay = null;
     this.#ask(); return this;
@@ -702,8 +734,7 @@ export class Garden {
   place(x, y, scale) { this.#place = typeof x === 'object' ? x : [x, y, scale]; this.#ask(); return this; }
   // how far beside the middle the model is largest in this room, at step p. For the page's layout, once per window size
   aside(p, room) {
-    if (!this.#cam) return 0; const was = this.#p, c = this.#c, a = c.clientWidth / c.clientHeight; this.#p = p; const q = this.#road(room.tall); this.#stand({ ...q, d: q.size / 2 / HALF }, a); let best = 0, most = 0;
-    for (let i = 0; i <= 40; i++) { const x = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.01, z = this.#fit(a, { ...room, x })[2] * (1 - 0.25 * abs(x)); if (z > most + 1e-4) { most = z; best = x; } } this.#p = was; return best;
+    if (!this.#cam) return 0; const was = this.#p, c = this.#c, a = c.clientWidth / c.clientHeight; this.#p = p; const q = this.#road(room.tall); this.#stand({ ...q, d: q.size / 2 / HALF }, a); const best = beside(x => this.#fit(a, { ...room, x })[2]); this.#p = was; return best;
   }
   // a point of the garden, in pixels of the canvas, as last drawn. And the scale there: how many times smaller than life on a screen of 96 pixels to the inch
   spot(x, y, z) { D.set(x, y, z).project(this.#cam); return [(D.x + 1) / 2 * this.#c.clientWidth, (1 - D.y) / 2 * this.#c.clientHeight]; }
@@ -714,6 +745,6 @@ export class Garden {
     this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); out.getContext('2d').drawImage(this.#c, 0, 0); this.draw();
     return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error('No picture')))));
   }
-  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.ink?.tW.value.dispose(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.#r?.dispose(); }
+  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.ink?.tW.value.dispose(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.#r?.dispose(); }
 }
 const noise2 = (x, z) => clamp(0.5 + 0.6 * wave(x * 0.9, z * 0.9));

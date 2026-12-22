@@ -12,6 +12,11 @@
 <link rel="preload" href="fonts/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="modulepreload" href="garden.js">
+<link rel="modulepreload" href="data.mjs">
+<link rel="modulepreload" href="fit.mjs">
 <script type="module" src="home.js"></script>
 </head>
 <body>
@@ -23,7 +28,7 @@
     <button type="button" class="menu" popovertarget="menu">Menu</button><nav id="menu" popover aria-label="Main"><a href="#gardens">Gardens</a><a href="#job">How a job runs</a><a href="#visit">Book a visit</a></nav></header>
   <div class="stage">
     <div class="frame" aria-hidden="true"><ol><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li></ol><ol><li>A</li><li>B</li><li>C</li><li>D</li></ol><ol><li>A</li><li>B</li><li>C</li><li>D</li></ol></div>
-    <img class="poster" src="img/poster.webp" width="1600" height="1000" alt="A scale model of a back garden: stone terrace, steps, striped lawn, planted borders and a timber pergola" fetchpriority="high">
+    <picture><source media="(max-aspect-ratio: 1/1)" srcset="img/poster-tall.webp" width="860" height="1120"><img class="poster" src="img/poster.webp" width="1600" height="1100" alt="A scale model of a back garden: stone terrace, steps, striped lawn, planted borders and a timber pergola" fetchpriority="high"></picture><script type="module" src="pictures.mjs" async></script>
     <canvas tabindex="-1" role="img" aria-label="The garden in 3D. In the full screen view the arrow keys turn it, plus and minus zoom, 0 starts again"></canvas>
     <svg class="leader" aria-hidden="true"><path/><circle r="4"/></svg>
     <section class="step first" data-at="tr"><h1>We build back gardens</h1><p>Design, stone, timber and planting by one team in Surrey. Scroll to see a garden go in from bare ground.</p></section>
