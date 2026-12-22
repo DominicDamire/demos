@@ -2,9 +2,9 @@
 import { CLOTHS, FIRST, STORY, gbp } from './data.mjs';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const making = $('#making'), stage = $('.stage'), steps = $$('.step'), strip = $('.strip'), form = $('#visit form'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const making = $('#making'), stage = $('.stage'), steps = $$('.step'), tabs = $$('[data-go]'), form = $('#visit form'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = x => x * x * (3 - 2 * x), LAST = steps.length - 1, REST = 0.13;
-let cloth = null, p = 0, aim = 0, then = 0, frame = 0;
+let cloth = null, p = 0, aim = 0, then = 0, frame = 0, here = -1;
 
 // every chapter rests a little, the making happens between two rests
 const road = () => (making.offsetHeight - stage.offsetHeight) * 0.965; // the last picture stands still for the rest
@@ -13,6 +13,7 @@ const ROADS = STORY.slice(1).map(s => s.road), ALL = ROADS.reduce((a, b) => a + 
 const at = () => { let w = clamp(-making.getBoundingClientRect().top / road()) * ALL, i = 0; while (i < LAST - 1 && w > ROADS[i]) w -= ROADS[i++]; return i + clamp((w / ROADS[i] - REST) / (1 - 2 * REST)); };
 const tell = () => {
   steps.forEach((s, i) => { const d = p - i, on = ease(clamp((d + 0.88) / 0.08)) * ease(clamp((0.12 - d) / 0.08)); s.style.opacity = on.toFixed(3); s.inert = on < 0.5; }); // the words come as soon as the work begins
+  const now = Math.round(p); if (now !== here) { here = now; tabs.forEach((b, i) => (i === now ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'))); }
   stage.style.setProperty('--done', (p / LAST).toFixed(4));
 };
 const draw = now => {
@@ -23,25 +24,32 @@ const draw = now => {
 const go = () => { if (making.classList.contains('still')) return; aim = at(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(draw); } };
 addEventListener('scroll', go, { passive: true }); addEventListener('resize', go); calm.addEventListener('change', go); go();
 
-// the names in the picture: each stands at the edge of the plate, with a thin line to its part. Where there is no room the last ones in data.mjs are left out
+// the names in the picture, each with a thin line to its part. Where there is no room the last ones in data.mjs are left out
 const names = $$('[data-marks]').map(box => ({ n: +box.dataset.marks, box, tags: Object.fromEntries($$('span', box).map(e => [e.dataset.id, e])) })), wires = $('.marks svg');
 const LEAD = { 3: 0.8, 4: 0.16, 5: 0.6, 7: 0.3, 9: 0.2 }; // how long before the rest a chapter may name its parts: as soon as each has come to its place
+const BOARD = { forepart: 'left', side: 'left', back: 'left', under: 'left', top: 0, flap: 0, collar: 0, facing: 1, welt: 1 }; // the pattern in a wide picture: over it, under it, or left of the piece
+const TALL = { forepart: 0, top: 0, flap: 0, collar: 0 }; // in a tall one: these on the left, the others on the right
 const name = () => {
   let lines = ''; for (const { n, box, tags } of names) {
     const d = p - n, on = ease(clamp((0.1 - d) / 0.06)) * ease(clamp((d + (LEAD[n] ?? 0.1)) / 0.06)); box.style.opacity = on; if (!on) continue;
     const W = box.clientWidth, H = box.clientHeight, wide = W >= H, rows = [1, 2, 5, 6, 8].includes(n) || (n < 5 ? wide : !wide), pad = 12, gap = rows ? 14 : 6, room = `${W} ${H}`, ids = Object.keys(tags), at = cloth.marks(n).filter(([id]) => tags[id]);
+    const near = !rows && wide ? H * 0.43 : 1e4; // beside the coat, not out at the edge of a wide picture
     if (box.room !== room) { box.room = room; number(n, box, false); }
+    const wire = (q, x, y) => { q.e.style.cssText = `visibility:visible;opacity:${q.lit};transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }, thread = (q, a) => { if (!q.lit) return; const l = 'M' + [a, ...[...q.via].reverse(), [q.x, q.y]].map(v => v.map(c => c.toFixed(1))).join('L'); lines += `<g opacity="${(on * q.lit).toFixed(3)}"><path class="dark" d="${l}"/><path d="${l}"/><circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3"/></g>`; };
     const plan = () => {
-      const pts = at.map(([id, x, y, lit]) => ({ k: ids.indexOf(id), e: tags[id], x, y, lit, w: tags[id].offsetWidth, h: tags[id].offsetHeight })), long = rows ? W : H, size = q => (rows ? q.w : q.h), full = row => row.reduce((a, q) => a + size(q) + gap, pad * 2 - gap) > long;
-      const mid = pts.reduce((a, q) => a + (rows ? q.y : q.x), 0) / pts.length, line = n === 5 && !full(pts), side = q => +(!line && (n === 5 ? !(q.k % 2) : (rows ? q.y : q.x) > mid)); // the layers are named in one line if there is room
-      return { long, size, full, pts, sides: [0, 1].map(s => pts.filter(q => side(q) === s)) }; };
-    let now = plan(); if ((n === 3 || n === 5) && (now.sides.some(now.full) || (!rows && W < 300)) && !box.classList.contains('short')) { number(n, box, true); now = plan(); }
-    const { long, size, full, pts, sides } = now; for (const q of pts) q.e.style.visibility = 'hidden';
+      const pts = at.map(([id, x, y, lit, via]) => ({ id, k: ids.indexOf(id), e: tags[id], x, y, lit, via, w: tags[id].offsetWidth, h: tags[id].offsetHeight })).filter(q => rows || !wide || W > 420 || q.w < W / 2 - H * 0.32 - pad), beside = n === 3 && wide ? pts.filter(q => BOARD[q.id] === 'left') : [], rest = pts.filter(q => !beside.includes(q));
+      const long = rows ? W : H, size = q => (rows ? q.w : q.h), full = row => row.reduce((a, q) => a + size(q) + gap, pad * 2 - gap) > long;
+      const mid = rest.reduce((a, q) => a + (rows ? q.y : q.x), 0) / rest.length, line = n === 5 && !full(rest), side = q => (n === 3 ? (wide ? BOARD[q.id] : TALL[q.id] ?? 1) : +(!line && (n === 5 ? !(q.k % 2) : (rows ? q.y : q.x) > mid))); // the layers are named in one line if there is room
+      return { long, size, full, pts, beside, sides: [0, 1].map(s => rest.filter(q => side(q) === s)) }; };
+    let now = plan(); if ((n === 3 || n === 5) && (now.sides.some(now.full) || (!rows && W < 300) || (n === 3 && wide && (H < 300 || now.beside.some(q => q.x - q.w < 34)))) && !box.classList.contains('short')) { number(n, box, true); now = plan(); }
+    const { long, size, full, pts, beside, sides } = now; for (const id of ids) tags[id].style.visibility = 'hidden';
+    if (n === 3 && box.classList.contains('short')) { for (const q of pts) wire(q, q.x - q.w / 2 + (q.via.length || beside.includes(q) ? 13 : 0), q.y - q.h / 2); continue; } // a number lies on its piece and needs no line
+    for (const q of beside) { const x = q.x - q.w - 22, y = q.y - q.h / 2; wire(q, x, y); thread(q, [x + q.w + 5, q.y]); }
     for (const side of [0, 1]) {
-      const to = q => (rows ? q.x : q.y), row = sides[side].sort((a, b) => a.k - b.k);
+      const to = q => (rows ? (q.via.at(-1)?.[0] ?? q.x) : (q.via.at(-1)?.[1] ?? q.y)), row = sides[side].sort((a, b) => a.k - b.k);
       while (full(row)) row.pop(); row.sort((a, b) => to(a) - to(b));
       let end = pad; for (const q of row) { q.s = Math.max(end, to(q) - size(q) / 2); end = q.s + size(q) + gap; } end = long - pad; for (const q of [...row].reverse()) { q.s = Math.min(q.s, end - size(q)); end = q.s - gap; }
-      for (const q of row) { const x = rows ? q.s : side ? W - pad - q.w : pad, y = rows ? (side ? H - pad - q.h : pad) : q.s; q.e.style.cssText = `visibility:visible;opacity:${q.lit};transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (!q.lit) continue; const a = rows ? [Math.min(x + q.w - 6, Math.max(x + 6, q.x)), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2], l = `M${a.map(v => v.toFixed(1))}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`; lines += `<g opacity="${(on * q.lit).toFixed(3)}"><path class="dark" d="${l}"/><path d="${l}"/><circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3"/></g>`; }
+      for (const q of row) { const x = rows ? q.s : side ? Math.min(W - pad - q.w, W / 2 + near) : Math.max(pad, W / 2 - near - q.w), y = rows ? (side ? H - pad - q.h : pad) : q.s; wire(q, x, y); thread(q, rows ? [Math.min(x + q.w - 6, Math.max(x + 6, to(q))), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2]); }
     }
   }
   wires.innerHTML = lines;
@@ -49,14 +57,17 @@ const name = () => {
 // chapters 3 and 5, no room for the words: only their numbers stand in the picture, and the text beside it has the key
 const number = (n, box, short) => { box.classList.toggle('short', short); steps[n].classList.toggle('short', short); };
 
-// one choice of cloth for the film, the strip and the form
+// one choice of cloth for the film, the ledger and the form
 const pick = id => {
-  const c = CLOTHS.find(x => x.id === id) ?? FIRST; cloth?.set(c.id); const put = (k, t) => $$(`[data-${k}]`).forEach(e => { e.textContent = t; }); put('name', c.name); put('kind', c.kind); put('weight', `${c.weight} g a metre`); put('good', c.good); $('[data-price]').textContent = gbp(c.price); $('[data-woven]').textContent = c.woven;
-  form.elements.cloth.value = c.id; document.documentElement.style.setProperty('--cloth', c.colour.warp[0]); document.documentElement.style.setProperty('--silk', c.colour.silk);
+  const c = CLOTHS.find(x => x.id === id) ?? FIRST; cloth?.set(c.id); const put = (k, t) => $$(`[data-${k}]`).forEach(e => { e.textContent = t; }); put('name', c.name); put('kind', c.kind); put('weight', `${c.weight} g a metre`); put('good', c.good); put('price', gbp(c.price)); put('woven', c.woven);
+  form.elements.cloth.value = c.id; stage.style.setProperty('--strip', `url(img/strip-${c.id}.webp)`);
 };
 const chosen = () => $('.tile :checked').value;
-$('.tiles').addEventListener('change', e => pick(e.target.value)); pick(chosen()); // a browser may bring the old choice back after a reload
-$('[data-watch]').addEventListener('click', e => { if (making.classList.contains('still')) return; e.preventDefault(); scrollTo({ top: making.offsetTop + road() * (ROADS[0] + ROADS[1]) / ALL, behavior: 'instant' }); });
+$('#cloths fieldset').addEventListener('change', e => pick(e.target.value)); pick(chosen()); // a browser may bring the old choice back after a reload
+// go to the rest of a chapter. The jump is at once, the camera then runs there through all that lies between
+const visit = i => (making.classList.contains('still') ? steps[i].scrollIntoView() : scrollTo({ top: making.offsetTop + Math.ceil(road() * ROADS.slice(0, i).reduce((a, b) => a + b, 0) / ALL), behavior: 'instant' }));
+tabs.forEach((b, i) => b.addEventListener('click', () => visit(i)));
+$('[data-watch]').addEventListener('click', e => { if (making.classList.contains('still')) return; e.preventDefault(); visit(2); });
 
 // the form is part of the concept: it checks what you typed and sends nothing
 const day = form.elements.day, d = new Date(); day.min = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);

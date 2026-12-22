@@ -271,10 +271,11 @@ export function jacket(c) {
   const spot = (...p) => v(...p).applyMatrix4(all.matrix).add(scene.position).toArray(), way = (...p) => v(...p).applyMatrix4(turn).toArray(), only = (...on_) => { for (const k in O) O[k].visible = on_.includes(k); };
   const WORN = ['form', 'wall', ...BODY, 'lapel-', 'lapel+'], DONE = [...WORN, 'collar', 'sleeve-', 'sleeve+', 'cuff-', 'cuff+', 'pocket-', 'pocket+', 'welt', 'button'], gap = asp => (asp >= 1 ? -1.5 : -4), depth = { lining: 1, pad: 2, felt: 3, chest: 4, canvas: 5, cloth: 6 }, fan = (k, asp, e) => { const a = (C.row.off[k] + depth[k] * gap(asp) + AIR[k]) * e, b = depth[k] * 2 * e; return [a * cos(FAN) + b * sin(FAN), 0, b * cos(FAN) - a * sin(FAN)]; };
   let apart = 0; const inside = (e, asp) => { apart = e; for (const k in depth) (k === 'cloth' ? ['fore+', 'lapel+'] : [k]).forEach(n => O[n].position.set(...fan(k, asp, e))); };
-  const fly = (n, from, k, spin = [0, 0, 0]) => { const q = 1 - k; O[n].position.set(from[0] * q, from[1] * q + 14 * sin(k * PI) * (from[1] ? 1 : 0.4), from[2] * q); O[n].rotation.set(...spin.map(a => a * q)); };
+  let out = 1; const fly = (n, from, k, spin = [0, 0, 0]) => { const q = 1 - k; O[n].position.set(from[0] * out * q, from[1] * q + 14 * sin(k * PI) * (from[1] ? 1 : 0.4), from[2] * q); O[n].rotation.set(...spin.map(a => a * q)); };
   return { scene, update() {}, dispose() { w.dispose(); black.dispose(); },
     // s: { layers 0 to 1 pulled apart; pieces 0 to 1 come to the dummy; sewn: basting in; make 0 to 1: sleeves, collar, pockets }. near: only the lapel and its front; open: without the cloth under the eye
     stage(s, { near = false, open = false, asp = 1 } = {}) {
+      out = max(1, asp / 1.3); // parts still to come wait outside the picture, so further out in a wider one
       for (const k in O) if (k !== 'wall') { O[k].position.set(0, 0, 0); O[k].rotation.set(0, 0, 0); } for (const k in flat) flat[k].value = 0; own.uSewn.value = 1; face.value = 1; hole.value = 0; own.uRaw.value = 0;
       if (s.layers !== undefined) { only('form', 'wall', 'fore+', 'lapel+', ...(s.layers > 0 ? LAYERS.slice(1) : [])); inside(s.layers, asp); own.uSewn.value = 0; own.uRaw.value = 1; face.value = 0; }
       else if (s.make !== undefined) {

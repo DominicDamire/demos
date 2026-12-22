@@ -400,10 +400,10 @@ export class Cloth {
     if (typeof this.#view === 'object') { const v = this.#view, o = AT[v.set ?? 7], put = k => (v[k] ? { [k]: v[k].map((x, i) => x + o[i]) } : {}); q = { ...q, ...v, ...('yaw' in v ? look(v) : {}), ...put('at'), ...put('focus') }; }
     this.#take(this.world, q, p, W, H, target, place);
   }
-  // where the named parts are on the canvas now, in CSS pixels
+  // where the named parts are on the canvas now, in CSS pixels, and the points a line to them has to go by
   marks(n) {
-    const c = this.#c, w = c.clientWidth, h = c.clientHeight, asp = w / h, k = NEAR[n]?.set ?? (n < 5 ? 9 : 7), s = this.#s[k]; if (!s) return []; const list = NEAR[n]?.at ?? (n < 5 ? s.marks(n) : s.marks({ 5: 'layers', 7: 'baste', 9: 'house' }[n], asp));
-    return list.map(([id, p, on = 1]) => { const v = new THREE.Vector3(...p); if (k !== 7) v.add(new THREE.Vector3(...AT[k])); v.project(this.cam); return [id, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, on]; });
+    const c = this.#c, w = c.clientWidth, h = c.clientHeight, asp = w / h, k = NEAR[n]?.set ?? (n < 5 ? 9 : 7), s = this.#s[k]; if (!s) return []; const list = NEAR[n]?.at ?? (n < 5 ? s.marks(n, asp) : s.marks({ 5: 'layers', 7: 'baste', 9: 'house' }[n], asp));
+    const to = p => { const v = new THREE.Vector3(...p); if (k !== 7) v.add(new THREE.Vector3(...AT[k])); v.project(this.cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }; return list.map(([id, p, on = 1, via = []]) => [id, ...to(p), on, via.map(to)]);
   }
   #take(scene, q, state, W, H, target, place) {
     const key = target === this.tiny && target ? 'mini' : this.#ratio < this.#cap ? 'fast' : 'rt'; let rt = this[key]; // one for the way, one for arrival: no new memory while scrolling
