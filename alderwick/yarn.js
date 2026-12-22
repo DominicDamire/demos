@@ -130,8 +130,8 @@ const DEPTH_F = 'void main(){ gl_FragColor=vec4(1.); }';
 
 export class Yarns {
   // n strands of m points. plies: 1 to 3. fuzz: loose fibres for the whole object. fr: radius of one fibre. sing: how steeply the fibres wind round a ply, always against the fold (Z in S, as worsted is spun)
-  constructor(n, m, { plies = 2, sides = 6, fuzz = 0, stray = 0.35, loft = 1.1, fr = 0.028, long = 5, sing = 0.2, fine = 9, seed = 1, segs = 9, shadowFuzz = false, step = 1 } = {}) {
-    if (LITE) { fuzz = floor(fuzz * 0.4); segs = min(segs, 7); } this.n = n; this.m = m; this.data = new Float32Array(m * n * 3 * 4); this.long = long;
+  constructor(n, m, { plies = 2, sides = 6, fuzz = 0, stray = 0.35, loft = 1.1, fr = 0.028, long = 5, sing = 0.2, fine = 9, seed = 1, segs = 18, shadowFuzz = false, step = 1 } = {}) {
+    if (LITE) { fuzz = floor(fuzz * 0.4); segs = min(segs, 18); } this.n = n; this.m = m; this.data = new Float32Array(m * n * 3 * 4); this.long = long;
     this.tex = new THREE.DataTexture(this.data, m, n * 3, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
     this.own = { uY: { value: this.tex }, uN: { value: m }, uPlies: { value: plies }, uFr: { value: fr }, uSing: { value: -sing }, uFine: { value: fine }, uDye: { value: 1e6 }, uCut: { value: 0 }, uEcru: { value: new THREE.Vector3(0.72, 0.62, 0.46) } };
     const uniforms = { ...LIGHT, ...this.own }, mk = (v, f, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: v, fragmentShader: f, ...o });
@@ -186,7 +186,7 @@ export class Yarns {
 
 // ---------------------------------------------------------------- free fibres: tangled wool that a comb draws parallel
 export function fibres(count, { long = 34, r = 0.05, wide = 7, seed = 3, colour = [0.74, 0.64, 0.47] }) {
-  if (LITE) count = floor(count * 0.6); const R = rng(seed), segs = LITE ? 28 : 40, h = new THREE.InstancedBufferGeometry(), p = [], ix = [], A = new Float32Array(count * 4), B = new Float32Array(count * 4), C = new Float32Array(count * 4);
+  if (LITE) count = floor(count * 0.6); const R = rng(seed), segs = LITE ? 72 : 110, h = new THREE.InstancedBufferGeometry(), p = [], ix = [], A = new Float32Array(count * 4), B = new Float32Array(count * 4), C = new Float32Array(count * 4);
   for (let k = 0; k <= segs; k++) p.push(k / segs, -1, 0, k / segs, 1, 0);
   for (let k = 0; k < segs; k++) ix.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
   h.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); h.setIndex(ix);

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { LITE, Yarns, fibres, solid, needle, aim, spline, LIGHT, linear, clamp, mix, smooth, hash, wave, sin, cos, tan, abs, min, max, sqrt, hypot, floor, exp, PI, TAU, RAD, sign } from './yarn.js';
 import { jacket } from './jacket.js';
+import { board } from './board.js';
 import { CLOTHS, FIRST } from './data.mjs';
 
 const mod = (a, b) => ((a % b) + b) % b;
@@ -43,12 +44,13 @@ function sheet(c, { x0, x1, y0, y1, ppu = 3.4, map = (x, y, z) => [x, y, z], run
 const under = (c, z, x0, x1, y0, y1) => { const m = solid(new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), { kind: 2, colour: shade(linear(c.warp[0]), 0.25) }); m.position.z = z; return m; };
 const put = (scene, ...things) => things.forEach(o => scene.add(o.group ?? o));
 // Where each part of the work lies in the one world the camera travels through. Cloth meets cloth on whole repeats of the weave (20), so the pattern runs on.
-//   1 wool -> 2 yarn -> (the yarn itself) -> 3 loom -> down the cloth -> 4 chalk and cut -> along the chalk line -> 5 canvas -> (its silk) -> 6 buttonhole, which lies on 7 the coat
-export const AT = [null, [-150, 4, 0], [-85, 4, 0], [0, 0, 0], [0, -60, 0], [-40, -40, 0], [-92, -30, -14], [-92, -30, -14]];
+//   1 wool, 2 yarn (it runs on into) 3 the loom, down the cloth to 4 the cut, which lies on 9 the cutting board; beside the board stands 7 the coat on its dummy; 5 the canvas and 6 the buttonhole lie on its lapel
+export const AT = [null, [-180, 4, 0], [-85, 4, 0], [0, 0, 0], [0, -60, 0], [1063, 1355, -14], [1066, 1367, -14], [1066, 1367, -14], null, [0, -60, 0]];
 // the room each set takes up, with some to spare: once this is out of the picture the set need not be drawn
 const ROOM = [null, [[-62, -14, -10], [62, 14, 10]], [[-40, -7, -7], [36, 7, 7]], [[-60, -38, -13], [90, 31, 13]], [[-70, -40, -8], [110, 60, 40]], [[-60, -36, -10], [50, 50, 32]], [[-70, -50, -12], [70, 60, 45]]];
 const inRoom = (n, cam) => { const o = new THREE.Vector3(...AT[n]), [a, b] = ROOM[n].map(v => new THREE.Vector3(...v).add(o)); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsBox(new THREE.Box3(a, b)); };
-const HANG = [-155, 3, 48]; // for the first picture the finished buttonhole hangs here, above the wool
+const NEAR = { 1: { set: 2, at: [['single', [0.88, 1.03, 0.6]], ['fold', [6.83, 1.72, 0]]] }, 6: { set: 5, at: [['needle', [-16, 15.5, 0]], ['stitch', [-11.2, 8.1, 0]], ['hair', [-3.3, 17.2, 0]]] }, 8: { set: 6, at: [['silk', [-2.6, 1.6, 0]], ['pricking', [11.2, 3.4, 0]]] } }; // the named parts of the close-ups, in the set they lie in
+const HANG = [-185, 3, 48]; // for the first picture the finished buttonhole hangs here, above the wool
 const lerpPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((x, i) => mix(x, b[k][i], t)) : mix(a[k], b[k], t); return o; };
 
 // ---------------------------------------------------------------- 1 wool: loose fibres, a comb, a sliver
@@ -59,14 +61,14 @@ function combing() {
   const bar = solid(new THREE.BoxGeometry(6.6, 23, 1.5), { colour: [0.5, 0.51, 0.52] }); put(scene, f.mesh, pins, bar);
   return { scene, S: 34, glow(k) { f.own.uGlow.value = k; }, update(t) {
     const x = mix(-31, 44, smooth(0, 1, t) * 0.6 + t * 0.4), down = 30 * smooth(0.93, 1, t); f.own.uX.value = x; // once through, the comb drops out of the way
-    pts.forEach(([a, b], i) => { dir.position.set(x + a, b, -1.3 - down); dir.updateMatrix(); pins.setMatrixAt(i, dir.matrix); }); pins.instanceMatrix.needsUpdate = true; bar.position.set(x + 2.1, 0, -7.4 - down);
+    pts.forEach(([a, b], i) => { dir.position.set(x + a, b, -1.3 - down); dir.updateMatrix(); pins.setMatrixAt(i, dir.matrix); }); pins.instanceMatrix.needsUpdate = true; bar.position.set(x + 2.1, 0, -7.4 - down); bar.visible = pins.visible = t < 1;
   }, pose: t => lerpPose({ at: [-2, 0.5, 0], yaw: -24, tilt: 48, size: 25, focus: [-4, -3, 1.6], ap: 0.13, light: [-0.86, 0.34, 0.27], ex: 0.8 }, { at: [1, 0, 0], yaw: -30, tilt: 40, size: 19, focus: [1, -2, 1.6], ap: 0.15, light: [-0.78, 0.4, 0.4], ex: 0.9 }, t) };
 }
 
 // ---------------------------------------------------------------- 2 yarn: two singles are drawn thin, twisted to the right, then wound round each other to the left
 const SPUN = { x1: 30, join: -9, turn: 0.8 }; // where the finished yarn leaves this set, and how it is twisted there
 function spinning(c) {
-  const scene = new THREE.Scene(), m = 420, Y = new Yarns(2, m, { plies: 1, sides: 22, fuzz: 9000, stray: 0.22, loft: 0.5, fr: 0.032, long: 9, sing: 0, fine: 5, segs: 20, shadowFuzz: true, seed: 8 });
+  const scene = new THREE.Scene(), m = 420, Y = new Yarns(2, m, { plies: 1, sides: 22, fuzz: 9000, stray: 0.22, loft: 0.5, fr: 0.032, long: 9, sing: 0, fine: 5, segs: 32, shadowFuzz: true, seed: 8 });
   [0, 1].forEach(k => Y.look(k, shade(linear(c.weft[0]), k ? 0.8 : 0.68), 0, [0, 0, 1])); Y.len.fill(64); Y.comb(); put(scene, Y);
   const X0 = -34, X1 = SPUN.x1, R = 1.16, K = SPUN.turn;
   const update = t => {
@@ -76,7 +78,7 @@ function spinning(c) {
       Y.lay(k, (n, u) => {
         const x = mix(X0, X1, u), a = join - x, q = max(0, a) * 0.085, soft = sqrt(q * q + 0.02) - 0.14, an = (x > join ? -(x - join) * K : 0) + k * PI, open = R + min(2.5, soft * 4.2 * (a > 0 ? smooth(0, 5, a) * 0.55 + 0.45 : 0));
         const thick = mix(2.6, 1.24, clamp(smooth(join - 24, join - 3, x) * 0.75 + smooth(0, 0.6, t) * 0.32)); // drawn out: thinner and thinner towards the twist
-        return [x, cos(an) * open, sin(an) * R * (a > 0 ? 1 - smooth(0, 9, a) : 1), thick * (1 + 0.06 * wave(x * 0.6, k * 3 + 1)), 0.6];
+        return [x, cos(an) * open, sin(an) * R * (a > 0 ? 1 - smooth(0, 9, a) : 1), thick * (1 + 0.06 * wave(x * 0.6, k * 3 + 1)) * (0.12 + 0.88 * smooth(0, 11, x - X0 - k * 2)), 0.6];
       });
       const D = Y.data, o = k * 3 * m * 4;                                                // the twist of a single is tight where it is thin, open where it is still sliver
       for (let n = 0; n < m; n++) { const r = D[o + m * 4 + n * 4]; ph += tw * min(1.25, 1.35 / r) * (X1 - X0) / m; D[o + n * 4 + 3] = ph; }
@@ -168,7 +170,7 @@ function cutting(c) {
   const update = t => {
     front = mix(-30, 34, smooth(0, 0.34, t)); xc = t < 0.36 ? -40 : mix(-34, gone, smooth(0.36, 0.84, t) * 0.5 + clamp((t - 0.36) / 0.48) * 0.5); const key = front.toFixed(2) + xc.toFixed(2);
     if (key !== was) { was = key; if (f0 === null || (xc !== c0 && front !== f0)) Y.relay(); else if (xc === c0) Y.relay([min(front, f0) - 3, max(front, f0) + 4, LINE - 6, LINE + 6]); else Y.relay([min(xc, c0) - 17, max(xc, c0) + 15, -99, 99]); f0 = front; c0 = xc; settle(); }
-    const off = smooth(0.32, 0.38, t); block.position.set(front + off * 14, LINE - off * 3, 0.95 + off * 16); block.rotation.set(-0.5, 0.12 * sin(t * 20) * 0.3, 0); block.visible = t < 0.39;
+    const off = smooth(0.32, 0.38, t); block.position.set(front + off * 14, LINE - off * 3, 0.95 + off * 16); block.rotation.set(-0.5, 0.12 * sin(t * 20) * 0.3, 0); block.visible = t > 0 && t < 0.36;
     const bite = 0.5 + 0.5 * cos((t - 0.36) / 0.48 * TAU * 4), rest = smooth(0.8, 1, t), a = mix(mix(7, 15, bite), 5, rest) * RAD; shears.visible = t > 0.36;
     top.position.set(0, -0.2, 0.9); top.rotation.y = -a; low.position.set(0, 0.75, 0.6); low.rotation.y = a * 0.55;
     // cut through, the shears are laid down on the cloth behind the line
@@ -256,8 +258,6 @@ function buttonhole(c) {
   const Q = []; for (let k = 0; k < n; k++) { const q = along(L, (k + 0.5) * total / n); Q.push(q); S.look(k, shade(silk, 0.94 + 0.12 * hash(k, 8)), 1, [-q[3], q[2], 0]); } for (let k = 0; k < 5; k++) S.look(n + k, silk, 1, [1, 0, 0]);
   gimp.look(0, shade(silk, 0.8), 1, [0, 0, 1]); PY.forEach((_, i) => P.look(i, silk, 1, [1, 0, 0])); tail.look(0, silk, 1, [0.1, 0.3, 0.95]);
   const N = needle(21, 0.38), low = under(c, -1.2, -22, E, -18, 27), holed = new THREE.Shape([[-22, -18], [E, -18], [E, 27], [-22, 27]].map(p => new THREE.Vector2(...p))), _ = holed.holes.push(new THREE.Path().absarc(EYE, Y0, 1.75, 0, TAU, true)), pierced = solid(new THREE.ShapeGeometry(holed), { kind: 2, colour: shade(linear(c.warp[0]), 0.25) }); pierced.position.z = -1.2; const loose = new THREE.Group(); loose.add(tail.group, N); put(scene, Y, S, gimp, P, loose, low, pierced);
-  // the silk that padded the canvas runs on, over its edge and down to here
-  const link = new Yarns(1, 220, { plies: 3, sides: 9, fine: 13, sing: 0.5, fuzz: 200, stray: 0.5, loft: 0.45, fr: 0.013, long: 2.4 }), LP = spline([[33, -28.6, 15.6], [28, -20, 14.4], [22, -10, 10], [17.6, -5, 3], [14, -8.5, 1.1], [6, -11.5, 1.1], [-4, -9.6, 1.1], [-15, -4, 1.1], [X0 - 0.6, Y0, 1.0], [X0 - 0.5, Y0, -0.8]], 220); link.look(0, silk, 1, [0.1, 0.3, 0.95]); link.lay(0, k => [...LP[k], 0.36, 0.6], -2.8); link.comb(); loose.add(link.group);
   let was = '', pkWas = -1;
   const update = t => {
     const key = t.toFixed(4); if (key === was) return; was = key;
@@ -281,8 +281,8 @@ function buttonhole(c) {
     if (pkWas !== pk) { if (pkWas < 0) Y.relay(); else { const a = floor(min(pk, pkWas)) + 2, b = floor(max(pk, pkWas)) + 3; Y.relay([PX - 5, PX + 5, PY[min(a, PY.length - 1)] - 4, (PY[min(b, PY.length - 1)]) + 4]); } pkWas = pk; } if (!S.combed) { S.len.fill(7); S.comb(); P.len.fill(3); P.comb(); tail.len.fill(30); tail.comb(); S.combed = true; }
   };
   // when the camera draws back the thread is cut and the needle takes it out of the picture
-  const leave = u => loose.position.set(110 * u, -70 * u, 14 * sin(u * PI)); // u 0 to 1
-  return { scene, S: 36, update, leave, open(yes) { low.visible = !yes; pierced.visible = yes; }, hero: { at: [1.5, 0.5, 0], yaw: 24, tilt: 52, size: 27, focus: [3.5, 0.5, 1.2], ap: 0.12 },
+  const leave = u => { loose.visible = u < 1; loose.position.set(110 * u, -70 * u, 14 * sin(u * PI)); }; // u 0 to 1
+  return { scene, S: 36, update, leave, open(yes, near) { low.visible = !yes && near; pierced.visible = yes; }, hero: { at: [1.5, 0.5, 0], yaw: 24, tilt: 52, size: 27, focus: [3.5, 0.5, 1.2], ap: 0.12 },
     pose: t => { const work = lerpPose({ at: [-6, 0, 0], yaw: -14, tilt: 46, size: 17, focus: [-8, -1, 1.3], ap: 0.13 }, { at: [2, 0.5, 0], yaw: 16, tilt: 42, size: 18, focus: [3, 0, 1.3], ap: 0.13 }, smooth(0.05, 0.7, t)); return lerpPose(work, { at: [4.5, 1.5, 0], yaw: 22, tilt: 40, size: 28, focus: [4, 1, 1.2], ap: 0.12 }, smooth(0.72, 1, t)); } };
 }
 
@@ -307,9 +307,15 @@ void main(){
   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)*.012; gl_FragColor=vec4(c,1.);
 }`;
 
-// where the film is at p: which chapter, how far its work is, and how far the camera has come from the last one. All three run on without a step, both ways
-export const route = p => { const i = min(6, floor(p)), f = p - i, n = i + 1; return n === 1 ? { n, t: clamp((f - 0.42) / 0.54), go: smooth(0, 0.56, f) * 0.6 + clamp(f / 0.56) * 0.4 } : n === 7 ? { n, t: 1, go: smooth(0.02, 0.97, f) * 0.6 + clamp((f - 0.02) / 0.95) * 0.4 } : { n, t: clamp((f - 0.3) / 0.64), go: smooth(0, 0.52, f) }; };
-const RISE = [0, 0, 0.35, 0.6, 0.7, 0.55, 0.6], SINK = [28, 75], SUN = [-0.72, 0.42, 0.5]; // how far it draws back on the way to each; the frame sizes between which the sewn buttonhole sinks into the coat's own
+// The film as a list of moves: from, to, name. A chapter ends on every whole number, and the camera is at rest there
+export const LEGS = [
+  [0, 0.32, 'coat to buttonhole'], [0.32, 0.64, 'through the buttonhole'], [0.64, 1, 'wool to yarn'],
+  [1, 1.36, 'yarn to loom'], [1.36, 1.72, 'down the cloth'], [1.72, 2, 'back to the board'],
+  [2, 3, 'pattern'], [3, 3.36, 'down to the chalk'], [3.36, 3.7, 'shears'], [3.7, 4, 'pieces apart'],
+  [4, 5, 'to the dummy'], [5, 5.56, 'layers close, down to the lapel'], [5.56, 6, 'pad stitches'],
+  [6, 7, 'back, the coat comes together'], [7, 7.42, 'sleeves and collar'], [7.42, 7.7, 'down to the buttonhole'], [7.7, 8, 'buttonhole'], [8, 9, 'back to the coat'],
+];
+const RISE = 0.35, SINK = [28, 62], SUN = [-0.72, 0.42, 0.5]; // how far it draws back between two near things; the frame sizes between which a sewn close-up sinks into the drawn cloth it lies on
 const look = ({ yaw, tilt }) => { const y = yaw * RAD, t = tilt * RAD; return { dir: [sin(t) * sin(y), -sin(t) * cos(y), cos(t)], up: [-cos(t) * sin(y), cos(t) * cos(y), sin(t)] }; };
 
 export class Cloth {
@@ -324,12 +330,12 @@ export class Cloth {
     this.quad = new THREE.Scene(); this.quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens)); this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad.children[0].frustumCulled = false;
     this.#obs = new ResizeObserver(() => this.#ask()); this.#obs.observe(canvas); this.#eye = new IntersectionObserver(e => { this.#seen = e.at(-1).isIntersecting; this.#ask(); }); this.#eye.observe(canvas);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.#dead = true; canvas.dispatchEvent(new Event('lost', { bubbles: true })); });
-    this.ready = (async () => { const s = this.#set(1); s.update(0); this.#r.compile(this.world, this.cam); await new Promise(ok => setTimeout(ok, 60)); if (this.#dead) return; this.draw(); this.#warm(); })();
+    this.ready = (async () => { this.#set(7); this.#set(6); this.#set(1).update(0); this.#r.compile(this.world, this.cam); await new Promise(ok => setTimeout(ok, 60)); if (this.#dead) return; this.draw(); this.#warm(); })();
   }
   // the rest of the world is built and compiled while nobody waits for it
-  #warm() { const run = ++this.#run; let n = 1; const next = () => { if (this.#dead || run !== this.#run) return; if (n > 7) { this.#sweep(); return; } this.#shoot(n - 0.4, 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1]); n++; setTimeout(() => (window.requestIdleCallback ?? setTimeout)(next), 60); }; (window.requestIdleCallback ?? setTimeout)(next); }
+  #warm() { const run = ++this.#run; const at = [0.5, 0.8, 1.3, 1.6, 1.9, 2.5, 3.5, 4.6, 5.7, 6.6, 7.8]; let n = 0; const next = () => { if (this.#dead || run !== this.#run) return; if (n >= at.length) { this.#sweep(); return; } this.#shoot(at[n], 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1]); n++; setTimeout(() => (window.requestIdleCallback ?? setTimeout)(next), 60); }; (window.requestIdleCallback ?? setTimeout)(next); }
   #spec() { const { weave, colour, weight } = this.#cloth; return { over: WEAVES[weave], ...colour, r: 0.43 * (0.9 + (weight - 280) / 1200) }; }
-  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch][n](this.#spec()); if (n < 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } return s; }
+  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec()); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } return s; }
   #drop() { this.map.shot = ''; for (const k in this.#s) { if (k === '1') continue; this.world.remove(this.#s[k].scene); this.#old.push(this.#s[k]); delete this.#s[k]; } }
   #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
   #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; this.#pace(t); this.draw(); }); }
@@ -337,35 +343,67 @@ export class Cloth {
   #move() { this.#ratio = this.#fast; clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(LITE ? 1 : 0.9, this.#cap, this.#fast * 1.1); this.#ask(); }, 180); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
   draw() {
     const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const most = this.#ratio < this.#cap ? 0.5e6 * this.#fast ** 2 : 2.5e6, ratio = min(this.#ratio, sqrt(most / (w * h))), W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
-    if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; } this.#shoot(this.#p, W, H, null, this.#place);
+    if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; } this.#shoot(this.#p, W, H, null, this.#place); this.drawn?.();
   }
   // a set's own pose, put into the world
   #stand(n, t, q = this.#set(n).pose(t), o = AT[n]) {
     const s = this.#set(n), near = LITE ? 0.6 : 0.72;
-    return { ...look(q), at: q.at.map((x, i) => mix(x, q.focus[i], 0.55) + o[i]), focus: q.focus.map((x, i) => x + o[i]), size: q.size * near, ap: q.ap, ex: q.ex ?? 1, light: q.light ?? s.light ?? SUN };
+    return { ...look(q), yaw: q.yaw, tilt: q.tilt, at: q.at.map((x, i) => mix(x, q.focus[i], 0.55) + o[i]), focus: q.focus.map((x, i) => x + o[i]), size: q.size * near, ap: q.ap, ex: q.ex ?? 1, light: q.light ?? s.light ?? SUN };
   }
-  #away(asp) { this.#set(7).scene.position.set(...AT[7]); return this.#set(7).away(asp); }
-  // The first picture: the finished buttonhole, hung above the loose wool. The camera goes down through the eye of it, and there the story starts
+  // from pose a to pose b. Between near and far the size runs evenly to the eye and the camera stays over the near one
+  #fly(a, b, k) {
+    const wide = abs(Math.log(b.size / a.size)) > 0.7, size = exp(mix(Math.log(a.size), Math.log(b.size), k)), m = wide ? (size - a.size) / (b.size - a.size) : k, v = (x, y, t) => x.map((n, i) => mix(n, y[i], t)), turn = a.yaw !== undefined && b.yaw !== undefined ? { yaw: mix(a.yaw, b.yaw, k), tilt: mix(a.tilt, b.tilt, k) } : null;
+    return { at: v(a.at, b.at, m), focus: v(a.focus, b.focus, m), size, ap: mix(a.ap, b.ap, k), ex: mix(a.ex, b.ex, k), light: v(a.light, b.light, k), ...(turn ? { ...turn, ...look(turn) } : { dir: v(a.dir, b.dir, k), up: v(a.up, b.up, k) }) };
+  }
+  // From the buttonhole of the finished coat, hung above the loose wool, the camera goes down through the eye, and there the making starts
   #dive(t, go, asp) {
     const G = HANG.map((x, i) => x + [4.6, 0.5, 0][i]), a = this.#stand(6, 1, this.#set(6).hero, HANG), b = this.#stand(1, t), far = q => q.size / 2 / tan(12 * RAD) / min(1, asp), eye = q => { const l = hypot(...q.dir); return q.at.map((x, i) => x + q.dir[i] / l * far(q)); };
     const A = eye(a), B = eye(b), z = mix(A[2], B[2], go), up = z > G[2], k = up ? smooth(0, 1, (z - G[2] - 2) / (A[2] - G[2] - 2)) : smooth(0, 1, (G[2] - z - 2) / (G[2] - B[2] - 2)), e = up ? A : B, q = up ? a : b, deep = [G[0], G[1], G[2] - 14 * smooth(14, 2, z - G[2])];
-    const E = [mix(G[0], e[0], k), mix(G[1], e[1], k), z], at = deep.map((x, i) => mix(x, q.at[i], k)), dir = E.map((x, i) => x - at[i]), y = mix(24, -24, smooth(0, 1, go)) * RAD, m = smooth(G[2] + 9, G[2] - 6, z);
+    const E = [mix(G[0], e[0], k), mix(G[1], e[1], k), z], at = deep.map((x, i) => mix(x, q.at[i], k)), dir = E.map((x, i) => x - at[i]), y = mix(24, b.yaw, smooth(0, 1, go)) * RAD, m = smooth(G[2] + 9, G[2] - 6, z);
     return { over: z > G[2] - 1.5, glow: smooth(G[2] + 14, G[2] + 3, z), q: { at, dir, up: [-sin(y), cos(y), 0], size: hypot(...dir) * 2 * tan(12 * RAD) * min(1, asp), focus: a.focus.map((x, i) => mix(mix(G[i], x, up ? k : 0), b.focus[i], m)), ap: mix(a.ap, b.ap, m), ex: mix(a.ex, b.ex, m), light: a.light.map((x, i) => mix(x, b.light[i], m)), near: max(0.25, (z - G[2] - 3) * 0.4) } };
   }
-  // The film is one move. Each chapter begins where the last one ended and travels to its own place while its work begins. Only what the camera can reach is drawn
+  // The film is one move. Each leg begins where the last one ended. Only what the camera can reach is drawn
   #shoot(p, W, H, target, place) {
     if (this.#view === 'swatch') { const s = this.#set(8), q = s.pose(1); s.update(1); return this.#take(s.scene, { ...q, ...look(q), at: q.at.map((x, i) => mix(x, q.focus[i], 0.55)), size: q.size * (LITE ? 0.6 : 0.72), light: SUN }, 'swatch', W, H, target, place); }
-    const { n, t, go } = route(p), run = (k, u) => { const s = this.#set(k); if (s.last !== u) { s.update(u); s.last = u; } }; let q, size = 0, over = false;
-    if (n === 1) { const d = this.#dive(t, go, W / H); q = d.q; over = d.over; run(1, t); this.#set(1).glow(d.glow); if (over) run(6, 1); }
-    else if (n === 7) { const a = this.#stand(6, 1), b = this.#away(W / H); size = exp(mix(Math.log(a.size), Math.log(b.size), go)); q = { ...lerpPose(a, b, smooth(0, 1, go)), size }; const k = (size - a.size) / (b.size - a.size); q.at = a.at.map((x, i) => mix(x, b.at[i], k)); q.focus = a.focus.map((x, i) => mix(x, b.focus[i], k)); q.S = 36 * max(1, size / min(1, W / H) / 69); run(6, 1); }
-    else { q = this.#stand(n, t); if (go < 1) { run(n - 1, 1); q = lerpPose(this.#stand(n - 1, 1), q, go); q.size *= 1 + RISE[n] * sin(go * PI); q.pair = [n - 1, n]; } run(n, t); }
-    if (n > 5 || over) {
-      const o = over ? HANG : AT[6], [hole, coat] = [this.#set(6), this.#set(7)]; coat.scene.position.set(...o); hole.scene.position.set(o[0], o[1], o[2] - 4 * smooth(SINK[0], SINK[1], size) - 18 * smooth(65, 150, size));
-      coat.far(size); coat.show(n === 7, over); hole.open(over); hole.leave(n === 7 ? smooth(0, 0.42, go) : 0);
+    const asp = W / H, run = (k, u) => { const s = this.#set(k); if (s.last !== u) { s.update(u); s.last = u; } return k; }, S = smooth, on = new Set(), near = (n, t) => { on.add(run(n, t)); return this.#stand(n, t); };
+    const coat = (name, o = AT[7]) => { const s = this.#set(7); s.scene.position.set(...o); on.add(7); return s.view(name, asp); }, table = name => { const v = this.#set(9).view(name, asp); on.add(9); return { ...v, ...look(v), at: v.at.map((x, i) => x + AT[9][i]), focus: v.focus.map((x, i) => x + AT[9][i]) }; };
+    const between = (a, b, k, pair) => { const q = this.#fly(a, b, k); q.size *= 1 + RISE * sin(k * PI); q.pair = pair; return q; };
+    let q, over = false, worn = {}, laid = {}, gone = 1;
+    if (p < 0.32) { const b = this.#stand(6, 1, this.#set(6).hero, HANG); on.add(run(6, 1)); q = this.#fly(coat('coat', HANG), b, S(0, 0.32, p) * 0.7 + p / 0.32 * 0.3); over = true; }
+    else if (p < 0.64) { const u = (p - 0.32) / 0.32, t = clamp((p - 0.46) / 0.22), d = this.#dive(t, S(0, 1, u) * 0.6 + u * 0.4, asp); q = d.q; over = d.over; on.add(run(1, t)); this.#set(1).glow(d.glow); if (over) { on.add(run(6, 1)); coat('coat', HANG); } }
+    else if (p < 1) { const t = clamp((p - 0.46) / 0.22), k = S(0.66, 0.9, p); this.#set(1).glow(1); q = between(near(1, t), near(2, clamp((p - 0.72) / 0.26)), k, k > 0 && k < 1 ? [1, 2] : null); if (k >= 1) on.delete(1); }
+    else if (p < 2) {
+      const f = p - 1, t = clamp((f - 0.16) / 0.46);
+      if (f < 0.36) q = between(near(2, 1), near(3, t), S(0, 0.36, f), [2, 3]);
+      else { const flat = { ...this.#stand(4, 0, { at: [1, 5, 0], yaw: 8, tilt: 34, size: 23, focus: [1, 5, 0.6], ap: 0.11, ex: 1.15 }) }; on.add(run(4, 0)); if (f < 0.72) { q = this.#fly(near(3, t), flat, S(0.5, 0.72, f)); if (f > 0.55) table('cloth'); } else { q = this.#fly(flat, table('cloth'), S(0.72, 1, f)); if (q.size > 45) on.delete(4); } }
+      laid = { open: S(0.78, 1, f) };
     }
-    for (const k in this.#s) this.#s[k].scene.visible = n === 1 ? +k === 1 || (over && k > 5 && k < 8) : n === 7 ? +k === 7 || (+k === 6 && size < 150) : +k === n || (+k === n - 1 && go < 1) || (+k === 7 && n === 6);
-    if (typeof this.#view === 'object') { const v = this.#view, o = AT[n], put = k => (v[k] ? { [k]: v[k].map((x, i) => x + o[i]) } : {}); q = { ...q, ...v, ...('yaw' in v ? look(v) : {}), ...put('at'), ...put('focus') }; }
-    this.#take(this.world, q, [n, t, go].join(), W, H, target, place);
+    else if (p < 3) { const f = p - 2; q = this.#fly(table('cloth'), table('pattern'), S(0.03, 0.42, f)); laid = { lay: clamp((f - 0.08) / 0.5), chalk: S(0.54, 0.92, f) }; }
+    else if (p < 4) {
+      const f = p - 3, t = 0.36 + 0.64 * clamp((f - 0.34) / 0.36); laid = { lay: 1, chalk: 1, lift: S(0.02, 0.24, f), cut: f > 0.345, part: S(0.76, 1, f) };
+      if (f < 0.36) q = this.#fly(table('pattern'), this.#stand(4, t), S(0.08, 0.36, f)); else if (f < 0.7) { q = this.#stand(4, t); table('pattern'); } else q = this.#fly(this.#stand(4, 1), table('apart'), S(0.7, 0.97, f));
+      if (q.size < 60) on.add(run(4, t));
+    }
+    else if (p < 5) { const f = p - 4; laid = { lay: 1, chalk: 1, lift: 1, cut: true, part: 1 }; const k = S(0.24, 0.74, f); q = this.#fly(this.#fly(table('apart'), table('leave'), S(0.02, 0.42, f)), coat('layers'), k); q.size *= 1 + 0.22 * sin(k * PI); if (f > 0.93) on.delete(9); if (f < 0.12) on.delete(7); worn = { layers: S(0.44, 0.84, f) }; }
+    else if (p < 6) { const f = p - 5, t = clamp((f - 0.5) / 0.46); worn = { layers: 1 - S(0.03, 0.34, f) }; q = this.#fly(coat('layers'), this.#stand(5, t), S(0.24, 0.56, f)); if (q.size < 90) on.add(run(5, t)); }
+    else if (p < 7) { const f = p - 6; worn = { make: 0, pieces: clamp((f - 0.24) / 0.74) }; q = this.#fly(this.#stand(5, 1), coat('baste'), S(0.03, 0.5, f)); if (q.size < 90) on.add(run(5, 1)); }
+    else if (p < 8) { const f = p - 7, t = clamp((f - 0.62) / 0.35); worn = { make: clamp((f - 0.02) / 0.46), done: S(0.9, 0.99, f) }; q = this.#fly(this.#fly(coat('baste'), coat('making'), S(0.02, 0.3, f)), this.#stand(6, t), S(0.42, 0.7, f)); gone = 0; if (q.size < 64) on.add(run(6, t)); }
+    else { const f = p - 8; q = this.#fly(this.#stand(6, 1), coat('house'), S(0.02, 0.96, f) * 0.6 + clamp((f - 0.02) / 0.94) * 0.4); gone = S(0, 0.42, f); if (q.size < 64) on.add(run(6, 1)); }
+    const size = q.size;
+    if (on.has(4)) this.#set(4).scene.position.z = AT[4][2] - 3.4 * S(20, 38, size);
+    if (on.has(5)) this.#set(5).scene.position.z = AT[5][2] - 9 * S(26, 64, size);
+    if (on.has(6)) { const o = over ? HANG : AT[6], h = this.#set(6); h.scene.position.set(o[0], o[1], o[2] - 4 * S(...SINK, size) - 18 * S(65, 150, size)); h.open(over && p >= 0.32, size <= SINK[0]); h.leave(gone); }
+    if (on.has(7)) { const c = this.#set(7); c.stage(worn, { near: size < 45, open: over && p >= 0.32, asp }); c.far(size); }
+    if (on.has(9)) this.#set(9).stage(laid, size);
+    q.S = 36 * max(1, size / min(1, asp) * max(1, asp * 0.9) / 69);
+    for (const k in this.#s) this.#s[k].scene.visible = on.has(+k);
+    if (typeof this.#view === 'object') { const v = this.#view, o = AT[v.set ?? 7], put = k => (v[k] ? { [k]: v[k].map((x, i) => x + o[i]) } : {}); q = { ...q, ...v, ...('yaw' in v ? look(v) : {}), ...put('at'), ...put('focus') }; }
+    this.#take(this.world, q, p, W, H, target, place);
+  }
+  // where the named parts are on the canvas now, in CSS pixels
+  marks(n) {
+    const c = this.#c, w = c.clientWidth, h = c.clientHeight, asp = w / h, k = NEAR[n]?.set ?? (n < 5 ? 9 : 7), s = this.#s[k]; if (!s) return []; const list = NEAR[n]?.at ?? (n < 5 ? s.marks(n) : s.marks({ 5: 'layers', 7: 'baste', 9: 'house' }[n], asp));
+    return list.map(([id, p, on = 1]) => { const v = new THREE.Vector3(...p); if (k !== 7) v.add(new THREE.Vector3(...AT[k])); v.project(this.cam); return [id, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, on]; });
   }
   #take(scene, q, state, W, H, target, place) {
     const key = target === this.tiny && target ? 'mini' : this.#ratio < this.#cap ? 'fast' : 'rt'; let rt = this[key]; // one for the way, one for arrival: no new memory while scrolling
@@ -388,7 +426,7 @@ export class Cloth {
     const c = typeof part === 'string' ? CLOTHS.find(x => x.id === part) : part; const { weave, colour, weight } = { ...this.#cloth, ...c }; if (JSON.stringify([weave, colour, weight]) === JSON.stringify([this.#cloth.weave, this.#cloth.colour, this.#cloth.weight])) return this;
     this.#cloth = { weave, colour, weight }; this.#drop(); this.#ask(); this.#warm(); return this;
   }
-  making(p) { p = clamp(+p || 0, 0, 7); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
+  making(p) { p = clamp(+p || 0, 0, 9); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
   view(v = 'auto') { this.#view = v; this.#ask(); return this; }
   place(x, y, scale) { if (this.#place.join() !== [x, y, scale].join()) { this.#place = [x, y, scale]; this.#ask(); } return this; }
   get info() { return { ratio: this.#ratio, triangles: this.#r.info.render.triangles, p: this.#p }; }

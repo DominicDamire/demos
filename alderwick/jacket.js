@@ -47,15 +47,20 @@ function lay(G, nu, nv, f, { flip = false, ring = false } = {}) {
 const turned = (x, y, a) => { x -= HOLE.eye[0]; y -= HOLE.eye[1]; return [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)]; };
 const TUCK = [[0.6, 0.42], [0.08, 0.38], [0, 0.2], [0.05, 0.06], [0.2, 0]]; // how every edge is turned: so far in, so far down
 
-function fronts(G, s) { // one sheet from the front edge round the side to the middle of the back
-  const nu = 50, nv = 74;
-  lay(G, nu, nv, (i, j) => {
+const SEAMS = [0, 23, 36, 50]; // forepart, side body, back: columns of the one sheet the body of the coat is laid as
+function fronts(G, s, part) { // from the front edge round the side to the middle of the back
+  const nu = 50, nv = 74, from = SEAMS[part], n = SEAMS[part + 1] - from, first = G.p.length / 3;
+  lay(G, n, nv, (i, j) => { i += from;
     const v = max(0, j - 1) / (nv - 1), yn = mix(-46.5, 25, mix(v, 0.5 - 0.5 * cos(PI * v), 0.88)), A = wide(yn), e0 = yn < 20 ? edge(yn) : edge(20) + (yn - 20) * 0.2, d = i < 5 ? TUCK[i][0] : null, a0 = asin(clamp((e0 + 0.2) / A, -1, 1)), u = (i - 4) / (nu - 4);
     const f = i < 5 ? asin(clamp((e0 + d) / A, -1, 1)) : mix(a0, PI, u * 0.8 + 0.2 * u * u), q = A * sin(f), y = yn + smooth(0.6, 1, v) * (top(q) - 25), back = f > PI / 2;
     let z = chest(q, y, s, back) + (back ? 0 : flare(q - e0, y)) - (i < 5 ? TUCK[i][1] : 0); const hem = j === 0 ? 0.5 : j === 1 ? 0.12 : 0, k = f / PI * 2 - 1; // the hem is turned in
     return [s * (q - hem * smooth(0.5, 0.95, 1 - abs(k))), y + (j === 0 ? 1.2 : 0), z - hem * (back ? -1 : 1) * (1 - smooth(0.5, 0.95, 1 - abs(k))), ...turned(s * (f < 1 ? q + (1 - cos(f)) * 4 : A * 0.84 + (f - 1) * 14.5 + 1.84), y - hem * 2, 0), y < -12 && i && f < 1 ? q - e0 : 99, y];
   }, { flip: s < 0 });
+  G.flat = []; for (let j = 0; j <= nv; j++) { const at = i => (first + j * (n + 1) + i) * 3, row = [0]; for (let i = 1; i <= n; i++) row.push(row[i - 1] + hypot(...[0, 1, 2].map(k => G.p[at(i) + k] - G.p[at(i - 1) + k]))); const mid = [10, 21, 30][part], c = row[n >> 1]; row.forEach((d, i) => G.flat.push(s * (mid + d - c), G.p[at(i) + 1], 9)); } // the same panel before it goes round a body: as wide as it is round, and flat
 }
+// a point on the skin of the coat at the angle f from the front, o above it
+const skin = (s, f, y, o = 0) => { const A = wide(y), q = A * sin(f), back = f > PI / 2, z = chest(q, y, s, back) + (back ? 0 : flare(q - edge(min(y, 20)), y)); return [s * (q + sin(f) * o), y, z + cos(f) * o]; };
+const seamAt = (i, y) => { const a0 = asin(clamp((edge(min(y, 20)) + 0.2) / wide(y), -1, 1)), u = (i - 4) / 46; return mix(a0, PI, u * 0.8 + 0.2 * u * u); };
 const plane = (() => { const [x, y] = HOLE.eye, h = (x, y) => chest(x, y, 1) + 0.62, e = 0.01, z = h(x, y), gx = (h(x + e, y) - h(x - e, y)) / 2 / e, gy = (h(x, y + e) - h(x, y - e)) / 2 / e; return { z, gx, gy }; })();
 // the front as it lies under a pocket, lapel or collar, o centimetres above it
 const on = (q, y, s, o) => { const e = 0.05, gx = (chest(q + e, y, s) - chest(q - e, y, s)) / 2 / e, gy = (chest(q, y + e, s) - chest(q, y - e, s)) / 2 / e, l = hypot(gx, gy, 1); return [s * (q - gx / l * o), y - gy / l * o, chest(q, y, s) + o / l]; };
@@ -132,19 +137,49 @@ function open_(all) {
     for (let k = 0; k < K; k++) { const a = k / K * 2 * PI + 0.2, cx = cos(a), cy = sin(a); let best = 0; for (const r of [0.8, 1.7, 3.2, 6, 10]) { const g = Math.round((x + cx * r - X) / C), h = Math.round((y + cy * r - Y_) / C); if (g < 0 || h < 0 || g >= W || h >= H) continue; const dz = M[h * W + g] - z - 0.12; if (dz <= 0 && n[2] > 0.2) { const e = (cx * r * n[0] + cy * r * n[1] + dz * n[2]) / hypot(r, dz); best = max(best, e * (1 - r / 16)); } else if (dz > 0) best = max(best, clamp((cx * r * n[0] + cy * r * n[1] + dz * n[2]) / hypot(r, dz)) * (1 - r / 16)); } s += best; }
     G.a.push(clamp(1 - 1.25 * s / K, 0.06, 1)); } }
 }
+// ---------------------------------------------------------------- basting: long white stitches, over two centimetres and under one. P(u, o) is the line they follow, o above the cloth
+function baste(G, P, long = 2.3, gap = 1.1) {
+  const M = 240, D = [0]; let a = P(0, 0); for (let k = 1; k <= M; k++) { const b = P(k / M, 0); D.push(D[k - 1] + hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); a = b; }
+  const at = d => { let k = 1; while (k < M && D[k] < d) k++; return (k - 1 + clamp((d - D[k - 1]) / (D[k] - D[k - 1] || 1))) / M; }, n = Math.floor(D[M] / (long + gap));
+  for (let q = 0; q < n; q++) { const u0 = at(q * (long + gap) + 0.4), u1 = at(q * (long + gap) + 0.4 + long), pts = [[0, -0.08], [0.08, 0.12], [0.35, 0.2], [0.65, 0.2], [0.92, 0.12], [1, -0.08]].map(([t, o]) => P(mix(u0, u1, t), o)), side = P(mix(u0, u1, 0.5), 1).map((x, k) => x - P(mix(u0, u1, 0.5), 0)[k]);
+    const t = new THREE.Vector3(...pts[5].map((x, k) => x - pts[0][k])).normalize(), N = new THREE.Vector3(...side).normalize(), B = t.clone().cross(N).normalize(), id = G.n_ = (G.n_ ?? 0) + 1;
+    lay(G, 6, 5, (i, j) => { const f = i / 6 * 2 * PI, r = 0.105, p = pts[j]; return [0, 1, 2].map(k => p[k] + r * (cos(f) * B.getComponent(k) + sin(f) * N.getComponent(k))).concat(i, j, 4, id); }, { ring: true }); }
+}
+// ---------------------------------------------------------------- what is inside a coat front, from the cloth in. Each is laid on the same chest, a little under the one before
+const within = (q, y, o) => on(q, y, 1, o);
+function sheetIn(G, kind, o, th, y0, L, R, low = () => 0, high = 25) { // from y0 to the shoulder, between the lines L and R, th thick: down the face and back up behind
+  const nu = 26, nv = 52, n = 2 * nu + 2; lay(G, n, nv, (i, j) => { const e = j === 0 || j === nv, v = clamp((j - 1) / (nv - 2)), k = i % n, far = k > nu, u = (far ? 2 * nu + 1 - k : k) / nu, y1 = mix(y0, high, v), q = clamp(mix(L(y1), R(y1), u), -3, wide(y1) - 0.6), y = y1 + smooth(0.6, 1, v) * (top(q) - 25 - 0.25) + low(u) * (1 - v) ** 3; return [...within(q, y, 0.05 - o - th * (e ? 0.5 : far ? 1 : 0)), q, y, kind, e ? 0 : min(min(u, 1 - u) * abs(R(y1) - L(y1)), (1 - v) * 40 + 0.05, v * 40 + 0.05)]; }, { ring: true });
+}
+const AIR = { lining: 0, pad: 4.5, felt: 3, chest: 5, canvas: 5, cloth: 4 }; // the sheets are bent, so the eye wants a little more here and less there
+const FAN = 0.3; // the row of layers is seen from this far to the right
+const LAYERS = ['cloth', 'canvas', 'chest', 'felt', 'pad', 'lining'];
 let parts; // the cut never changes, the cloth does
 function cut() {
-  if (parts) return parts; const near = pile(), rest = pile(), form = pile(); let half = 0; for (const s of [-1, 1]) { half = near.idx.length; lapel(near, s); fronts(near, s); /* the lapel first: what it hides is then not shaded */ collar(rest, s); sleeve(rest, s); patch(rest, s, 7.6, 17.3, -24.8, -23.6, 5.6, 1.5, 0.35); }
-  patch(rest, 1, 9.6, 16.4, 2.5, 3.7, 2.5, 0, 0); stand(form); const [bx, by] = [0.1, -14.6]; button(form, on(bx, by, 1, 0.02), [0, 0, 1], 1.02);
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const p = ringAt(57 - 2.4 - k * 1.5, 0.5, s); button(form, p.slice(0, 3), [s * 1, 0, 0.7], 0.74); }
-  open_([near, rest, form]);
+  if (parts) return parts; const P = {}, G = n => P[n] ??= pile(), form = G('form');
+  for (const [s, m] of [[-1, '-'], [1, '+']]) { lapel(G('lapel' + m), s); fronts(G('fore' + m), s, 0); fronts(G('side' + m), s, 1); fronts(G('back' + m), s, 2); collar(G('collar'), s); sleeve(G('sleeve' + m), s); patch(G('pocket' + m), s, 7.6, 17.3, -24.8, -23.6, 5.6, 1.5, 0.35); for (let k = 0; k < 4; k++) { const p = ringAt(57 - 2.4 - k * 1.5, 0.5, s); button(G('cuff' + m), p.slice(0, 3), [s * 1, 0, 0.7], 0.74); } }
+  patch(G('welt'), 1, 9.6, 16.4, 2.5, 3.7, 2.5, 0, 0); stand(form); const [bx, by] = [0.1, -14.6]; button(G('button'), on(bx, by, 1, 0.02), [0, 0, 1], 1.02);
+  open_(Object.values(P)); const done = Object.fromEntries(Object.entries(P).map(([k, g]) => [k, g.a])), body = ['form', 'lapel-', 'lapel+', 'fore-', 'fore+', 'side-', 'side+', 'back-', 'back+', 'sleeve-']; open_(body.map(k => P[k])); for (const k in P) { P[k].b = P[k].a; P[k].a = done[k]; if (!body.includes(k)) P[k].b = P[k].a; } // how dark it is in the folds: finished, and at the fitting with one sleeve off
+  sheetIn(G('canvas'), 5, 0.3, 0.2, -45, y => edge(min(y, 20)) + 0.4, y => mix(10.5, 17.6, smooth(-22, 2, y)) + smooth(-30, -45, y) * -1.5);
+  sheetIn(G('chest'), 6, 0.54, 0.34, -5.5, y => 3.4 + max(0, y) * 0.24, () => 17.2, u => 6 * abs(2 * u - 1) ** 3); sheetIn(G('felt'), 7, 0.92, 0.62, -8, y => 2.8 + max(0, y) * 0.24, () => 17.8, u => 6.4 * abs(2 * u - 1) ** 3);
+  sheetIn(G('lining'), 9, 1.58, 0.1, -43.5, y => edge(min(y, 20)) + 5.5, () => 21);
+  lay(G('pad'), 28, 16, (i, j) => { const f = i / 28 * 2 * PI, u = j / 16, x = mix(10.5, 21.6, u), W = 7.4 * sqrt(max(0.002, 1 - (1 - u) ** 2.4)), th = 0.12 + 0.75 * u, z = cos(f) * W; return [x, top(x) - 1.0 + sin(f) * th * (1 - (abs(z) / 8) ** 3) - 0.05 * z * z * 0.7, z - 0.6, x, z, 8, 0]; }, { ring: true });
+  for (const k of LAYERS.slice(1)) P[k].a = P[k].b = new Array(P[k].p.length / 3).fill(1);
+  // pulled apart, the layers stand in a row beside the dummy with the same room between any two. off: how far each goes, for a gap of nothing
+  const span = (...n) => { let a = 1e9, b = -1e9; for (const k of n) { const p = P[k].p; for (let i = 0; i < p.length; i += 3) { const u = p[i] * cos(FAN) - p[i + 2] * sin(FAN); a = min(a, u); b = max(b, u); } } return [a, b]; }, row = { from: span('form')[0], off: {} }; let end = span('form')[1]; for (const k of [...LAYERS].reverse()) { const [a, b] = span(...(k === 'cloth' ? ['fore+', 'lapel+'] : [k])); row.off[k] = end - a; end += b - a; } row.to = end;
+  const B = G('baste'), upto = (y0, y1, f) => (u, o) => f(mix(y0, y1, u), o);
+  for (const s of [-1, 1]) {
+    baste(B, upto(-44, -16, (y, o) => { const p = on(edge(y) + 1.7, y, s, o + 0.12); p[2] += flare(1.7, y); return p; })); baste(B, upto(-44, 2, (y, o) => skin(s, seamAt(23, y), y, o + 0.1))); baste(B, upto(-44, 4, (y, o) => skin(s, seamAt(36, y), y, o + 0.1)));
+    baste(B, upto(-38, 19, (y, o) => on(12.4 + 0.03 * y - 1.6 * smooth(4, 19, y), y, s, o + 0.12))); baste(B, (u, o) => { const q = mix(9, 20.6, u); return [s * q, top(q) + o + 0.05, 0.5]; });
+  }
+  baste(B, (u, o) => { const y = mix(6, 22, u); return on(16.7 - 2.1 * sin(PI * clamp((y - 3.8) / 20.5)) + 0.08 * (y - 3.8), y, 1, o + 0.12); }, 1.6, 0.8); baste(B, (u, o) => { const p = ringAt(3, mix(0.3, 1.5, u), -1), q = ringAt(3, mix(0.3, 1.5, u), -1); return [p[0] - o * 0.8, p[1], q[2] + o + 0.2]; }, 1.6, 0.8);
+  B.a = B.b = new Array(B.p.length / 3).fill(1);
   // the triangles under the eye of the buttonhole come last, so they can be left out when the camera goes through it
-  const I = near.idx, eye = [], other = [], P = near.p, [ex, ey] = HOLE.eye; for (let i = 0; i < I.length; i += 3) { const t = I.slice(i, i + 3), hit = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.33, 0.33, 0.34]].some(w => hypot(w.reduce((a, k, n) => a + k * P[t[n] * 3], 0) - ex, w.reduce((a, k, n) => a + k * P[t[n] * 3 + 1], 0) - ey) < 0.6); (hit ? eye : other).push(...t); } near.idx = [...other, ...eye];
-  const make = G => { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', G.p, 3], ['normal', G.n, 3], ['aC', G.c, 2], ['aE', G.e, 2], ['aO', G.a, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(G.idx); return g; };
-  return parts = { near: make(near), rest: make(rest), form: make(form), shut: other.length, half };
+  const shut = {}; for (const n of ['lapel+', 'fore+']) { const g = P[n], I = g.idx, eye = [], other = [], p = g.p, [ex, ey] = HOLE.eye; for (let i = 0; i < I.length; i += 3) { const t = I.slice(i, i + 3), hit = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.33, 0.33, 0.34]].some(w => hypot(w.reduce((a, k, n) => a + k * p[t[n] * 3], 0) - ex, w.reduce((a, k, n) => a + k * p[t[n] * 3 + 1], 0) - ey) < 0.6); (hit ? eye : other).push(...t); } g.idx = [...other, ...eye]; shut[n] = other.length; }
+  const make = G => { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', G.p, 3], ['normal', G.n, 3], ['aC', G.c, 2], ['aE', G.e, 2], ['aO', G.a, 1], ['aB', G.b, 1], ['aFlat', G.flat ?? G.p, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(G.idx); return g; };
+  return parts = { geo: Object.fromEntries(Object.entries(P).map(([k, g]) => [k, make(g)])), shut, row, stitches: B.n_ };
 }
 
-function weave(c) { // forty ends by forty picks, drawn once. rgb is colour, a is height
+export function weave(c) { // forty ends by forty picks, drawn once. rgb is colour, a is height
   const N = 40, K = 16, S = N * K, d = new Uint8Array(S * S * 4), wa = c.warp.map(linear), we = c.weft.map(linear);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = Math.floor(x / K), j = Math.floor(y / K), u = (x + 0.5) / K - i - 0.5, v = (y + 0.5) / K - j - 0.5, up = c.over(i, j), col = up ? wa[i % wa.length] : we[j % we.length];
@@ -154,8 +189,8 @@ function weave(c) { // forty ends by forty picks, drawn once. rgb is colour, a i
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-const VERT = 'attribute vec2 aC,aE; attribute float aO; varying vec3 vP,vN,vQ; varying vec2 vC,vE; varying float vO; void main(){ vQ=position; vC=aC; vE=aE; vO=aO; vN=mat3(modelMatrix)*normal; vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }';
-const LAMP = /* glsl */`${LIT}
+const VERT = 'attribute vec2 aC,aE; attribute float aO,aB; attribute vec3 aFlat; uniform float uRaw,uFlat; varying vec3 vP,vN,vQ; varying vec2 vC,vE; varying float vO; void main(){ vQ=position; vC=aC; vE=aE; vO=mix(aO,aB,uRaw); vN=mat3(modelMatrix)*mix(normal,vec3(0.,0.,1.),uFlat); vec4 p=modelMatrix*vec4(mix(position,aFlat,uFlat),1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }';
+export const LAMP = /* glsl */`${LIT}
 varying vec3 vP,vN,vQ; varying vec2 vC,vE; varying float vO; uniform vec3 uSilk; uniform mat3 uM;
 float shade(vec3 p,vec3 n){                           // as shadow() in yarn.js, but as wide as a window makes it at the size of a coat
   vec3 c=(uShM*vec4(p+n*uShZ*.0011,1.)).xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.;
@@ -170,51 +205,95 @@ vec3 lit(vec3 col,vec3 N,vec3 V,float sh,float ao,float gloss,vec3 spec,float wo
   float graz=pow(1.-clamp(dot(N,V),0.,1.),2.5); c+=(col+.03)*graz*wool*(1.6*sh*max(0.,ndl+.3)+.5*ao);                  // wool: a soft bloom where it turns away
   return c+pow(max(0.,dot(N,normalize(uL+V))),gloss)*sh*spec;
 }`;
+// the cloth, as the film showed it: leaves its colour in col and its slope in g_. at is where the weave starts
+export const WOOL = at => /* glsl */`vec2 cx=dFdx(vC), cy=dFdy(vC); vec3 dx=dFdx(vP), dy=dFdy(vP); px=max(length(vec2(cx.x,cy.x)),length(vec2(cx.y,cy.y))); vec3 T=normalize(cross(dy,N)*cx.x+cross(N,dx)*cy.x+1e-12), B=normalize(cross(dy,N)*cx.y+cross(N,dx)*cy.y+1e-12); vec2 uv=vC/(uYarn*40.)+${at}, g_=vec2(0.); vec4 w=texture2D(uW,uv,.9*smoothstep(.02,.1,px));
+  float gr=px/(uYarn*40.); if(gr<.05){ float t=max(1./480.,gr*.7); g_+=vec2(texture2D(uW,uv+vec2(t,0)).a-texture2D(uW,uv-vec2(t,0)).a,texture2D(uW,uv+vec2(0,t)).a-texture2D(uW,uv-vec2(0,t)).a)*(1./480.)/t*.5; }
+  vec3 col=pow(w.rgb,vec3(2.2))*.8; float f1=1.-smoothstep(.03,.11,px), f2=1.-smoothstep(.05,.2,px);                    // what is finer than a pixel is left out, or it would crawl as the camera moves
+  float thick=mix(1.,vn(vec2(vC.x*11.,vC.y*.7))+vn(vec2(vC.x*.7,vC.y*11.)+9.),f1), nap=mix(1.,vn(vC*7.)+vn(vC*15.+4.),f2); col*=.62+.27*thick+.12*nap; col*=.86+.14*(vn(vec2(vC.x*2.6,vC.y*.35))+vn(vec2(vC.x*.35,vC.y*2.6)+5.));
+  if(f2>0.){ float t=.63; g_+=vec2(vn(vC*9.+vec2(t,0.))-vn(vC*9.-vec2(t,0.)),vn(vC*9.+vec2(0.,t))-vn(vC*9.-vec2(0.,t)))*.1*f2; }`;
 const FRAG = /* glsl */`${LAMP}
-uniform sampler2D uW; uniform float uYarn,uWide; const vec2 EYE=vec2(${HOLE.eye}), TAIL=vec2(${HOLE.tail});
+uniform sampler2D uW; uniform float uYarn,uWide,uRaw,uSewn,uFace,uHole; const vec2 EYE=vec2(${HOLE.eye}), TAIL=vec2(${HOLE.tail});
 float hole(vec2 p,vec2 a,vec2 b,out float s){ vec2 d=b-a; float l=length(d); d/=l; vec2 q=p-a; s=dot(q,d); float w=dot(q,vec2(-d.y,d.x)), m=length(q-d*clamp(s,0.,l)), eye=length(q-d*.06)-.075; // a is the eye
   if(abs(s-l)<.045&&abs(w)<.2) return .1; if(eye<.09) s=atan(w,s-.06)*.13; return min(m,max(eye,0.)); }
 void main(){
-  vec3 V=normalize(cameraPosition-vP), N=normalize(vN), G=N; vec2 cx=dFdx(vC), cy=dFdy(vC); vec3 dx=dFdx(vP), dy=dFdy(vP); float px=max(length(vec2(cx.x,cy.x)),length(vec2(cx.y,cy.y))), ao=vO;
-  if(!gl_FrontFacing) N=G=-N; if(!gl_FrontFacing&&vE.x>3.){ vec3 s=mix(uSilk,vec3(dot(uSilk,vec3(.33))),.2)*.5*(.9+.2*vn(vC*vec2(3.,.4))); gl_FragColor=vec4(lit(s,N,V,shade(vP,N),ao*.8,18.,uSilk*.8,0.),1.); return; } // the lining: satin in the colour of the silk. The edge itself is faced with cloth
+  vec3 V=normalize(cameraPosition-vP), N=normalize(vN), G=N; float ao=vO, px;
+  if(uHole>0.&&vQ.x>0.&&vQ.y>3.8){ float h=clamp((vQ.y-3.8)/20.5,0.,1.); if(vQ.x>19.+(vQ.y-3.8)*.105-uHole*(vQ.z>0.?2.9:1.4)*sin(3.1416*h)+4.*pow(1.-smoothstep(0.,.3,h),2.)+.12*vn(vQ.yz*7.)) discard; } // the armhole, open until the sleeve is in
+  if(!gl_FrontFacing) N=G=-N; if(!gl_FrontFacing&&vE.x>3.-3.*uRaw){ vec3 s=mix(uSilk,vec3(dot(uSilk,vec3(.33))),.2)*.5*(.9+.2*vn(vC*vec2(3.,.4))); gl_FragColor=vec4(lit(s,N,V,min(1.-.75*uRaw,shade(vP,N)),ao*.8,18.,uSilk*.8,0.),1.); return; } // the lining: satin in the colour of the silk. The edge itself is faced with cloth
   // the cloth, as the film showed it
-  vec3 T=normalize(cross(dy,N)*cx.x+cross(N,dx)*cy.x+1e-12), B=normalize(cross(dy,N)*cx.y+cross(N,dx)*cy.y+1e-12); vec2 uv=vC/(uYarn*40.)+vec2(${EYE_AT.map(x => (x + 0.5) / 40)}), g=vec2(0.); vec4 w=texture2D(uW,uv,.9*smoothstep(.02,.1,px));
-  float gr=px/(uYarn*40.); if(gr<.05){ float t=max(1./480.,gr*.7); g+=vec2(texture2D(uW,uv+vec2(t,0)).a-texture2D(uW,uv-vec2(t,0)).a,texture2D(uW,uv+vec2(0,t)).a-texture2D(uW,uv-vec2(0,t)).a)*(1./480.)/t*.5; }
-  vec3 col=pow(w.rgb,vec3(2.2))*.8; float f1=1.-smoothstep(.03,.11,px), f2=1.-smoothstep(.05,.2,px);                    // what is finer than a pixel is left out, or it would crawl as the camera moves
-  float thick=mix(1.,vn(vec2(vC.x*11.,vC.y*.7))+vn(vec2(vC.x*.7,vC.y*11.)+9.),f1), nap=mix(1.,vn(vC*7.)+vn(vC*15.+4.),f2); col*=.62+.27*thick+.12*nap; col*=.86+.14*(vn(vec2(vC.x*2.6,vC.y*.35))+vn(vec2(vC.x*.35,vC.y*2.6)+5.));
-  if(f2>0.){ float t=.63; g+=vec2(vn(vC*9.+vec2(t,0.))-vn(vC*9.-vec2(t,0.)),vn(vC*9.+vec2(0.,t))-vn(vC*9.-vec2(0.,t)))*.1*f2; }
-  float silk=0., worked=.8, d=vE.x;
+  ${WOOL(`vec2(${EYE_AT.map(x => (x + 0.5) / 40)})`)}
+  float silk=0., worked=.8, d=vE.x; vec3 bare=col; vec2 plain=g_;
   if(d<1.6){                                          // the edge is pricked by hand
-    float u=fract(vE.y/.6533)-.5, wd=max(.055,px*.6), k=exp(-pow((d-.6)/wd,2.))*.055/wd*step(d,1.5)*step(-45.6,vQ.y), m=k*exp(-pow(u/.3,4.)), dip=exp(-pow((d-.6)/.16,2.)); col*=1.-.35*k*(1.-m); col*=1.-.16*dip*(.5+.5*cos(u*6.283)); g.x+=(d-.6)/.16*dip*.22*(.4+.6*cos(u*6.283)); silk=max(silk,mix(smoothstep(.4,.7,m)*.6,m*.38,smoothstep(.03,.08,px))); }
+    float u=fract(vE.y/.6533)-.5, wd=max(.055,px*.6), k=exp(-pow((d-.6)/wd,2.))*.055/wd*step(d,1.5)*step(-45.6,vQ.y), m=k*exp(-pow(u/.3,4.)), dip=exp(-pow((d-.6)/.16,2.)); col*=1.-.35*k*(1.-m); col*=1.-.16*dip*(.5+.5*cos(u*6.283)); g_.x+=(d-.6)/.16*dip*.22*(.4+.6*cos(u*6.283)); silk=max(silk,mix(smoothstep(.4,.7,m)*.6,m*.38,smoothstep(.03,.08,px))); }
   vec2 p=vQ.xy; float lap=step(0.,p.x), s, d1=1e3; vec2 eye=EYE; if(length(p-EYE)<3.6&&d<90.) d1=hole(p,EYE,TAIL,s)/uWide; else if(abs(p.y+14.6)<.6&&abs(p.x-1.1)<1.6){ eye=vec2(-.2,-14.6); d1=hole(p,eye,vec2(2.3,-14.6),s); }
-  if(d1<.5){ float tooth=.5+.5*cos(s*6.283/.075); tooth=mix(.6,tooth,smoothstep(.05,.02,px)); float so=max(0.,px-.03), rim=1.-smoothstep(.155+.025*tooth-so*.4,.18+.025*tooth+so*.6,d1), slot=(1.-smoothstep(.015,.035+so,d1))*(1.-smoothstep(.05,.14,px)*.5), cord=sqrt(max(0.,1.-pow((d1-.1)/.11,2.))); silk=max(silk,rim*(1.-slot)); worked=mix(1.,(.3+.7*cord)*(.42+.58*tooth),rim); g.y-=rim*(d1-.075)*7.*sign(dot(p-eye,vec2(0.,1.)))*step(.5,1.-slot)*.6; ao*=1.-.85*slot; ao*=1.-.35*(1.-smoothstep(.15,.4,d1))*(1.-rim); }
-  col=mix(col,uSilk*(1.15*worked),silk); N=normalize(N-T*g.x-B*g.y); float sh=shade(vP,G);
+  if(d1<.5){ float tooth=.5+.5*cos(s*6.283/.075); tooth=mix(.6,tooth,smoothstep(.05,.02,px)); float so=max(0.,px-.03), rim=1.-smoothstep(.155+.025*tooth-so*.4,.18+.025*tooth+so*.6,d1), slot=(1.-smoothstep(.015,.035+so,d1))*(1.-smoothstep(.05,.14,px)*.5), cord=sqrt(max(0.,1.-pow((d1-.1)/.11,2.))); silk=max(silk,rim*(1.-slot)); worked=mix(1.,(.3+.7*cord)*(.42+.58*tooth),rim); g_.y-=rim*(d1-.075)*7.*sign(dot(p-eye,vec2(0.,1.)))*step(.5,1.-slot)*.6; ao*=1.-.85*slot; ao*=1.-.35*(1.-smoothstep(.15,.4,d1))*(1.-rim); }
+  col=mix(col,uSilk*(1.15*worked),silk); if(uSewn<1.){ col=mix(bare,col,uSewn); g_=mix(plain,g_,uSewn); ao=mix(vO,ao,uSewn); } N=normalize(N-T*g_.x-B*g_.y); float sh=shade(vP,G); if(!gl_FrontFacing) sh*=1.-.75*uRaw;
+  if(uRaw>.01){ vec2 q=vQ.xy; float w=.09+px*.5, f=0., bx=abs(q.x); f=max(f,(1.-smoothstep(w*.6,w,abs(q.y+14.6)))*step(bx,4.5)*step(0.,vQ.z)); f=max(f,(1.-smoothstep(w*.6,w,abs(q.y+24.8-(bx-7.6)*.12)))*step(7.6,bx)*step(bx,17.3)*step(0.,vQ.z)); f=max(f,(1.-smoothstep(w*.6,w,abs(q.y-3.2-(q.x-9.6)*.17)))*step(9.6,q.x)*step(q.x,16.4)*step(0.,vQ.z)); col=mix(col,vec3(.8),f*uRaw*(.45+.5*vn(q*6.))); } // chalk: where the button, the pockets and the welt will go
+  if(uFace<.999&&d>uFace*17.+(1.-uFace)*1.1){                                                                                // a lapel before it is faced: canvas, and the rows of pad stitches
+    vec2 l=vec2(vE.y,d); vec3 k=vec3(.47,.385,.27)*(.8+.24*mix(.5,vn(l*vec2(14.,2.)),f1)+.24*mix(.5,vn(l*vec2(2.,14.)),f1)); vec2 r=vec2(l.x/.95,l.y/.75); r.x+=.5*mod(floor(r.y),2.); vec2 c=fract(r)-.5; float t=1.-smoothstep(.05,.1+px*.6,abs(c.y+c.x*.35)); t*=step(abs(c.x),.33); k=mix(k,mix(uSilk,vec3(.8),.55),t*.75*min(1.,.12/px)); k*=1.-.35*exp(-pow((d-1.1-uFace*16.)/.12,2.)); gl_FragColor=vec4(lit(k,G,V,sh,ao,8.,vec3(.02),.4),1.); return; }
   gl_FragColor=vec4(lit(col,N,V,sh,ao,9.,vec3(.035)+silk*.35*uSilk,1.),1.);
 }`;
 const FORM = /* glsl */`${LAMP}
-void main(){
+uniform vec2 uSew; void main(){
+  if(vE.x>3.5&&vE.x<4.5&&(vE.y>uSew.x||vE.y<uSew.y)) discard;
   vec3 V=normalize(cameraPosition-vP), N=normalize(vN), G=N; if(!gl_FrontFacing) N=-N; float k=vE.x, px=length(fwidth(vQ))*.7, sh=shade(vP,G); vec3 c;
   if(k<.5){ float x=abs(vQ.x), y=vQ.y, f=1.-smoothstep(.04,.14,px); vec2 l=vec2(vC.x*17.,y); vec3 col=vec3(.42,.355,.265)*(.88+.16*f*(vn(l*vec2(9.,1.2))+vn(l*vec2(1.2,9.))-1.)+.12*vn(l*vec2(3.,.4))+.1*vn(l*vec2(.4,3.)+7.)); // unbleached linen, seamed down the middle and over the bust
     float prin=8.6-1.8*exp(-(y+14.)*(y+14.)/120.)-smoothstep(8.,26.,y)*3.6, w=.07+px, a=min(min(x,abs(x-prin)),abs(y-27.2+.03*x*x)), seam=1.-smoothstep(w*.4,w,a); col*=1.-.42*seam; N=normalize(N+uM[0]*sign(vQ.x)*(1.-smoothstep(0.,.5,a))*.1);
     float tape=1.-smoothstep(.55,.55+px,abs(y+14.)); col=mix(col,vec3(.05,.05,.052),tape*.8); c=lit(col,N,V,sh,vO,10.,vec3(.02),.35); }
   else if(k<1.5){ vec2 b=vC; float m=vn(b*vec2(2.,7.)+3.+vQ.y)*.6+vn(b*vec2(5.,16.))*.4; vec3 col=mix(vec3(.013,.011,.01),vec3(.17,.125,.085),m*m*m*1.6); float ho=1.-smoothstep(.07,.1+px,length(abs(b)-.17)), th=(1.-smoothstep(.05,.07+px,abs(abs(b.x)-.17)))*step(abs(b.y),.19); col=mix(col*(1.-.9*ho),uSilk*.6,th); c=lit(col,N,V,sh,max(vO,.5),60.,vec3(.5),.15); }
   else if(k<2.5){ float a=vn(vec2(vQ.x*1.3+vQ.z*.4,vQ.y*.25))*3.+vn(vec2(vQ.x*5.,vQ.y*.6+vQ.z*2.)), r=.5+.5*sin(a*7.); vec3 col=mix(vec3(.1,.046,.02),vec3(.2,.1,.046),r*.6+.2*vn(vQ.xy*vec2(14.,2.))); c=lit(col,N,V,sh,vO,46.,vec3(.42,.38,.33),.5); }
-  else c=lit(vec3(.02,.021,.023),N,V,sh,vO,34.,vec3(.4),.3);
+  else if(k<3.5) c=lit(vec3(.02,.021,.023),N,V,sh,vO,34.,vec3(.4),.3);
+  else if(k<4.5) c=lit(vec3(.8,.785,.73)*(.8+.2*sin(vC.y*9.+vC.x*2.)),N,V,mix(sh,1.,.4),1.,8.,vec3(.03),.3);                    // basting cotton
+  else { vec2 l=vC; float f=1.-smoothstep(.03,.12,px), a=mix(.5,vn(l*vec2(13.,1.6)),f), b=mix(.5,vn(l*vec2(1.6,13.)),f), rim=smoothstep(0.,.18,vE.y); vec3 m; float gl=9.; vec3 sp=vec3(.02);
+    float w1=1.-smoothstep(.16,.5,px), edge=1.-smoothstep(.02,.1+px*.5,vE.y), wool=.5; // w1: a coarse grain that can be seen from across the room
+    if(k<5.5){ vec2 t=l/.85, i=floor(t), q=abs(fract(t)-.5)*2.; float over=mod(i.x+i.y,2.), warp=(1.-q.x*q.x)*(.7+.6*vn(vec2(i.x*5.3,l.y*.35)))*(.45+.55*over), weft=(1.-q.y*q.y)*(.7+.6*vn(vec2(l.x*.35,i.y*5.3)))*(1.-.55*over), h=max(warp,weft);
+      m=vec3(.46,.345,.205)*(.74+.26*a+.26*b)*mix(1.,.5+.72*h,w1); float r=fract(l.y/2.6)-.5; m=mix(m,vec3(.82,.8,.72),(1.-smoothstep(.02,.035+px*.3,abs(fract(l.x/4.2+.25*floor(l.y/2.6))-.5)))*step(abs(r),.32)*.75*step(-4.,l.y)*step(l.y,20.)); m=mix(m,vec3(.55,.44,.29),edge*.6); }  // wool and hair canvas: an open plain weave, basted
+    else if(k<6.5){ float hair=vn(vec2(l.x*.5,l.y*5.)); m=vec3(.10,.074,.055)*(.6+.3*a+.7*b)*mix(1.,.55+.95*hair,w1); gl=26.; sp=vec3(.2)*mix(1.,.4+1.1*hair,w1); float t=abs(fract((l.x+abs(fract(l.y/2.4)-.5)*1.6)/2.2)-.5); m=mix(m,vec3(.7,.68,.6),(1.-smoothstep(.03,.05+px*.4,t))*.75); m=mix(m,vec3(.3,.235,.17),edge*.8); } // haircloth, quilted in zigzags
+    else if(k<7.5){ float n1=vn(l*1.3+3.*vn(l*.7)), n2=vn(vec2(l.x*.8+l.y*.6,l.y*.8-l.x*.6)*vec2(1.2,5.)), n3=vn(vec2(l.x*.7-l.y*.7,l.y*.7+l.x*.7)*vec2(6.,1.4)); m=vec3(.47,.465,.44)*(.66+.2*n1+mix(.2,.26*n2+.26*n3,w1)+.12*vn(l*9.)*f); wool=2.6; N=normalize(N+uM[0]*(n2-.5)*.22*w1+uM[1]*(n3-.5)*.22*w1); m=mix(m,vec3(.62,.61,.57),edge*.7); } // felt: no weave, only matted wool
+    else if(k<8.5){ m=vec3(.72,.67,.56)*(.8+.3*vn(l*2.2)); float t=abs(fract(length(l-vec2(21.,0.))/1.9)-.5); m*=1.-.45*(1.-smoothstep(.03,.12+px*.3,t)); rim=1.; } // wadding, quilted
+    else { float w=vn(vec2(l.x*.2+.04*l.y,l.y*.03))*1.2+.12*vn(vec2(l.x*.6,l.y*.06)+4.); m=mix(uSilk,vec3(dot(uSilk,vec3(.33))),.1)*.34*(.9+.2*vn(l*vec2(3.,.4))); N=normalize(N+uM[0]*(w-.66)*.6); vec3 R=reflect(-V,N); gl=22.; sp=uSilk*.9+.05; m+=(uSilk+.04)*.34*pow(max(0.,1.-abs(dot(R,uM[0])+.25)),3.)*sh; m=mix(m,uSilk*.8,edge*.5); wool=0.; } // lining: satin, it shines where it folds
+    m*=.72+.28*rim; c=lit(m,N,V,sh,1.,gl,sp,wool); }
   gl_FragColor=vec4(c,1.);
 }`;
 const WALL = 'varying vec2 vU; void main(){ float d=length((vU-vec2(-.1,.06))*vec2(1.,.9)); gl_FragColor=vec4(mix(vec3(.034,.041,.046),vec3(.016,.021,.024),smoothstep(0.,.36,d)),1.); }'; // the dark of the workroom, a little lighter behind the coat
 
+const BODY = ['fore-', 'side-', 'back-', 'fore+', 'side+', 'back+'];
 export function jacket(c) {
-  const C = cut(), w = weave(c), scene = new THREE.Group(), own = { uM: { value: new THREE.Matrix3() }, uYarn: { value: 1 / SCALE }, uWide: { value: 1 }, uW: { value: w }, uSilk: { value: new THREE.Vector3(...linear(c.silk)) } }, uniforms = { ...LIGHT, ...own }, mat = (f, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: f, side: THREE.DoubleSide, ...o }), v = (...p) => new THREE.Vector3(...p);
+  const C = cut(), w = weave(c), scene = new THREE.Group(), v = (...p) => new THREE.Vector3(...p);
+  const own = { uM: { value: new THREE.Matrix3() }, uYarn: { value: 1 / SCALE }, uWide: { value: 1 }, uW: { value: w }, uSilk: { value: v(...linear(c.silk)) }, uRaw: { value: 0 }, uSewn: { value: 1 }, uSew: { value: new THREE.Vector2() } }, zero = { value: 0 }, one = { value: 1 }, face = { value: 1 }, hole = { value: 0 };
+  const mat = (f, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...LIGHT, ...own, uFlat: zero, uFace: one, uHole: zero, ...o }, vertexShader: VERT, fragmentShader: f, side: THREE.DoubleSide });
   // the coat is turned so that the place of the buttonhole lies in the plane of the film
   const [ex, ey] = HOLE.eye, { z, gx, gy } = plane, N = v(-gx, -gy, 1).normalize(), X = v(...HOLE.out, gx * HOLE.out[0] + gy * HOLE.out[1]).normalize(), turn = new THREE.Matrix4().makeBasis(X, N.clone().cross(X), N).transpose(), all = new THREE.Group(); own.uM.value.setFromMatrix4(turn);
   all.quaternion.setFromRotationMatrix(turn); all.scale.setScalar(SCALE); all.position.set(...EYE_AT, -1.25).sub(v(ex, ey, z).applyMatrix4(turn).multiplyScalar(SCALE)); all.updateMatrix(); scene.add(all);
-  const dark = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }', side: THREE.DoubleSide }), cloth = mat(FRAG), put = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 5; if (cast) o.userData.depth = dark; all.add(o); return o; }; // drawn last: what the sewn cloth hides costs nothing
-  put(C.near, cloth); const more = [put(C.rest, cloth), put(C.form, mat(FORM)), put(new THREE.PlaneGeometry(900, 900).translate(0, 0, -90), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main(){ vU=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: WALL }), false)]; more[2].renderOrder = 6;
-  const spot = (...p) => v(...p).applyMatrix4(all.matrix).add(scene.position).toArray(), way = (...p) => v(...p).applyMatrix4(turn).toArray();
-  return { scene, update() {}, dispose() { w.dispose(); dark.dispose(); },
-    show(whole, open) { const from = whole ? 0 : C.half; more.forEach(o => { o.visible = whole; }); C.near.setDrawRange(from, (open ? C.shut : C.near.index.count) - from); }, // close by only the lapel with the buttonhole and its front are there; open: without the cloth under the eye
-    away(asp) { const size = max(FIT[1] * min(1, asp), FIT[0] / max(1, asp)) * SCALE, [a, b] = VIEW; return { at: spot(0, FIT[2], 0), focus: spot(3, 3, 11), dir: way(sin(a) * cos(b), sin(b), cos(a) * cos(b)), up: way(0, 1, 0), size, ap: 0.012, ex: 1.22, light: way(-0.8, 0.46, 0.4) }; }, // the whole coat
+  const dark = flat => new THREE.ShaderMaterial({ uniforms: { uFlat: flat }, vertexShader: 'attribute vec3 aFlat; uniform float uFlat; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(mix(position,aFlat,uFlat),1.); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }', side: THREE.DoubleSide }), black = dark(zero), cloth = mat(FRAG), form = mat(FORM), O = {}, flat = {};
+  for (const k in C.geo) { let m = cloth, d = black; if (BODY.includes(k)) { flat[k] = { value: 0 }; m = mat(FRAG, { uFlat: flat[k], uHole: k.endsWith('+') ? hole : zero }); d = dark(flat[k]); } else if (k.startsWith('lapel')) m = mat(FRAG, { uFace: face }); else if (/form|button|cuff|baste|canvas|chest|felt|pad|lining/.test(k)) m = form;
+    const o = O[k] = new THREE.Mesh(C.geo[k], m); o.frustumCulled = false; o.renderOrder = k.startsWith('lapel') ? 4 : 5; o.userData.depth = d; all.add(o); } // drawn last: what the sewn cloth hides costs nothing
+  const wall = O.wall = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).translate(0, 0, -90), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vU; void main(){ vU=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: WALL })); wall.renderOrder = 6; wall.frustumCulled = false; all.add(wall);
+  const spot = (...p) => v(...p).applyMatrix4(all.matrix).add(scene.position).toArray(), way = (...p) => v(...p).applyMatrix4(turn).toArray(), only = (...on_) => { for (const k in O) O[k].visible = on_.includes(k); };
+  const WORN = ['form', 'wall', ...BODY, 'lapel-', 'lapel+'], DONE = [...WORN, 'collar', 'sleeve-', 'sleeve+', 'cuff-', 'cuff+', 'pocket-', 'pocket+', 'welt', 'button'], gap = asp => (asp >= 1 ? -1.5 : -4), depth = { lining: 1, pad: 2, felt: 3, chest: 4, canvas: 5, cloth: 6 }, fan = (k, asp, e) => { const a = (C.row.off[k] + depth[k] * gap(asp) + AIR[k]) * e, b = depth[k] * 2 * e; return [a * cos(FAN) + b * sin(FAN), 0, b * cos(FAN) - a * sin(FAN)]; };
+  let apart = 0; const inside = (e, asp) => { apart = e; for (const k in depth) (k === 'cloth' ? ['fore+', 'lapel+'] : [k]).forEach(n => O[n].position.set(...fan(k, asp, e))); };
+  const fly = (n, from, k, spin = [0, 0, 0]) => { const q = 1 - k; O[n].position.set(from[0] * q, from[1] * q + 14 * sin(k * PI) * (from[1] ? 1 : 0.4), from[2] * q); O[n].rotation.set(...spin.map(a => a * q)); };
+  return { scene, update() {}, dispose() { w.dispose(); black.dispose(); },
+    // s: { layers 0 to 1 pulled apart; pieces 0 to 1 come to the dummy; sewn: basting in; make 0 to 1: sleeves, collar, pockets }. near: only the lapel and its front; open: without the cloth under the eye
+    stage(s, { near = false, open = false, asp = 1 } = {}) {
+      for (const k in O) if (k !== 'wall') { O[k].position.set(0, 0, 0); O[k].rotation.set(0, 0, 0); } for (const k in flat) flat[k].value = 0; own.uSewn.value = 1; face.value = 1; hole.value = 0; own.uRaw.value = 0;
+      if (s.layers !== undefined) { only('form', 'wall', 'fore+', 'lapel+', ...(s.layers > 0 ? LAYERS.slice(1) : [])); inside(s.layers, asp); own.uSewn.value = 0; own.uRaw.value = 1; face.value = 0; }
+      else if (s.make !== undefined) {
+        const m = s.make, p = s.pieces ?? 1; own.uRaw.value = 1 - smooth(0.45, 0.85, m); own.uSewn.value = s.done ?? 0; face.value = smooth(0.42, 0.8, m); hole.value = 1 - smooth(0.2, 0.3, m); own.uSew.value.set(C.stitches * smooth(0.55, 1, p) + 0.5, C.stitches * smooth(0.45, 0.92, m) + 0.5 * (m > 0));
+        only(...(p > 0 ? DONE : ['form', 'wall', 'fore+', 'lapel+']), 'canvas', ...(p > 0.5 && m < 0.93 ? ['baste'] : []));
+        const L = smooth, piece = (n, a, b, from, spin) => { const k = L(a, b, p); fly(n, from, k, spin); if (flat[n]) flat[n].value = 1 - L(a + (b - a) * 0.45, b, p); };
+        if (p < 1) { piece('side+', 0, 0.4, [130, 10, 30]); piece('back+', 0.06, 0.48, [150, 0, -20], [0, 0.6, 0]); piece('fore-', 0.04, 0.44, [-130, 6, 30]); piece('lapel-', 0.04, 0.44, [-130, 6, 30]); piece('side-', 0.1, 0.5, [-150, -8, 20]); piece('back-', 0.14, 0.54, [-150, 0, -20], [0, -0.6, 0]); piece('sleeve-', 0.25, 0.66, [-120, 26, 40], [0, 0.4, -0.5]); }
+        fly('sleeve+', [120, 22, 40], L(0, 0.3, m), [0, -0.5, 0.5]); fly('cuff+', [120, 22, 40], L(0, 0.3, m), [0, -0.5, 0.5]); fly('collar', [0, 95, 25], L(0.16, 0.5, m), [-0.6, 0, 0]); fly('pocket+', [110, -10, 40], L(0.4, 0.72, m)); fly('welt', [110, 6, 40], L(0.44, 0.76, m)); fly('pocket-', [-110, -10, 40], L(0.42, 0.74, m)); fly('button', [30, -80, 60], L(0.55, 0.9, m)); fly('cuff-', [-110, -20, 30], L(0.5, 0.85, m));
+      } else only(...DONE);
+      if (near) only('lapel+', 'fore+'); for (const n in C.shut) C.geo[n].setDrawRange(0, open ? C.shut[n] : Infinity);
+    },
+    view(name, asp) { const wide_ = asp >= 1, to = C.row.to + 6 * gap(asp) + AIR.cloth, mid = (C.row.from + to) / 2 + 3; const [w, h, a, b, at, focus] = { coat: [...FIT.slice(0, 2), ...VIEW, [0, FIT[2], 0], [3, 3, 11]], house: [wide_ ? 104 : 74, wide_ ? 97 : 112, ...VIEW, [0, FIT[2], 0], [3, 3, 11]], layers: [to - C.row.from + 15, 96, FAN, 0.06, [mid * cos(FAN), -6, 8 - mid * sin(FAN)], [mid, 0, 14]], baste: [wide_ ? 100 : 72, wide_ ? 98 : 110, 0.62, 0.08, [0, -4, 0], [8, 3, 9]], making: [66, 76, 0.5, 0.1, [1, 2, 0], [5, 6, 11]] }[name], size = max(h * min(1, asp), w / max(1, asp)) * SCALE;
+      return { at: spot(...at), focus: spot(...focus), dir: way(sin(a) * cos(b), sin(b), cos(a) * cos(b)), up: way(0, 1, 0), size, ap: 0.01, ex: 1.22, light: way(-0.8, 0.46, name === 'layers' ? 0.75 : name === 'baste' ? 0.62 : 0.4) }; }, // w and h: what must fit in the picture, in centimetres
+    marks(name, asp) {
+      const pt = { cloth: [17.5, 22], canvas: [12.4, 22], chest: [13, 22], felt: [12.8, 22], pad: [16, 25.4, 1], lining: [16.8, 21.6] }, S = (q, y, o = 0) => on(q, y, 1, o), ready = name === 'layers' ? smooth(0.45, 0.75, apart) : 1;
+      return Object.entries(name === 'layers' ? Object.fromEntries(Object.entries(pt).map(([k, [q, y, zz]]) => [k, (k === 'pad' ? [q, y, zz] : S(q, y)).map((x, i) => x + fan(k, asp, apart)[i])]))
+        : name === 'baste' ? { thread: S(12.2, 8, 0.3), armhole: S(15, 13), canvas: S(8.6, 8, 1.4), inlay: skin(1, seamAt(23, -24), -24), mark: S(3, -14.6) }
+        : { shoulder: [16, 25.8, 0], sleeve: [22.6, 18, 2], lapel: S(12.6, 12, 0.8), button: S(0.1, -14.6, 0.5), welt: S(13, 3.4, 0.5), pocket: [-12.5, -27, on(12.5, -27, -1, 1)[2]], front: S(3.6, -42) }).map(([k, p]) => [k, spot(...p), ready]);
+    },
     // from close by the yarn of the coat is as big as the yarn of the film. While the camera draws back it shrinks to its own size, round the buttonhole
     far(size) { const f = smooth(120, 322, size); own.uYarn.value = exp(mix(Math.log(1 / SCALE), Math.log(YARN), f)); own.uWide.value = mix(2.5, 1, f); } };
 }
