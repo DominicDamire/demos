@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#a9c0cc">
+<title>Marlstone Rise. A glass tower of flats in Manchester</title><meta name="description" content="A concept 42-storey tower, drawn into the real Manchester city centre. See it go up, pick a floor and walk inside a flat.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/hepta-slab.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="home.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="home.js"></script>
+</head><body>
+<a class="skip" href="#flats">Skip to the flats</a>
+<header class="top"><a class="logo" href="index.html" aria-current="page">Marlstone Rise</a><nav aria-label="Main"><a href="#flats">Flats</a><a href="#specification">Specification</a><a href="#visit">Visit</a></nav></header>
+<main>
+<div class="world">
+  <div class="stage">
+    <img class="poster" src="img/hero.webp" alt="" width="2000" height="1000">
+    <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown as it is built"></canvas>
+    <div class="mist"></div><div class="mist dusk"></div><b class="tag" aria-hidden="true" hidden></b>
+    <section class="step"><h1>A glass tower in Manchester city centre</h1><p>Forty-two storeys, a short walk from Deansgate. Scroll and see it go up, then pick a floor and walk inside.</p><div class="go"><a class="main" href="#flats">Pick a flat</a><button class="second" data-start>See it built</button></div></section>
+    <section class="step"><h2>First it is measured and drawn</h2><p>The grey city is mapped from real streets and buildings. The tower is 151.6 metres to its tip, and its shorter side stops at 125.4 to carry a garden.</p></section>
+    <section class="step"><h2>It stands on forty-eight piles</h2><p>Each is a deep hole bored into the ground and filled with concrete. A raft three metres thick ties their heads together.</p></section>
+    <section class="step"><h2>The core goes first</h2><p>The concrete shaft for the lifts and stairs climbs one storey at a time. The crane is tied to the building and grows with it.</p></section>
+    <section class="step"><h2>The floors follow</h2><p>Green screens climb with the newest floors and shield the people working behind them. Lower down, the glass has already started.</p></section>
+    <section class="step"><h2>Then the glass, storey by storey</h2><p>The panels arrive finished, one floor high and a metre and a half wide. Each hooks onto the edge of a floor.</p></section>
+    <section class="step"><h2>The crane comes down, the lights go on</h2><p>A garden wraps the shorter side at floor 14 and the taller at 27. Above floor 42 the glass crown is lit from inside.</p></section>
+  </div>
+  <div id="making" aria-hidden="true"></div>
+  <section id="flats" tabindex="-1" aria-labelledby="flats-title">
+    <div class="panel">
+      <h2 id="flats-title">Pick a floor</h2>
+      <div class="floors"><button type="button" data-by="-1" aria-label="One floor down">&minus;</button><output for="floor"></output><button type="button" data-by="1" aria-label="One floor up">+</button><input id="floor" type="range" min="3" max="42" aria-label="Floor"></div>
+      <p class="which" aria-live="polite"></p>
+      <ul class="cards"></ul>
+    </div>
+  </section>
+</div>
+<section id="specification" aria-labelledby="spec-title">
+  <h2 id="spec-title">What it is made of</h2>
+  <dl></dl>
+</section>
+<section id="visit" aria-labelledby="visit-title">
+  <div><h2 id="visit-title">Come and stand in one</h2><p>The show flat is on floor 3. Tell us which flat you like and when you are free.</p><address></address></div>
+  <form novalidate>
+    <label>Your name<input name="name" autocomplete="name" required></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Flat<select name="flat"></select></label>
+    <label>Floor<input name="floor" type="number" min="3" max="42" required></label>
+    <label>Day you would like to come<input name="day" type="date"></label>
+    <label class="wide">Anything we should know<textarea name="note" rows="3"></textarea></label>
+    <button class="main">Ask for a visit</button><p class="answer" role="status"></p>
+  </form>
+</section>
+</main>
+<footer><b>Marlstone Rise</b><p>The tower, the builder and the prices are invented. It has not been proposed and has no planning permission. Nothing here is for sale and the form sends nothing.</p><p>Concept site by 101 Solutions. City map data <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a>.</p></footer>
+<div class="strip" role="region" aria-label="Your flat"><i class="done"></i><b data-name></b><span data-more></span><b data-price></b><a class="main" data-walk href="walk.html">Walk inside</a></div>
+</body></html>

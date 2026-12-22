@@ -1,0 +1,26 @@
+// What the tower page and the walk both need to know: which window belongs to which flat, and the real buildings round the plot. Metres; x is east, z is south.
+import * as THREE from 'three';
+
+const { PI, hypot, sin, cos } = Math;
+export const FH = 3.3, level = n => (n - 1) * FH;                                     // the finished floor of storey n. 1 and 2 are the lobby, 43 is the roof
+export const A = { x0: -17, x1: -1, z0: -14, z1: 8, top: 42, belt: 27, k: 0 }, B = { x0: 1, x1: 17, z0: -8, z1: 14, top: 38, belt: 14, k: 1 }, BLADES = [A, B];
+export const RAD = 5;
+// the window that belongs to each flat: a bay of three panels between two fins, on the side the flat faces. x, z: the middle of the glass. side: the bearing it faces, from the tower's own south.
+// panels: its numbers in ring(). A flat moves to the other blade where its own has a garden floor, or has stopped
+export const bayOf = (id, n) => {
+  const free = (b, o) => n > b.top || n === b.belt || n === b.belt + 1 ? o : b, south = b => ({ b, x: b.x0 + RAD + 2.25, z: b.z1, side: 0, panels: [0, 2] });
+  if (id === 'studio') { const b = free(A, B); return { b, x: b.x0 + RAD + 0.75, z: b.z0, side: -PI, panels: [24, 26] }; }
+  if (id === 'two-bed') return { b: A, x: A.x0, z: A.z1 - RAD - 2.25, side: -PI / 2, panels: [36, 38] };
+  return south(id === 'one-bed' ? free(B, A) : free(A, B));
+};
+
+export function cityOf(list) {
+  const pos = [], nor = [], top = [], idx = []; let n = 0;
+  for (const { h, pts } of list) {
+    let area = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; }
+    const o = area > 0 ? pts.slice().reverse() : pts, k = o.length;                   // anticlockwise from above
+    for (let i = 0; i < k; i++) { const [x, z] = o[i], [X, Z] = o[(i + 1) % k], l = hypot(X - x, Z - z) || 1, a = -(Z - z) / l, b = (X - x) / l; for (const [u, y, w] of [[x, 0, z], [X, 0, Z], [X, h, Z], [x, h, z]]) { pos.push(u, y, w); nor.push(a, 0, b); top.push(h); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(p[0], -p[1])), [])) idx.push(n + a, n + b, n + c); for (const [x, z] of o) { pos.push(x, h, z); nor.push(0, 1, 0); top.push(h); } n += k;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aTop', new THREE.Float32BufferAttribute(top, 1)); g.setIndex(idx); return g;
+}

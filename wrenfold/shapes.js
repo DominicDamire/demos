@@ -1,0 +1,210 @@
+// Pure geometry: outlines, slabs with a polished chamfer, lathe work, gears that mesh. Millimetres. No scene, no DOM, so node can test it.
+import * as THREE from './vendor/three.module.min.js';
+
+export const TAU = Math.PI * 2;
+const { sin, cos, min, max, hypot, abs, floor, sqrt } = Math;
+export const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a * (1 - t) + b * t;
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+// ---- outlines from distance fields: inside is negative
+export const disc = (cx, cy, r) => (x, y) => hypot(x - cx, y - cy) - r;
+export const bar = (ax, ay, bx, by, r) => (x, y) => { const ux = bx - ax, uy = by - ay, t = clamp(((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy)); return hypot(x - ax - t * ux, y - ay - t * uy) - r; };
+const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
+export const join = (k, ...f) => (x, y) => f.map(g => g(x, y)).reduce((a, b) => smin(a, b, k));
+export const cut = (k, f, ...g) => (x, y) => g.reduce((d, h) => -smin(-d, h(x, y), k), f(x, y));
+export const both = (k, f, g) => (x, y) => -smin(-f(x, y), -g(x, y), k);
+
+// Marching squares over [-R, R]. Loops run with the material on their left: outsides anticlockwise, holes clockwise. The biggest comes first.
+export function outline(f, R, step = 0.12) {
+  const n = Math.ceil(2 * R / step) + 1, at = i => -R + i * step, v = new Float64Array(n * n), next = new Map(), pt = new Map();
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) v[j * n + i] = f(at(i), at(j)) || 1e-9;
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], d = c.map(([a, b]) => v[b * n + a]);
+    if (d.every(x => x < 0) || d.every(x => x > 0)) continue;
+    const id = [(j * n + i) * 2, (j * n + i + 1) * 2 + 1, ((j + 1) * n + i) * 2, (j * n + i) * 2 + 1];
+    for (let k = 0; k < 4; k++) {
+      const m = (k + 1) % 4; if ((d[k] < 0) === (d[m] < 0)) continue;
+      const t = d[k] / (d[k] - d[m]); pt.set(id[k], [mix(at(c[k][0]), at(c[m][0]), t), mix(at(c[k][1]), at(c[m][1]), t)]);
+      if (d[k] < 0) { let e = k; do e = (e + 3) % 4; while (!(d[e] > 0 && d[(e + 1) % 4] < 0)); next.set(id[k], id[e]); }
+    }
+  }
+  const loops = [];
+  while (next.size) {
+    const [start] = next.keys(), loop = []; let e = start;
+    while (next.has(e)) { const p = pt.get(e), q = loop.at(-1); if (!q || hypot(p[0] - q[0], p[1] - q[1]) > step * 0.4) loop.push(p); const to = next.get(e); next.delete(e); e = to; }
+    if (loop.length > 6) loops.push(loop);
+  }
+  return loops.sort((a, b) => area(b) - area(a));
+}
+export const area = l => l.reduce((s, [x, y], i) => { const [u, w] = l[(i + 1) % l.length]; return s + x * w - u * y; }, 0) / 2;
+export const ring = (r, n = 128, cx = 0, cy = 0) => Array.from({ length: n }, (_, i) => [cx + r * cos(i / n * TAU), cy + r * sin(i / n * TAU)]);
+
+const bag = () => ({ p: [], n: [] });
+const quad = (g, a, b, c, d, na, nb, nc, nd) => { g.p.push(...a, ...b, ...c, ...a, ...c, ...d); g.n.push(...na, ...nb, ...nc, ...na, ...nc, ...nd); };
+const geo = (...bags) => {
+  const g = new THREE.BufferGeometry(); let at = 0;
+  bags.forEach((b, i) => { g.addGroup(at, b.p.length / 3, i); at += b.p.length / 3; });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(bags.flatMap(b => b.p), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(bags.flatMap(b => b.n), 3));
+  return g;
+};
+
+// A plate with an outline and holes, z0..z1, every edge chamfered by b. Group 0 is the flat faces, group 1 the chamfers and walls.
+export function slab(loops, z0, z1, b = 0.1, crease = 0.8) {
+  loops = loops.filter((l, i) => !i || area(l) < 0 || loops.length < 2 || l.hole).map((l, i) => (area(l) > 0) === (i === 0) ? l : [...l].reverse());
+  const face = bag(), edge = bag(), inset = [];
+  for (const l of loops) {
+    const n = l.length, N = l.map((p, i) => { const q = l[(i + 1) % n], d = hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / d, (p[0] - q[0]) / d]; });
+    const V = l.map((p, i) => {
+      const a = N[(i + n - 1) % n], c = N[i], dot = max(-0.3, a[0] * c[0] + a[1] * c[1]), m = [(a[0] + c[0]) / (1 + dot), (a[1] + c[1]) / (1 + dot)], s = dot > crease, L = hypot(...m) || 1;
+      return { p, q: [p[0] - m[0] * b, p[1] - m[1] * b], before: s ? [m[0] / L, m[1] / L] : a, after: s ? [m[0] / L, m[1] / L] : c };
+    });
+    inset.push(V.map(v => new THREE.Vector2(...v.q)));
+    const r = Math.SQRT1_2;
+    V.forEach((v, i) => {
+      const w = V[(i + 1) % n], a = v.after, c = w.before;
+      quad(edge, [...v.p, z0 + b], [...w.p, z0 + b], [...w.p, z1 - b], [...v.p, z1 - b], [...a, 0], [...c, 0], [...c, 0], [...a, 0]);
+      const u = x => [x[0] * r, x[1] * r, r], d = x => [x[0] * r, x[1] * r, -r];
+      quad(edge, [...v.p, z1 - b], [...w.p, z1 - b], [...w.q, z1], [...v.q, z1], u(a), u(c), u(c), u(a));
+      quad(edge, [...v.q, z0], [...w.q, z0], [...w.p, z0 + b], [...v.p, z0 + b], d(a), d(c), d(c), d(a));
+    });
+  }
+  const all = inset.flat();
+  for (const t of THREE.ShapeUtils.triangulateShape(inset[0], inset.slice(1))) {
+    let [A, B, C] = t.map(i => all[i]); if ((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0) [B, C] = [C, B];
+    face.p.push(A.x, A.y, z1, B.x, B.y, z1, C.x, C.y, z1, A.x, A.y, z0, C.x, C.y, z0, B.x, B.y, z0); face.n.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1);
+  }
+  return geo(face, edge);
+}
+
+// Lathe work around z: the profile is [r, z], anticlockwise with r to the right, so the metal is on its left
+export function turned(prof, seg = 128, crease = 0.86) {
+  const g = bag(), n = prof.length - 1, N = Array.from({ length: n }, (_, i) => { const a = prof[i], b = prof[i + 1], d = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / d, (a[0] - b[0]) / d]; });
+  const blend = (a, b) => { if (!a || !b || a[0] * b[0] + a[1] * b[1] < crease) return null; const m = [a[0] + b[0], a[1] + b[1]], l = hypot(...m); return [m[0] / l, m[1] / l]; };
+  for (let i = 0; i < n; i++) {
+    const [r0, z0] = prof[i], [r1, z1] = prof[i + 1], a = blend(N[i - 1], N[i]) || N[i], b = blend(N[i], N[i + 1]) || N[i];
+    for (let k = 0; k < seg; k++) {
+      const c = cos(k / seg * TAU), s = sin(k / seg * TAU), C = cos((k + 1) / seg * TAU), S = sin((k + 1) / seg * TAU);
+      quad(g, [r0 * c, r0 * s, z0], [r0 * C, r0 * S, z0], [r1 * C, r1 * S, z1], [r1 * c, r1 * s, z1], [a[0] * c, a[0] * s, a[1]], [a[0] * C, a[0] * S, a[1]], [b[0] * C, b[0] * S, b[1]], [b[0] * c, b[0] * s, b[1]]);
+    }
+  }
+  return geo(g);
+}
+
+// A hand or a marker: a long roof with a ridge, its half widths given along y
+export function blade(prof, z, h, wall = 0.08) {
+  const p = [], tri = (...v) => v.forEach(q => p.push(...q)), top = z + wall, wide = Math.max(...prof.map(q => q[1])); // the ridge follows the width, which keeps every facet flat
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [y, w] = prof[i], [Y, W] = prof[i + 1], a = h * w / wide, b = h * W / wide;
+    for (const s of [1, -1]) {
+      const q = [[s * w, y, top], [s * W, Y, top], [0, Y, top + b], [0, y, top + a]], u = [[s * w, y, z], [s * W, Y, z], q[1], q[0]];
+      for (const f of [q, u]) s > 0 ? tri(f[0], f[1], f[2], f[0], f[2], f[3]) : tri(f[0], f[2], f[1], f[0], f[3], f[2]);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+}
+
+// ---- gears: a tooth is centred on angle 0. m is the module, the pitch radius is m * N / 2
+const FLANK = [[0.33, -1.2], [0.285, -1.08], [0.24, 0], [0.222, 0.2], [0.17, 0.55], [0.125, 0.76], [0.07, 0.91]], TOOTH = [...FLANK.map(([f, h]) => [-f, h]), [0, 0.96], ...FLANK.reverse()]; // round at the tip, with a fillet at the root
+export const teeth = (N, m) => Array.from({ length: N }, (_, i) => TOOTH.map(([f, h]) => { const a = (i + f) / N * TAU, r = m * N / 2 + h * m; return [r * cos(a), r * sin(a)]; })).flat();
+// the crossings: n windows between hub and rim, with straight arms w wide
+export const windows = (n, hub, rim, w, turn = 0) => Array.from({ length: n }, (_, i) => {
+  const a0 = turn + i / n * TAU, a1 = a0 + TAU / n, arc = (r, from, to, k) => Array.from({ length: k + 1 }, (_, j) => { const a = mix(from, to, j / k); return [r * cos(a), r * sin(a)]; });
+  const o = r => Math.asin(w / 2 / r), l = [...arc(rim, a0 + o(rim), a1 - o(rim), 24), ...arc(hub, a1 - o(hub), a0 + o(hub), 8)]; l.hole = true; return l;
+});
+// fifteen club teeth. The wheel turns clockwise seen from the bridges: the tip leads and the front is undercut, so only the tip touches a stone
+const TIP = 0.985, HEEL = 1.02;
+export const escape = (R, N = 15) => Array.from({ length: N }, (_, i) => [[0, 0.755], [0.18, 0.755], [0.285, 0.775], [0, TIP], [0.1, HEEL], [0.15, 1.005], [0.29, 0.93], [0.48, 0.835], [0.76, 0.757]].map(([f, r]) => { const a = (i + f) / N * TAU; return [R * r * cos(a), R * r * sin(a)]; })).flat();
+
+// ---- the movement, seen from the bridges: x to the right, y towards twelve. Real numbers: 18,000 beats an hour, 48 hours of going.
+export const TRAIN = {
+  barrel: { at: [1.3, 7.3], N: 80 }, centre: { at: [0, 0], N: 80, leaves: 10 }, third: { at: [-4.33, -3.93], N: 75, leaves: 10 },
+  fourth: { at: [0, -6.2], N: 80, leaves: 10 }, escape: { at: [4.33, -5.44], N: 15, leaves: 8 }, fork: { at: [6.52, -4.16] }, balance: { at: [9.2, -2.6] },
+};
+const ORDER = ['barrel', 'centre', 'third', 'fourth', 'escape'];
+const gap = (a, b) => hypot(b[0] - a[0], b[1] - a[1]), toward = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+// how far a wheel of M teeth sits round, so that it takes the teeth of a wheel of N at angle `turn` into its gaps
+const seat = (a, N, b, M, turn = 0) => { const d = toward(a, b), ph = N * (d - turn) / TAU; return d + Math.PI - TAU / M * (0.5 - (ph - floor(ph))); };
+// each wheel drives the next pinion: the module comes from the distance, the turn from the counts
+export const MESH = ORDER.slice(1).map((to, i) => {
+  const from = ORDER[i], A = TRAIN[from], B = TRAIN[to], m = 2 * gap(A.at, B.at) / (A.N + B.leaves);
+  return { from, to, m, ratio: -A.N / B.leaves, leaf: seat(A.at, A.N, B.at, B.leaves) }; // leaf: how far the pinion sits round on its arbor, so a leaf meets a gap
+});
+// angle of every arbor when the fourth wheel (the one with the seconds hand) stands at a
+export const angles = a => { const fourth = a, third = fourth / MESH[2].ratio, centre = third / MESH[1].ratio; return { fourth, third, centre, barrel: centre / MESH[0].ratio, escape: fourth * MESH[3].ratio }; };
+
+// ---- winding: the stem turns the sliding pinion on its square, that turns the winding pinion (with the crown pulled out it slides over to the setting wheel instead), the pinion the cogs under the second crown wheel, then first crown wheel, ratchet wheel, spring
+export const WINDING = (() => {
+  const m = 0.166, at = TRAIN.barrel.at, a1 = [-4.6, 4.55], a2 = [a1[0] - sqrt((30 * m) ** 2 - a1[1] ** 2), 0], t1 = seat(at, 48, a1, 30), t2 = seat(a1, 30, a2, 30, t1);
+  const N = 25, cogs = { r: 2.16, z: 2.9 }, stem = { z: 1.1, r: 0.5, from: -6.65, to: -15.6 }, pr = cogs.z - stem.z, ph = (Math.PI - t2) / TAU * 30, off = (Math.round(ph) - ph) * TAU / 30, slide = { N: 13, m: 0.146, from: -8.48, to: -7.74 }; // off: from the line of the stem to the nearest cog
+  const pivot = [6.2, 11.8], g = 1.5 / 48 * TAU, on = r => [at[0] + r * cos(g), at[1] + r * sin(g)], nose = on(3.99), [n, e] = [nose, on(4.6)].map(q => q.map((v, i) => v - pivot[i])); // e: the elbow, where the click bends down into the teeth
+  return { m, ratchet: { at, N: 48, turn: 0 }, first: { at: a1, N: 30, turn: t1 }, second: { at: a2, N: 30, turn: t2 }, cogs, stem, slide, setting: { at: [-6.55, 0], N: 14 }, pinion: { x: a2[0] - cogs.r, N, m: 2 * pr / N, turn: Math.PI + cogs.r * off / pr + TAU / N / 2 },
+    click: { at: pivot, nose, r: 0.09, shape: join(0.25, disc(0, 0, 0.75), bar(0, 0, ...e, 0.25), bar(...e, ...n, 0.09)) } };
+})();
+
+// ---- motion work under the dial, seen from the dial: the cannon pinion on the centre arbor carries the minute hand, the hour wheel turns once in twelve
+export const MOTION = (() => {
+  // the minute wheel stands on the crown's side, where the setting wheel can reach it
+  const d = 4.4, m1 = d / 24, set = { at: [6.55, 0], N: 12 }, c = set.at[0], far = (36 + set.N) * m1 / 2, t = Math.acos((d * d + c * c - far * far) / (2 * d * c)), at = [d * cos(t), d * sin(t)];
+  return { at, m1, m2: d / 25, set: { ...set, turn: seat(at, 36, set.at, set.N, seat([0, 0], 12, at, 36)) }, cannon: { N: 12 }, minute: { N: 36, leaves: 10, turn: seat([0, 0], 12, at, 36) }, hour: { N: 40, turn: seat(at, 10, [0, 0], 40) } };
+})();
+export const motion = cannon => { const minute = -cannon * MOTION.cannon.N / MOTION.minute.N; return { cannon, minute, hour: -minute * MOTION.minute.leaves / MOTION.hour.N }; };
+
+// ---- the escapement. A Swiss lever: the stones stand where the lines from the lever's axle touch the wheel, sixty degrees apart
+export const CLUB = 2.2, SWING = 2.3; // radius of the escape wheel; how far the balance swings, radians. ponytail: a real one swings wider, but at 60 pictures a second that only flickers
+export const PIN = 0.75, PINR = 0.11, ROLLER = 0.55; // the impulse jewel: how far out and how thick; the safety roller
+const BANK = 0.1, C = gap(TRAIN.escape.at, TRAIN.fork.at), REACH = gap(TRAIN.fork.at, TRAIN.balance.at);
+// each stone, in the lever's own frame (x towards the balance): locking corner, let-off corner, and the two at the back. Entry, then exit
+const stone = (side, lock, off, w, long = 0.62, draw = 0.21) => { const u = [cos(TAU / 12), side * sin(TAU / 12)], t = [u[1], -u[0]], at = (r, k) => [u[0] * r + t[0] * k - C, u[1] * r + t[1] * k], b = long * Math.tan(draw); return [at(lock, 0), at(off, w), at(off + long, w + b), at(lock + long, b)]; };
+export const FORK = (() => {
+  const stones = [stone(1, 2.25, 2.13, 0.25), stone(-1, 2.25, 2.13, 0.25)], back = stones.map(([, , a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  // the arms hold the stones by their back half. The notch takes the impulse jewel, and the horns stand clear of its path while the lever rests on a banking pin
+  const grip = stones.map(([a, b, c, d], i) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = back[i]; return bar(mix(m[0], q[0], 0.72), mix(m[1], q[1], 0.72), ...q, 0.21); }), x = REACH * cos(BANK), y = REACH * sin(BANK);
+  const path = s => (u, v) => max(disc(x, -s * y, PIN + PINR + 0.02)(u, v), -s * v), horn = s => bar(2.05, s * 0.12, 2.48, s * 0.4, 0.1);
+  const lever = cut(0.02, join(0.12, bar(0, 0, ...back[0], 0.13), bar(0, 0, ...back[1], 0.13), ...grip, bar(0, 0, 2.1, 0, 0.17), disc(0, 0, 0.26), horn(1), horn(-1)), bar(2.31, 0, 3.2, 0, PINR + 0.02), path(1), path(-1));
+  const dart = bar(1.95, 0, 2.52, 0, 0.08), roller = cut(0.02, disc(0, 0, ROLLER), disc(0.62, 0, 0.2)); // the guard pin under the notch, and the safety roller with its hollow under the impulse jewel (which lies along x)
+  return { dir: toward(TRAIN.escape.at, TRAIN.fork.at), stones, lever, dart, roller, reach: REACH, pins: [1, -1].map(s => [1.5, s * (1.5 * Math.tan(BANK) + 0.17 / cos(BANK) + 0.09)]) };
+})();
+// The balance's pin carries the lever across as it passes the middle, at every whole beat; the lever lets the wheel go until a tooth meets the other stone.
+// Worked out once, tooth against stone, for two beats: that is one tooth.
+const EARLY = 0.08, SPAN = 0.3, STEPS = 150, NOTCH = TAU / 30, leverAt = b => { const a = SWING * sin(Math.PI * b); return clamp(Math.atan2(-PIN * sin(a), REACH - PIN * cos(a)), -BANK, BANK); };
+const RUN = (() => {
+  const wheel = escape(CLUB), cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const hits = (th, f) => { const c = cos(th), s = sin(th), near = wheel.map(([x, y]) => [x * c - y * s, x * s + y * c]), co = cos(f), si = sin(f);
+    return FORK.stones.some(q => { const p = q.map(([x, y]) => [x * co - y * si + C, x * si + y * co]); return near.some((a, i) => { const b = near[(i + 1) % near.length]; return a[0] > 1.2 && p.some((d, j) => { const e = p[(j + 1) % 4]; return cross(a, b, d) * cross(a, b, e) < 0 && cross(d, e, a) * cross(d, e, b) < 0; }); }); }); };
+  const fine = 0.0006, most = 3.6 * SPAN / STEPS; let th = 0; while (hits(th, leverAt(-0.5))) th -= fine; while (!hits(th - fine, leverAt(-0.5))) th -= fine; // the wheel leans on the stone that holds it
+  const out = [], turn = f => { let k = 0; while (hits(th, f) && k++ < 400) th += fine; if (!k) while (k++ < most / fine && !hits(th - fine, f)) th -= fine; };
+  for (let b = 0; b < 4; b++) for (let i = 0; i <= STEPS; i++) { turn(leverAt(b - EARLY + i / STEPS * SPAN)); if (b > 1) (out[b - 2] ||= []).push(th); }
+  const start = out[1][STEPS] + 2 * NOTCH; return { start, prog: out.map((l, b) => l.map(v => (start - v) / NOTCH)) };
+})();
+// seventeen: a hole jewel at both ends of six arbors, a cap over both ends of the balance, two pallet stones, one impulse jewel
+export const JEWELS = { plate: ['centre', 'third', 'fourth', 'escape', 'fork', 'balance'], bridges: ['centre', 'third', 'fourth', 'escape', 'fork', 'balance'], caps: 2, pallets: FORK.stones.length, impulse: 1 };
+// where the club teeth sit against the pinion on the same arbor, in the movement's frame
+export const PHASE = RUN.start + FORK.dir;
+// step: how many beats' worth the escape wheel has let through, fork: how far the lever leans
+export const escapement = beat => { const n = floor(beat + EARLY), i = min(STEPS, (beat + EARLY - n) / SPAN * STEPS), l = RUN.prog[((n % 2) + 2) % 2], k = min(STEPS - 1, floor(i)); return { step: 2 * floor(n / 2) + mix(l[k], l[k + 1], i - k), fork: leverAt(beat) }; };
+
+// ---- a lug, the one at two o'clock: it sweeps from the case down to the wrist, with a flat top, a chamfer that widens towards the tip, and a drilled flank.
+// Groups: 0 brushed (top and flanks), 1 polished (chamfers and underside). BAR: where the spring bar goes through, [y, z]
+export const BAR = [20.5, -3.2], flankAt = y => 13.7 - (y - 15) * 0.1375;
+export function lug(n = 44) {
+  const curve = l => { const c = new THREE.CatmullRomCurve3(l.map(([y, z]) => new THREE.Vector3(y, z, 0)), false, 'centripetal'); return Array.from({ length: n + 1 }, (_, i) => { const p = c.getPoint(i / n), t = c.getTangent(i / n); return { p: [p.x, p.y], n: [-t.y, t.x] }; }); };
+  const top = curve([[12.6, -0.62], [16, -0.64], [18.6, -0.98], [20.6, -1.85], [22.05, -3.2], [22.8, -4.8], [23, -6.3]]), low = curve([[12.6, -5.9], [16.4, -5.9], [18.6, -5.75], [20, -5.8], [21, -6.05], [21.8, -6.4], [22.45, -6.75]]), satin = bag(), shine = bag(), inner = 10.05;
+  const S = top.map(({ p, n: q }, i) => {
+    const c = mix(0.3, 0.6, smooth(14, 22, p[0])), e = 0.13, u = low[i], x = flankAt(p[0]), off = k => [p[0] - q[0] * k, p[1] - q[1] * k], C = off(c), F = off(e), v = (x, [y, z]) => [x, y, z], r = Math.SQRT1_2;
+    return { E: v(inner + e, p), D: v(x - c, p), C: v(flankAt(C[0]), C), B: v(flankAt(u.p[0]), u.p), A: v(inner, u.p), F: v(inner, F), up: [0, ...q], out: [r, q[0] * r, q[1] * r], in: [-r, q[0] * r, q[1] * r], down: [0, -u.n[0], -u.n[1]] };
+  });
+  for (let i = 0; i < n; i++) { const a = S[i], b = S[i + 1], side = (g, P, Q, k) => quad(g, a[P], a[Q], b[Q], b[P], a[k], a[k], b[k], b[k]); side(satin, 'E', 'D', 'up'); side(shine, 'D', 'C', 'out'); side(shine, 'B', 'A', 'down'); side(shine, 'F', 'E', 'in'); const w = [-1, 0, 0]; quad(satin, a.A, a.F, b.F, b.A, w, w, w, w); }
+  { const e = S[n], w = [0, 0, -1]; quad(shine, e.D, e.C, e.B, e.A, w, w, w, w); quad(shine, e.D, e.A, e.F, e.E, w, w, w, w); }
+  // the outer flank, with the hole for the spring bar
+  const V = l => l.map(([y, z]) => new THREE.Vector2(y, z)), rim = V([...S.map(s => s.B.slice(1)), ...S.map(s => s.C.slice(1)).reverse()]), hole = V(ring(0.6, 32, ...BAR)).reverse(), all = [...rim, ...hole], l = hypot(1, 0.1375), w = [1 / l, 0.1375 / l, 0];
+  for (const t of THREE.ShapeUtils.triangulateShape(rim, [hole])) { let [A, B, C] = t.map(i => all[i]); if ((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0) [B, C] = [C, B]; for (const q of [A, B, C]) { satin.p.push(flankAt(q.x), q.x, q.y); satin.n.push(...w); } }
+  return geo(satin, shine);
+}
+
+// the same part for the other side: mirrored, with its triangles still facing outwards
+export function mirror(g, sx, sy) {
+  g = g.clone(); g.scale(sx, sy, 1); if (sx * sy > 0) return g;
+  for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) { const b = [a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)]; a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2)); a.setXYZ(i + 2, ...b); }
+  return g;
+}

@@ -1,0 +1,118 @@
+@font-face { font-family: Besley; src: url(fonts/besley.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Hanken; src: url(fonts/hanken.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --plaster: #d3dcda; --ink: #10262e; --dim: #425a61; --line: #a3b3b2; --glaze: #0f3c55; --pale: #dce8ea; --ember: #ff9a4d; --side: clamp(1.15rem, 3.9vw, 3.5rem); --strip: clamp(3.3rem, 9svh, 4.6rem); --col: max(36vw, 15.5rem); }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 4rem; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--plaster); color: var(--ink); font: 400 1.06rem/1.55 Hanken, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, .logo { font-family: Besley, Georgia, serif; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(2.1rem, 3.7vw, 3.4rem); line-height: 1.06; }
+h3 { font: 600 1.12rem/1.3 Hanken, system-ui, sans-serif; margin: 0; }
+p { margin: 0; text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+:focus-visible { outline: 3px solid #1f7da8; outline-offset: 3px; border-radius: 2px; }
+.main, .plain { display: inline-flex; align-items: center; min-height: 2.9rem; padding: .5rem 1.15rem; border-radius: 5px; font-weight: 600; font-size: 1rem; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.main { background: var(--glaze); color: #fff; } .main:hover { background: #0a2c40; }
+.plain { box-shadow: inset 0 0 0 1.5px currentColor; } .plain:hover { background: #10262e14; }
+.skip { position: fixed; z-index: 9; left: 1rem; top: -4rem; background: var(--ink); color: #fff; padding: .7rem 1rem; } .skip:focus { top: 1rem; }
+
+.top { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; gap: clamp(1rem, 2.6vw, 3rem); padding: 1.1rem var(--side); pointer-events: none; } .top > * { pointer-events: auto; }
+.top.hot { color: #ffe9d6; } .top.ground { background: var(--plaster); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
+.logo { font-size: 1.6rem; line-height: 1; text-decoration: none; }
+nav { display: flex; gap: clamp(.7rem, 1.6vw, 1.9rem); } nav a { font-weight: 500; text-decoration: none; padding: .45rem 0; } nav a:hover { text-decoration: underline; }
+
+/* The pot being made. One stage that stays put as #making scrolls past. Words on the left, the pot on the right, close enough to touch the edges */
+#making { position: relative; height: calc(100svh * 12.4); }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; --heat: 0; --cx: 67.5vw; --cy: 46svh; isolation: isolate;
+  background: radial-gradient(54% 66% at var(--cx) 40%, #f1f5f3 0%, #dfe6e4 48%, transparent 100%), linear-gradient(#cdd7d5 0 58%, #c3cecc 74%, #b9c5c3); }
+.stage::before { content: ""; position: absolute; inset: 0; z-index: -1; will-change: opacity; opacity: var(--heat); background: radial-gradient(44% 60% at var(--cx) var(--cy), #e8681c 0%, #a63a0c 34%, #4a1608 66%, #1d0b07 100%); }
+/* The wall of the kiln behind the pot: brick, and the electric elements in their grooves */
+.stage::after { content: ""; position: absolute; inset: 0; z-index: -1; will-change: opacity; opacity: calc(var(--heat) * var(--heat));
+  background: repeating-linear-gradient(transparent 0 5.6svh, #ffa04a14 6.2svh, #ffb35c8c 6.75svh, #ffa04a14 7.3svh, #1d0b0759 7.5svh, transparent 8.6svh 13.5svh);
+  mask-image: radial-gradient(34% 50% at var(--cx) var(--cy), #000 20%, transparent 100%); }
+#pot { position: absolute; top: 0; left: calc(var(--col) - 4vw); width: calc(100% - var(--col) + 4vw); height: calc(100% - var(--strip)); opacity: 0; transition: opacity .4s; touch-action: pan-y; mask-image: linear-gradient(90deg, transparent, #000 4vw); }
+.live #pot { opacity: 1; }
+/* The picture stands where room() in home.js puts the live pot, so nothing jumps when one takes over from the other */
+.poster { position: absolute; left: var(--cx); top: var(--cy); height: 88svmin; width: auto; translate: -50% -50%; transition: opacity .4s .1s; }
+.live .poster { opacity: 0; }
+.step { position: absolute; inset: 0 auto var(--strip) 0; width: var(--col); padding: 17svh 2.6vw 5svh var(--side); display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; opacity: 0; pointer-events: none; }
+.step.on { opacity: 1; transition: translate .4s cubic-bezier(.2, .7, .2, 1); } .step:not(.on) { translate: 0 14px; } .step:not([inert]) :is(a, label) { pointer-events: auto; }
+.step :is(h1, h2) { font-size: clamp(1.15rem, min(4.1vw, 8.4svh), 6rem); line-height: 1.02; }
+.step h1 { font-size: clamp(1.3rem, min(4.9vw, 9.6svh), 7rem); line-height: .98; }
+.say { max-width: max(27rem, 26vw); }
+.say p { font-size: clamp(.82rem, .42rem + .85vw, 1.7rem); line-height: 1.46; }
+.stage.hot .step { color: #ffeedd; text-shadow: 0 0 .9em #1d0b07, 0 0 .3em #1d0b0799; }
+.go { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.5rem; }
+/* Glazes to choose, like the test tiles on a studio wall: glazed at the top, bare clay at the foot */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin-top: 1.3rem; }
+.tiles label { position: relative; font-size: .92rem; font-weight: 500; line-height: 1.2; }
+.tiles input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tiles i { display: block; height: 4.2rem; margin-bottom: .6rem; border-radius: 3px 3px 1px 1px; border-bottom: .7rem solid #8a5c3d; }
+.tiles label:has(:checked) i { outline: 2.5px solid var(--ink); outline-offset: 3px; } .tiles label:has(:focus-visible) i { outline: 3px solid #1f7da8; outline-offset: 3px; }
+/* The strip names the pot in view and what state it is in */
+.strip { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 1.6rem; min-height: var(--strip); padding: .3rem var(--side); background: var(--ink); color: #eef4f3; }
+.strip::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--ember); transform-origin: left; scale: var(--done, 0) 1; }
+.strip b { font: 600 1.25rem/1.15 Besley, Georgia, serif; letter-spacing: -.01em; } .strip span { color: #a9c0c4; }
+.strip [data-price] { margin-left: auto; font-size: 1.5rem; } .strip .plain:hover { background: #ffffff1c; }
+
+/* The shelf: all the pots at the same scale, standing on one board */
+#shelf { padding: 7.5rem 0 6rem; }
+.head { display: flex; justify-content: space-between; align-items: end; gap: 3rem; padding: 0 var(--side); } .head p { max-width: 25rem; color: var(--dim); }
+.shelf { display: flex; padding: 1.5rem var(--side) 0; }
+.shelf article { flex: 1 1 0; min-width: 0; } .shelf article + article { margin-left: -1px; } /* so the pieces of board leave no hairline */
+.shelf img { display: block; box-sizing: content-box; width: 100%; height: auto; border-bottom: 14px solid #8b9d9c; }
+.info { padding: 1.1rem .8rem 0 .2rem; } .info p { color: var(--dim); } .info b { display: block; margin-top: .3rem; font: 600 1.35rem/1.2 Besley, Georgia, serif; }
+
+#classes { background: var(--glaze); color: var(--pale); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); align-items: end; gap: 3rem; padding: 0 var(--side); overflow: clip; }
+#classes .text { padding: 6.5rem 0; } #classes h2 { color: #fff; max-width: 9em; } #classes .text > p { margin-top: 1.3rem; max-width: 30rem; }
+#classes ul { list-style: none; margin: 2.4rem 0; padding: 0; } #classes li { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1.5rem; padding: 1.05rem 0; border-top: 1px solid #4a7086; }
+#classes h3, #classes li b { color: #fff; } #classes li b { font: 600 1.3rem/1.2 Besley, Georgia, serif; } #classes li p { max-width: 27rem; }
+#classes .main { background: var(--pale); color: var(--ink); } #classes .main:hover { background: #fff; }
+#classes img { display: block; width: 100%; height: auto; }
+
+#visit { display: grid; grid-template-columns: 1fr minmax(0, 26rem); gap: 4rem; padding: 6.5rem var(--side); } #visit h2 { max-width: 10em; } #visit p { margin-top: 1.3rem; font-size: 1.16rem; }
+table { border-collapse: collapse; width: 100%; } caption { text-align: left; font-weight: 600; padding-bottom: .7rem; } th { text-align: left; font-weight: 500; } td { text-align: right; } tr > * { padding: .5rem 0; border-top: 1px solid var(--line); } .shut { color: var(--dim); }
+footer { background: var(--ink); color: #b9cccf; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.4rem; padding: 2.2rem var(--side); } footer .logo { color: #fff; } .concept { margin-left: auto; }
+
+@media (max-width: 899px) {
+  :root { --side: 1.15rem; }
+  .top { padding: .8rem var(--side); } .logo { font-size: 1.35rem; } nav { gap: 1.1rem; }
+  #shelf { padding: 4.5rem 0 4rem; } .head { display: block; } .head p { margin-top: 1rem; }
+  .shelf { overflow-x: auto; scroll-padding: 0 var(--side); scroll-snap-type: x proximity; } .shelf article { flex: 0 0 auto !important; scroll-snap-align: start; } .shelf img { height: 19rem; width: auto; } .shelf .info { width: 0; min-width: 100%; }
+  #classes { grid-template-columns: 1fr; gap: 0; } #classes .text { padding: 4.5rem 0 1rem; } #classes img { max-width: 24rem; margin: auto; }
+  #visit { grid-template-columns: 1fr; gap: 2.5rem; padding: 4.5rem var(--side); } .concept { margin-left: 0; }
+}
+/* A small window on its side: the same two columns, everything smaller */
+@media (min-aspect-ratio: 1/1) and (max-width: 1099px), (min-aspect-ratio: 1/1) and (max-height: 640px) {
+  .top { padding: clamp(.4rem, 2svh, 1.1rem) var(--side); } .logo { font-size: 1.3rem; }
+  .go { margin-top: .8rem; gap: .45rem; } .go a { min-height: 2.4rem; padding: .35rem .75rem; font-size: .88rem; } .step:last-of-type .go { display: none; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: .5rem .7rem; margin-top: .7rem; } .tiles i { height: clamp(1.2rem, 5svh, 2.6rem); border-bottom-width: .35rem; margin-bottom: .3rem; } .tiles label { font-size: .8rem; }
+  .strip { gap: .9rem; } .strip b { font-size: 1.02rem; } .strip span { font-size: .86rem; } .strip [data-price] { font-size: 1.15rem; } .strip .plain { min-height: 2.4rem; padding: .3rem .75rem; font-size: .88rem; }
+}
+/* A window that stands up: pot, heading, words */
+@media (max-aspect-ratio: 0.9999) {
+  .top { justify-content: space-between; } .stage { --strip: 4.15rem; --head: 3.5rem; --cx: 50vw; --cy: 38svh; }
+  #pot { left: 0; width: 100%; top: var(--head); height: calc(100% - var(--strip) - var(--head)); mask-image: linear-gradient(#000 calc(var(--floor) - 8px), transparent var(--floor)); }
+  .step { width: auto; right: 0; padding: 0 var(--side) clamp(.5rem, 1.3svh, 1.6rem); justify-content: flex-end; gap: clamp(.3rem, 1svh, .8rem); }
+  .step :is(h1, h2) { font-size: clamp(1.15rem, min(8.6vw, 4.1svh), 4rem); } .step h1 { font-size: clamp(1.25rem, min(9.4vw, 4.4svh), 4.6rem); }
+  .say { max-width: 40rem; } .say p { font-size: clamp(.82rem, 1.95svh, 1.25rem); line-height: 1.38; } .go { margin-top: clamp(.5rem, 1.6svh, 1.2rem); } .go a { min-height: clamp(2.3rem, 5.4svh, 2.9rem); padding-block: .3rem; }
+  .stage { background: radial-gradient(100% 46% at 50% 36%, #f1f5f3 0%, #dfe6e4 48%, transparent 100%), linear-gradient(#cdd7d5 0 52%, #c3cecc 70%, #b9c5c3); }
+  .stage::after { mask-image: radial-gradient(70% 34% at 50% var(--cy), #000 20%, transparent 100%); }
+  .stage::before { background: radial-gradient(90% 44% at 50% var(--cy), #e8681c 0%, #a63a0c 34%, #4a1608 66%, #1d0b07 100%); }
+  .poster { height: clamp(55svw, 1.02 * (100svh - 98svw), 120svw); }
+  .tiles { margin-top: .8rem; } .tiles i { height: 2.5rem; border-bottom-width: .45rem; margin-bottom: .4rem; } .tiles label { font-size: .84rem; } .step:last-of-type .go { display: none; }
+  .strip { padding: .5rem var(--side); gap: .1rem .9rem; display: grid; grid-template-columns: 1fr auto auto; } .strip b { font-size: 1rem; }
+  .strip span { white-space: nowrap; grid-row: 2; grid-column: 1; font-size: .86rem; line-height: 1.2; } .strip [data-price], .strip .plain { grid-row: 1 / 3; } .strip [data-price] { font-size: 1.2rem; } .strip .plain { font-size: .92rem; min-height: 2.75rem; padding: .4rem .8rem; }
+}
+@media (max-aspect-ratio: 0.9999) and (max-height: 740px) { .top { padding-block: .15rem; } .logo { font-size: 1.25rem; } .stage { --head: 2.55rem; } }
+@media (max-aspect-ratio: 0.9999) and (max-height: 480px) { .strip, .step .go { display: none; } .stage { --strip: 0rem; } .step h1 { font-size: 1.15rem; } .tiles { margin-top: .3rem; } .tiles i { height: 1rem; border-bottom-width: .25rem; margin-bottom: .2rem; }
+  .step:last-of-type .say p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } } /* no room for the line: read out, not shown */
+@media (min-aspect-ratio: 1/1) and (max-width: 740px) { .go { flex-wrap: nowrap; } .go a { padding-inline: .5rem; font-size: .8rem; white-space: nowrap; } }
+@media (max-width: 380px) and (max-aspect-ratio: 0.9999) { .strip { gap: .1rem .6rem; } .strip .plain { padding: .4rem .55rem; font-size: .86rem; } .strip span { font-size: .8rem; } }
+/* Nothing to draw with: the words stand under the picture, one after another */
+.still#making { height: auto; } .still .stage { position: static; height: auto; overflow: visible; padding-top: 5rem; } .still :is(#pot, .tiles) { display: none; }
+.still .poster { position: static; display: block; height: min(60svh, 92vw); margin: 0 auto; translate: none; } .still .step { display: block; position: static; opacity: 1; translate: none; width: auto; color: inherit; } .still .step { padding: 1.5rem var(--side); } .still .say { margin-top: .7rem; } .still .strip { position: static; }
+@media (scripting: none) {
+  #making { height: auto; } .stage { position: static; height: auto; overflow: visible; padding-top: 5rem; } #pot, .tiles, .strip { display: none; }
+  .poster { position: static; display: block; height: min(60svh, 92vw); margin: 0 auto; translate: none; } .step { display: block; position: static; opacity: 1; translate: none !important; width: auto; color: inherit; } .step { padding: 1.5rem var(--side); pointer-events: auto; } .say { margin-top: .7rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

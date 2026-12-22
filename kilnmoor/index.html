@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6p13ug9Y/2TWPZMF0aIT0xv2TqxNkp62hhuZFDN2uAM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#d3dcda">
+<title>Kilnmoor. A pottery in Stoke-on-Trent</title><meta name="description" content="See a stoneware vase get made, from wet clay to fired glaze. Pots, wheel classes and visits in Burslem.">
+<link rel="icon" href="img/icon.png" type="image/png">
+<link rel="preload" href="fonts/besley.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="home.js"></script>
+</head><body>
+<a class="skip" href="#making">Skip to the page</a>
+<header class="top"><a class="logo" href="#making">Kilnmoor</a><nav aria-label="Main"><a href="#shelf">Pots</a><a href="#classes">Classes</a><a href="#visit">Visit</a></nav></header>
+<main>
+<div id="making">
+<div class="stage">
+  <img class="poster" src="img/hero.webp" alt="" width="1000" height="1000" fetchpriority="high" decoding="sync">
+  <canvas id="pot" role="img" aria-label="A stoneware vase, shown as it is made"></canvas>
+  <section class="step on"><h1>Thrown on the wheel, fired twice</h1><div class="say"><p>Kilnmoor is a small pottery in Stoke-on-Trent. Scroll down and see this vase get made.</p><div class="go"><a class="main" href="#shelf">See the pots</a><a class="plain" href="#classes">Book a class</a></div></div></section>
+  <section class="step"><h2>A lump of clay and a wheel</h2><div class="say"><p>Three kilos of stoneware, wedged by hand to push the air out. Then it goes down hard on the middle of the wheel.</p></div></section>
+  <section class="step"><h2>Centred, then opened</h2><div class="say"><p>Wet hands hold the clay until it runs true. Then a thumb goes down the middle and stops just short of the wheel.</p></div></section>
+  <section class="step"><h2>The walls come up</h2><div class="say"><p>One hand inside, one outside, and the clay rises between them. The spiral of the fingers stays in it for good.</p></div></section>
+  <section class="step"><h2>Upside down, to cut the foot</h2><div class="say"><p>Once the clay is as stiff as leather, the spare weight comes off in ribbons. What is left is a ring for the vase to stand on.</p></div></section>
+  <section class="step"><h2>The first fire</h2><div class="say"><p>Left for a week or so until it is bone dry. Then about 1,000 °C turns clay into pot. It is still full of tiny holes, and that is just what the glaze needs.</p></div></section>
+  <section class="step"><h2>In and out of the glaze</h2><div class="say"><p>Glaze is poured in and out first, then the vase goes in upside down for about three seconds. The pot drinks the water and the powder stays on. It goes on <span data-powder>lilac</span>.</p></div></section>
+  <section class="step"><h2>The second fire</h2><div class="say"><p>At about 1,260 °C the powder melts into glass. It sinks into the grooves and thins over the edges, and the vase ends up just over a tenth smaller than it was thrown.</p></div></section>
+  <section class="step"><h2>Out comes blue</h2><div class="say"><p>Pick another glaze and see what it does on the same vase.</p>
+    <div class="tiles" role="radiogroup" aria-label="Glaze"><label><input type="radio" name="glaze" value="blue" checked><i style="background:#124570"></i>Night blue</label><label><input type="radio" name="glaze" value="tenmoku"><i style="background:#21100a"></i>Tenmoku</label><label><input type="radio" name="glaze" value="celadon"><i style="background:#93a596"></i>Celadon</label><label><input type="radio" name="glaze" value="ash"><i style="background:#dcd5c2"></i>Ash white</label></div><div class="go"><a class="main" href="#shelf">See the pots</a></div></div></section>
+  <div class="strip"><b data-name></b><span data-made></span><b data-price></b><a class="plain" href="#visit">Come and see it</a></div>
+</div>
+</div>
+<section id="shelf" aria-labelledby="pots"><div class="head"><h2 id="pots">On the shelf this week</h2><p>Every pot is thrown here and there is one of each. Call us and we will keep it for you until the weekend.</p></div>
+<div class="shelf" tabindex="0" role="group" aria-label="Pots on the shelf"><article style="flex-grow:26"><img src="img/vase.webp" alt="" width="780" height="1020" loading="lazy"><div class="info"><h3>Night blue shoulder vase</h3><p>30 cm tall</p><b>£165</b></div></article>
+<article style="flex-grow:32"><img src="img/bowl.webp" alt="" width="960" height="1020" loading="lazy"><div class="info"><h3>Celadon wide bowl</h3><p>10 cm tall</p><b>£74</b></div></article>
+<article style="flex-grow:22"><img src="img/bottle.webp" alt="" width="660" height="1020" loading="lazy"><div class="info"><h3>Tenmoku long-necked bottle</h3><p>25 cm tall</p><b>£110</b></div></article>
+<article style="flex-grow:17"><img src="img/beaker.webp" alt="" width="510" height="1020" loading="lazy"><div class="info"><h3>Ash white beaker</h3><p>10 cm tall</p><b>£26</b></div></article>
+<article style="flex-grow:28"><img src="img/jar.webp" alt="" width="840" height="1020" loading="lazy"><div class="info"><h3>Tenmoku round jar</h3><p>19 cm tall</p><b>£128</b></div></article></div></section>
+<section id="classes" aria-labelledby="learn"><div class="text"><h2 id="learn">Come and get your hands dirty</h2><p>Classes are small and everyone has a wheel to themselves. Bring an old towel and short nails.</p>
+<ul><li><h3>Two hours on the wheel</h3><b>£48</b><p>For a first go. You keep one pot and we glaze it for you.</p></li><li><h3>Six Thursday evenings</h3><b>£210</b><p>Throwing, trimming and glazing, from the first lump to the last firing.</p></li><li><h3>Open wheel, half a day</h3><b>£35</b><p>For people who can already centre. Clay and firing are included.</p></li></ul><p><a class="main" href="tel:+441632960173">Call to book, 01632 960173</a></p></div>
+<img src="img/wheel.webp" alt="A freshly thrown vase, still wet, on the wheel" width="1100" height="1200" loading="lazy"></section>
+<section id="visit" aria-labelledby="come"><div><h2 id="come">The door is open while we work</h2><p>14 Saggar Yard<br>Burslem, Stoke-on-Trent</p><p><a href="tel:+441632960173">01632 960173</a></p></div>
+<table><caption>Opening hours</caption><tbody><tr class="shut"><th scope="row">Monday</th><td>Closed</td></tr><tr class="shut"><th scope="row">Tuesday</th><td>Closed</td></tr><tr class="shut"><th scope="row">Wednesday</th><td>Closed</td></tr><tr><th scope="row">Thursday</th><td>10am to 4pm</td></tr><tr><th scope="row">Friday</th><td>10am to 4pm</td></tr><tr><th scope="row">Saturday</th><td>10am to 4pm</td></tr><tr><th scope="row">Sunday</th><td>10am to 4pm</td></tr></tbody></table></section>
+</main>
+<footer><p class="logo">Kilnmoor</p><p>14 Saggar Yard, Burslem, Stoke-on-Trent</p><nav aria-label="Foot of the page"><a href="#shelf">Pots</a><a href="#classes">Classes</a><a href="#visit">Visit</a></nav><p class="concept">Concept site by <a href="https://101solutions.dev">101 Solutions</a></p></footer>
+</body></html>

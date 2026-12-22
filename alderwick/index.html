@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alderwick, bespoke tailors, Savile Row</title>
+<meta name="description" content="Bespoke suits, cut and sewn by hand in London. Watch one being made, thread by thread.">
+<meta name="theme-color" content="#e8eae7">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231b2637'/%3E%3Cpath d='M7 25 25 7' stroke='%23e8eae7' stroke-width='3' stroke-dasharray='6 4'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/caslon-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/cabin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/hero.webp" as="image">
+<link rel="stylesheet" href="home.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="home.js"></script>
+</head>
+<body>
+<a class="skip" href="#cloths">Skip the film</a>
+<header class="top">
+  <a class="mark" href="#making">Alderwick</a>
+  <nav aria-label="Main"><a href="#cloths">Cloths</a><a href="#how">How it works</a><a href="#visit">Visit</a></nav>
+</header>
+
+<main>
+  <section id="making" aria-label="How a suit is made">
+    <div class="stage">
+      <div class="words">
+          <div class="step" >
+            <h1>A suit is sewn one thread at a time</h1>
+            <p>Bespoke tailoring on Savile Row. Scroll in and watch one being made.</p>
+            <p class="actions"><a class="button " href="#visit">Book a visit</a><a class="button line" href="#cloths">See the cloths</a></p>
+          </div>
+          <div class="step" inert>
+            <h2>It starts as loose wool</h2>
+            <p>Merino fibres, each far finer than a hair. A steel comb draws the long ones parallel and takes the short ones out.</p>
+          </div>
+          <div class="step" inert>
+            <h2>Twist makes it yarn</h2>
+            <p>The fibres are drawn thin and twisted to the right. Two of these are then twisted together to the left, so neither can come undone.</p>
+          </div>
+          <div class="step" inert>
+            <h2>Then it becomes cloth</h2>
+            <p data-woven>Each crossing yarn goes over two and under two, and every row moves one step along. Those steps are the diagonal you see in a twill.</p>
+          </div>
+          <div class="step" inert>
+            <h2>Chalk first, then shears</h2>
+            <p>The cutter chalks your pattern onto the cloth and cuts outside the line. The spare cloth, called the inlay, stays in the seams so the suit can be let out later.</p>
+          </div>
+          <div class="step" inert>
+            <h2>The part you never see</h2>
+            <p>Canvas of wool and horsehair is basted to the back of the cloth. The tailor bends the lapel over one hand and sews hundreds of small slanting stitches, so it keeps that roll.</p>
+          </div>
+          <div class="step" inert>
+            <h2>One buttonhole, all by hand</h2>
+            <p>Silk is worked over a cord, stitch against stitch, with a knot at each one. Then the edge is pricked by hand to keep it flat.</p>
+          </div>
+          <div class="step" inert>
+            <h2>And from here, you see a suit</h2>
+            <p>At least fifty hours of handwork go into a two-piece. Most of it is on the inside.</p>
+            <p class="actions"><a class="button " href="#visit">Book a visit</a></p>
+          </div>
+      </div>
+      <div class="seam" aria-hidden="true"></div>
+      <div class="plate"><img src="img/hero.webp" width="1400" height="1400" alt="A buttonhole sewn by hand in pale silk on navy cloth, seen very close"><canvas id="cloth" aria-hidden="true"></canvas></div>
+    </div>
+  </section>
+
+  <section id="cloths">
+    <div class="head"><h2>Choose a cloth</h2><p>Four we like to cut. There are many more in the shop. Pick one and the film above is made in it.</p></div>
+    <fieldset><legend class="hide">Cloth</legend>
+      <div class="tiles">
+          <label class="tile">
+            <input type="radio" name="cloth" value="harbour-twill" checked>
+            <img src="img/harbour-twill.webp" width="720" height="820" alt="2/2 twill, worsted, seen very close" loading="lazy">
+            <span class="name">Harbour twill</span>
+            <span class="kind">2/2 twill, worsted, 340 g</span>
+            <span class="about">Navy, with a clear diagonal. Holds a crease all day.</span>
+            <span class="price">Suit from £6,400</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="cloth" value="ashlar-herringbone">
+            <img src="img/ashlar-herringbone.webp" width="720" height="820" alt="Herringbone, worsted, seen very close" loading="lazy">
+            <span class="name">Ashlar herringbone</span>
+            <span class="kind">Herringbone, worsted, 370 g</span>
+            <span class="about">Dark yarns down, pale ones across. The diagonal turns back on itself.</span>
+            <span class="price">Suit from £6,700</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="cloth" value="fell-hopsack">
+            <img src="img/fell-hopsack.webp" width="720" height="820" alt="Hopsack, worsted, seen very close" loading="lazy">
+            <span class="name">Fell hopsack</span>
+            <span class="kind">Hopsack, worsted, 280 g</span>
+            <span class="about">Yarns woven in pairs. Lets the air through, made for summer.</span>
+            <span class="price">Suit from £6,400</span>
+          </label>
+          <label class="tile">
+            <input type="radio" name="cloth" value="peat-sharkskin">
+            <img src="img/peat-sharkskin.webp" width="720" height="820" alt="Pick and pick, 2/2 twill, seen very close" loading="lazy">
+            <span class="name">Peat sharkskin</span>
+            <span class="kind">Pick and pick, 2/2 twill, 310 g</span>
+            <span class="about">One dark yarn, one light, both ways. From across a room it is one colour.</span>
+            <span class="price">Suit from £6,900</span>
+          </label>
+      </div>
+    </fieldset>
+    <p class="note">Prices are for a two-piece suit, VAT included. Weight is per running metre. <a href="#making" data-watch>Watch this cloth being made</a></p>
+  </section>
+
+  <section id="how">
+    <img src="img/canvas.webp" width="1000" height="1200" alt="Canvas being pad stitched to a lapel with silk" loading="lazy">
+    <div><h2>How a suit is made for you</h2>
+      <ol>
+        <li><h3>Consultation</h3><p>We talk about where you will wear it, choose a cloth together, and the cutter takes your measurements.</p></li>
+        <li><h3>Pattern</h3><p>A cutter drafts a paper pattern for you alone, chalks it onto the cloth and cuts by hand. Then the tailors sew. We keep the pattern for your next suit.</p></li>
+        <li><h3>Fittings</h3><p>Usually three. The first, called the baste, is held together with loose white thread, so it can come apart and be cut again.</p></li>
+        <li><h3>Finishing</h3><p>Linings are felled, buttonholes worked and edges stitched by hand. Then it is pressed and it is yours, about three months after your first visit.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="visit">
+    <div><h2>Come and see us</h2>
+      <p>The first visit takes about an hour and costs nothing.</p>
+      <address>Savile Row, London<br><a href="tel:02079460148">020 7946 0148</a></address>
+      <p>Monday to Friday, 9am to 5.30pm. Saturday by appointment.</p>
+    </div>
+    <form novalidate>
+      <label>Your name<input name="name" autocomplete="name" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>A day that suits you<input name="day" type="date" required></label>
+      <label>Cloth you have in mind<select name="cloth"><option value="harbour-twill">Harbour twill</option><option value="ashlar-herringbone">Ashlar herringbone</option><option value="fell-hopsack">Fell hopsack</option><option value="peat-sharkskin">Peat sharkskin</option><option value="">Not sure yet</option></select></label>
+      <button class="button">Ask for this day</button>
+      <p role="status"></p>
+    </form>
+  </section>
+</main>
+
+<footer><span class="mark">Alderwick</span><span>Concept site by 101 Solutions</span></footer>
+
+<aside class="strip" aria-label="Cloth in view">
+  <span class="what"><b data-name>Harbour twill</b><span data-kind>2/2 twill, worsted, 340 g</span></span>
+  <span class="cost">from <b data-price>£6,400</b></span>
+  <a class="button small" href="#visit">Book a visit</a>
+</aside>
+</body>
+</html>

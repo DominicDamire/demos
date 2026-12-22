@@ -1,0 +1,12 @@
+/* Shared by index.html and walk.html: the fonts and the seven variables. Nothing else belongs here. */
+@font-face { font-family: "Hepta Slab"; src: url(fonts/hepta-slab.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url(fonts/hanken-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  --paper: #dde4e6;  /* Manchester sky, overcast */
+  --ink: #16262b;    /* wet slate */
+  --quiet: #4b5d63;
+  --line: #b3c0c4;
+  --accent: #0c5646; /* the green you see in the edge of a sheet of glass */
+  --font-head: "Hepta Slab", Rockwell, Georgia, serif;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+}
