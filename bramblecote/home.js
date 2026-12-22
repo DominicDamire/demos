@@ -1,12 +1,14 @@
 import { Garden } from './garden.js';
-import { FIRST, LAYOUTS, priceOf, gbp } from './data.mjs';
+import { FIRST, groundOf, priceOf, gbp } from './data.mjs';
 
 const $ = s => document.querySelector(s), making = $('#making'), stage = $('.stage'), canvas = stage.querySelector('canvas');
 const steps = [...stage.querySelectorAll('.step')], top = $('.top'), LAST = steps.length - 1, REST = 0.22;
 const clamp = x => Math.min(1, Math.max(0, x)), ease = t => t * t * (3 - 2 * t), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const choice = { ...FIRST };
-const look = $('.look'), panel = $('.panel'), shut = $('.shut'), when = $('#when'), form = $('#choose'), outside = document.querySelectorAll('main > section:not(#making), footer, .skip, .top, .strip');
-let garden = null, flat = false, p = -1, last = 0, raf = 0, rooms = [], free = false; // free: explore mode, the slider leads instead of the scrolling
+const look = $('.look'), panel = $('.panel'), shut = $('.shut'), when = $('#when'), form = $('#choose'), block = $('.block'), line = $('.line'), leader = $('.leader'), outside = document.querySelectorAll('main > section:not(#making), .skip, .top, .block');
+// what each note's leader line points at, in metres of the garden
+const POINT = [[1.4, -0.4, 0.6], [-2, -0.4, 4], [-2.2, -0.9, -1.5], [-3.2, 0, 2.6], [2.6, 2.1, -1], [1.6, -0.4, 1.4], [3.9, 1.9, -2.3], [-3, 0, 2]];
+let garden = null, flat = false, p = -1, last = 0, raf = 0, rooms = [], near = 0, scale = '', free = false; // free: explore mode, the slider leads instead of the scrolling
 
 // Where the page is, as a chapter number. Every chapter stands still for a while before the next one starts
 function aim() {
@@ -14,17 +16,24 @@ function aim() {
   const s = clamp(-making.getBoundingClientRect().top / (making.offsetHeight - innerHeight)) * LAST, i = Math.min(LAST - 1, Math.floor(s));
   return i + ease(clamp((s - i - REST) / (1 - 2 * REST)));
 }
+const seen = i => (free ? 0 : clamp(1.6 - Math.abs(p - i) * 8) * (1 - (garden?.near ?? 0))); // a note leaves before the next pieces fly in, and for a visitor who comes near
+let now = -1;
 function tell() {
-  steps.forEach((el, i) => {
-    const d = p - i, on = clamp(1.8 - Math.abs(d) * 4.2);
-    el.style.opacity = on; el.style.transform = calm.matches ? '' : `translateY(${-d * 46}px)`; el.inert = free || on < 0.5;
-  });
-  making.style.setProperty('--done', p / LAST);
-  const dusk = garden?.dusk ?? 0; making.style.setProperty('--dusk', dusk.toFixed(3)); making.style.setProperty('--night', +(dusk > 0.5));
+  steps.forEach((el, i) => { const on = seen(i); el.style.opacity = on; el.inert = on < 0.5; });
+  making.style.setProperty('--done', clamp((p - 1) / (LAST - 1)));
+  const i = Math.round(p); if (i !== now) { now = i; for (const b of line.querySelectorAll('button')) { +b.dataset.go === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); b.classList.toggle('done', b.dataset.go <= i); } }
+  const dusk = garden?.dusk ?? 0; making.style.setProperty('--dusk', dusk.toFixed(3)); making.style.setProperty('--night', +(dusk > 0.5)); point();
 }
+// The line from a note to the thing it is about: out along the rule under the headline, then straight to the spot. On an upright sheet it first drops past the words
+function point() {
+  const i = Math.round(Math.max(0, p)), el = steps[i], on = seen(i), h = el.firstElementChild; leader.style.opacity = on > 0 ? 1 : 0; if (!on || !garden?.scale) return;
+  const [gx, gy, gz] = POINT[i], [x1, y1] = garden.spot(gx, gy, stacked() ? -Math.abs(gz) : gz) /* upright: the near side is the right one */, left = el.offsetLeft, right = left + el.offsetWidth, x0 = !stacked() && el.dataset.at === 'tr' ? left : right - 0.5, y0 = el.offsetTop + h.offsetTop + h.offsetHeight - 0.5, down = stacked() ? el.offsetTop + el.offsetHeight + 4 : y0;
+  const x = x0 + (x1 - x0) * on, y = down + (y1 - down) * on; leader.firstElementChild.setAttribute('d', `M${x0} ${y0}V${down}L${x} ${y}`); leader.lastElementChild.setAttribute('transform', `translate(${x} ${y})`);
+}
+const stacked = () => getComputedStyle(document.documentElement).getPropertyValue('--stack') > 0;
 function draw(t) {
   raf = 0;
-  top.classList.toggle('ground', making.getBoundingClientRect().bottom < 90);
+  top.classList.toggle('ground', making.getBoundingClientRect().bottom < 120);
   if (flat) return;
   const to = calm.matches ? Math.round(aim()) : aim(), dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   const next = p < 0 || calm.matches || Math.abs(to - p) < 0.0005 ? to : p + Math.max(-dt * 5, Math.min(dt * 5, (to - p) * (1 - Math.exp(-dt * 9)))); // however far the jump, the camera travels the way there
@@ -32,28 +41,34 @@ function draw(t) {
   if (p !== to) ask();
 }
 const ask = () => { raf ||= requestAnimationFrame(draw); };
-// The room each chapter's words leave for the garden, in parts of the stage. Side by side the words hold the bottom left corner, stacked they hold the whole width
+// The room each chapter leaves for the garden, in parts of the stage: the sheet inside its frame, less the note in its corner and the title block in the other
 function room() {
-  if (free) { const H = stage.clientHeight; look.style.setProperty('--up', `${panel.offsetHeight}px`); const wide = stage.clientWidth > H; garden?.place({ l: 0.015, r: 0.985, t: (wide ? 12 : shut.offsetTop + shut.offsetHeight + 8) / H, b: ((wide ? panel : look).offsetTop - 10) / H }); /* side by side the garden runs on behind the buttons in the corners */ return ask(); }
-  const W = stage.clientWidth, H = stage.clientHeight, gap = Math.min(28, W * 0.03), stacked = getComputedStyle(document.documentElement).getPropertyValue('--stack') > 0;
+  const W = stage.clientWidth, H = stage.clientHeight, gap = Math.min(18, W * 0.02), tall = stacked(), m = parseFloat(getComputedStyle(block).right), edge = { l: (m + gap) / W, r: 1 - (m + gap) / W, t: (m + gap) / H, b: 1 - (m + gap) / H }; if (!tall) edge.l = (look.offsetLeft + look.offsetWidth + gap / 2) / W;
+  const low = el => [(W - el.offsetLeft + gap) / W, (H - el.offsetTop + gap) / H], high = el => [(W - el.offsetLeft + gap) / W, (el.offsetTop + el.offsetHeight + gap) / H];
+  if (free) { garden?.place(tall ? { ...edge, tall, t: (shut.offsetTop + shut.offsetHeight + gap) / H, b: (panel.offsetTop - gap) / H } : { ...edge, br: low(panel), tr: high(shut) }); return ask(); }
+  edge.t = (top.offsetTop + top.offsetHeight + gap) / H;
   rooms = steps.map((el, i) => {
-    const ty = (el.offsetTop - gap) / H, r = { l: gap / W, t: (top.offsetHeight + 4) / H, r: 1 - gap / W, b: ($('.strip').offsetTop - gap / 2) / H, tx: 0, ty };
-    return stacked ? { ...r, b: ty, tx: 1 } : { ...r, tx: (el.offsetLeft + el.offsetWidth + gap) / W };
+    if (tall) return { ...edge, tall, t: (el.offsetTop + el.offsetHeight + gap) / H, b: (block.offsetTop - gap) / H, x: 0 };
+    const at = el.dataset.at, r = { ...edge, br: low(block), [at]: [at[1] === 'l' ? (el.offsetLeft + el.offsetWidth + gap) / W : low(el)[0], at[0] === 't' ? high(el)[1] : low(el)[1]] }; return { ...r, x: garden?.aside(i, r) ?? 0 };
   });
-  fit(); ask();
+  fit(); ask(); point();
 }
-// Between two chapters it makes room before the next words come, and grows only after the last ones have gone
+// Between two chapters the model moves over once the old note has gone, and is in place before the new one comes
 function fit() {
   if (free || !garden || !rooms.length) return;
-  const i = Math.min(LAST - 1, Math.max(0, Math.floor(p))), a = rooms[i], b = rooms[i + 1], k = ease(clamp((Math.max(0, p) - i - (b.ty < a.ty ? 0.05 : 0.45)) / 0.5));
-  garden.place(Object.fromEntries(Object.keys(a).map(n => [n, a[n] + (b[n] - a[n]) * k])));
+  const i = Math.min(LAST - 1, Math.max(0, Math.floor(p))), a = rooms[i], b = rooms[i + 1], k = ease(clamp((Math.max(0, p) - i - 0.2) / 0.6)), mix = (x, y) => x + (y - x) * k, now = { tall: a.tall };
+  for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (n !== 'tall') { const [x, y] = [a[n], b[n]]; now[n] = typeof (x ?? y) === 'number' ? mix(x, y) : [mix((x ?? y)[0], (y ?? x)[0]), mix(x?.[1] ?? 0, y?.[1] ?? 0)]; }
+  garden.place(now);
 }
 function show(part) {
   Object.assign(choice, part); garden?.set(choice);
-  $('#called').textContent = LAYOUTS[choice.layout].name; $('#price').textContent = `from ${gbp(priceOf(choice))}`;
+  const g = groundOf(choice); $('#ground-head').textContent = g.head; $('#ground-text').textContent = g.text; line.querySelector('[data-go="5"]').textContent = g.stop;
+  $('#kind').value = choice.layout; $('#price').textContent = gbp(priceOf(choice)); if (free) named(); room();
   for (const i of form.elements) if (i.name) i.checked = choice[i.name] === i.value;
 }
 
+$('#kind').addEventListener('change', e => show({ layout: e.target.value }));
+line.addEventListener('click', e => { const b = e.target.closest('button'); if (b) scrollTo({ top: making.offsetTop + b.dataset.go / LAST * (making.offsetHeight - innerHeight), behavior: calm.matches ? 'instant' : 'smooth' }); });
 form.addEventListener('change', e => show({ [e.target.name]: e.target.value }));
 $('.plots').addEventListener('click', e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
@@ -76,12 +91,12 @@ addEventListener('keydown', e => {
   const go = { ArrowLeft: () => garden.nudge(0.14, 0), ArrowRight: () => garden.nudge(-0.14, 0), ArrowUp: () => garden.nudge(0, 0.1), ArrowDown: () => garden.nudge(0, -0.1), '+': () => garden.zoom(1.25), '=': () => garden.zoom(1.25), '-': () => garden.zoom(0.8), 0: () => garden.home() }[e.key];
   if (go && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(); }
 });
-addEventListener('scroll', ask, { passive: true }); addEventListener('resize', room); document.fonts.ready.then(room); calm.addEventListener('change', ask);
+addEventListener('scroll', ask, { passive: true }); addEventListener('resize', room); document.fonts.ready.then(() => garden && p >= 0 && room()); calm.addEventListener('change', ask);
 
 try {
-  garden = new Garden(canvas); garden.set(choice); room();
+  garden = new Garden(canvas); garden.set(choice);
   await garden.ready;
-  p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); fit(); tell(); garden.draw(); making.classList.add('live');
+  p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live');
 } catch (e) {
   console.warn('No 3D here, showing the picture instead.', e);
   garden = null; flat = true; making.classList.add('flat');

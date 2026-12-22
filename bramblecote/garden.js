@@ -303,7 +303,8 @@ export const ROAD = [
 // the outline of the whole model, in points
 const SHAPE = [[-8.1, 6.2].flatMap(x => [-4.2, 4.2].map(z => [x, -1.85, z])), [-7.95, -5.95].flatMap(x => [-4.05, 4.05].map(z => [x, 3.08, z])), [[6.05, LOW + 1.85, -4.05], [6, LOW + 0.75, 4], [6, LOW + 0.75, 0]],
   [2.35, 5.95].flatMap(x => [-3.95, -0.7].map(z => [x, DECK + 2.5, z])), [[-1.9, 2.1, -3.1], [0.1, 2.1, -3.1], [-0.9, 3.0, -3.1]]].flat().map(p => V(...p));
-const FOOT = SHAPE.slice(0, 4);                       // the board's corners: nothing of the model hangs lower on the screen
+// the outline of flat points, without the ones inside it
+const hull = pts => { const s = [...pts].sort((p, q) => p[0] - q[0] || p[1] - q[1]), half = l => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0])) h.pop(); h.push(p); } return h.slice(0, -1); }; return [...half(s), ...half(s.reverse())]; };
 const STAND = ROAD.map(({ tall, ...r }) => ({ wide: r, tall: { ...r, ...tall } }));
 const VIEWS = { hero: ROAD[0], plan: { yaw: 0.0, pitch: 1.45, size: 11, look: [-0.6, 0, 0] }, patio: { yaw: 0.95, pitch: 0.42, size: 6.4, look: [-3.4, 0.4, 0.2] }, lawn: { yaw: 0.35, pitch: 0.42, size: 7.6, look: [1.2, 0.2, -0.4] }, deck: { yaw: 0.5, pitch: 0.3, size: 5.4, look: [3.6, 0.6, -1.6] } };
 // what a visitor cannot fly through, and from which step it stands there: ground and terrace, then house, fence, pergola, bench, table, raised bed, beds, hedge, tree
@@ -510,12 +511,12 @@ export class Garden {
     const m = n => n.toFixed(1) + ' m'; dim(-6, -4, EDGE, -4, 0, -0.6, 0.62, m(PLOT.patio)); dim(EDGE, -4, 6, -4, 0, -0.6, 0.70, m(PLOT.long - PLOT.patio)); dim(6, -4, 6, 4, 1.1, 0, 0.76, m(PLOT.wide));
     const name = (x, z, text, t) => words.push([x, up(x, z), z, text, t, 0]); name((-6 + EDGE) / 2, 0, 'Terrace', 0.6); name((DECKED[0] + DECKED[1]) / 2, (DECKED[2] + DECKED[3]) / 2, 'Deck', 0.7);
     lawn?.disc ? name(lawn.disc[0], lawn.disc[1], 'Lawn', 0.7) : lawn ? name((lawn.rect[0] + lawn.rect[1]) / 2, (DECKED[3] + lawn.rect[3]) / 2, 'Lawn', 0.7) : name((EDGE + 0.42 + 6) / 2, (DECKED[3] + 4) / 2, 'Gravel', 0.7);
-    const uni = this.ink ??= { uDraw: { value: 0 }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2() }, uPx: { value: 1 }, uInk: { value: new THREE.Color('#1f45b8') }, tW: { value: null } }, flat = { transparent: true, depthWrite: false, uniforms: uni };
+    const uni = this.ink ??= { uDraw: { value: 0 }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2() }, uPx: { value: 1 }, uInk: { value: new THREE.Color('#1d3b8f') }, tW: { value: null } }, flat = { transparent: true, depthWrite: false, uniforms: uni };
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); for (const [k, v] of [['aA', A], ['aB', B], ['aK', K]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), 3)); g.instanceCount = A.length / 3;
     const lines = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...flat, side: THREE.DoubleSide, vertexShader: `attribute vec3 aA,aB,aK; uniform vec2 uRes; uniform float uDraw,uPx; varying float vS,vWd;
       void main(){ float t=clamp((uDraw-aK.x)/max(aK.y-aK.x,.001),0.,1.); vec4 a=projectionMatrix*viewMatrix*vec4(aA,1.), b=projectionMatrix*viewMatrix*vec4(mix(aA,aB,t),1.); vec2 d=(b.xy/b.w-a.xy/a.w)*uRes; d=length(d)>1e-4?normalize(d):vec2(1,0); vWd=aK.z*uPx; float w=t<=0.?0.:vWd*.75+1.; vec4 q=mix(a,b,position.x); q.xy+=vec2(-d.y,d.x)*position.y*w*2./uRes*q.w*.5; vS=position.y*w; q.z-=.0012*q.w; gl_Position=q; }`, fragmentShader: 'varying float vS,vWd; uniform vec3 uInk; uniform float uFade; void main(){ float a=clamp(vWd*.75+.5-abs(vS),0.,1.)*uFade; if(a<.01) discard; gl_FragColor=vec4(uInk,a);\n#include <colorspace_fragment>\n }' }));
-    const c = document.createElement('canvas'), x = c.getContext('2d'), row = 64; c.width = 320; c.height = row * words.length; const draw = () => { x.clearRect(0, 0, c.width, c.height); x.font = '700 38px "National Park", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; words.forEach(([, , , t, , paper], i) => { const w = x.measureText(t).width + 26; x.fillStyle = paper ? '#e6e8de' : 'rgba(230,232,222,.9)'; x.fillRect(160 - w / 2, i * row + 6, w, row - 12); x.fillStyle = '#1f45b8'; x.fillText(t, 160, (i + 0.54) * row); }); }; draw();
-    const tex = new THREE.CanvasTexture(c); document.fonts?.load('700 38px "National Park"').then(() => { draw(); tex.needsUpdate = true; this.#ask(); }, () => {});
+    const c = document.createElement('canvas'), x = c.getContext('2d'), row = 64; c.width = 320; c.height = row * words.length; const draw = () => { x.clearRect(0, 0, c.width, c.height); x.font = '400 34px "DM Mono", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; words.forEach(([, , , t, , paper], i) => { const w = x.measureText(t).width + 26; x.fillStyle = paper ? '#dcdeda' : 'rgba(220,222,218,.92)'; x.fillRect(160 - w / 2, i * row + 6, w, row - 12); x.fillStyle = '#1d3b8f'; x.fillText(t, 160, (i + 0.54) * row); }); }; draw();
+    const tex = new THREE.CanvasTexture(c); document.fonts?.load('400 34px "DM Mono"').then(() => { draw(); tex.needsUpdate = true; this.#ask(); }, () => {});
     const P = [], O = [], U = [], T = [], ix = []; words.forEach(([a, y, z, , t], i) => { for (const [e, f] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { P.push(a, y, z); O.push((e - 0.5) * 160, (f - 0.5) * 32); U.push(e, 1 - (i + 1 - f) / words.length); T.push(t); } const o = i * 4; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); });
     const wg = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['aO', O, 2], ['uv', U, 2], ['aT', T, 1]]) wg.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); wg.setIndex(ix); uni.tW.value?.dispose(); uni.tW.value = tex;
     const label = new THREE.Mesh(wg, new THREE.ShaderMaterial({ ...flat, depthTest: false, vertexShader: 'attribute vec2 aO; attribute float aT; uniform vec2 uRes; uniform float uPx,uDraw; varying vec2 vU; varying float vA; void main(){ vU=uv; vA=smoothstep(aT,aT+.1,uDraw); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_Position.xy+=aO*uPx*2./uRes*gl_Position.w; }', fragmentShader: 'uniform sampler2D tW; uniform float uFade; varying vec2 vU; varying float vA; void main(){ vec4 t=texture2D(tW,vU); t.a*=vA*uFade; if(t.a<.01) discard; gl_FragColor=t; }' }));
@@ -585,7 +586,7 @@ export class Garden {
     if (this.#glide) { if (t - this.#glide.t0 < this.#glide.ms) live = true; else this.#glide = null; }
     const k = this.#calm.matches ? 1 : 1 - Math.exp(-dt * (this.#back ? 3.2 : 13)); let far = 0; for (const n in this.#want) { const d = this.#want[n] - this.#hand[n]; far = max(far, abs(d)); this.#hand[n] += d * k; } if (far > 0.0008 && k < 1) live = true; else Object.assign(this.#hand, this.#want);
     const moving = live || this.#dirty || this.#moved || !!this.#touch.size; clearTimeout(this.#rest); this.#soft = moving && this.#shown; if (this.#soft) this.#rest = setTimeout(() => this.#ask(), 160); // fewer pixels while it moves, all of them when it stops
-    this.#shown = true; this.#stale ||= this.#dirty; this.#dirty = this.#moved = false; this.draw(t);
+    this.#shown = true; this.#stale ||= this.#dirty; this.#dirty = this.#moved = false; this.draw(t); this.drawn?.();
     if (this.#soft && gap > 24 && gap < 200) this.#slow++; else this.#slow = max(0, this.#slow - 0.5);          // too slow for a while: fewer still
     if (this.#slow > 16 && this.#ease > 0.3) { this.#ease *= 0.75; this.#slow = 0; }
     this.#last = t; if (live) this.#ask();
@@ -599,7 +600,7 @@ export class Garden {
   #stand({ yaw, pitch, d, look: [x, y, z] }, a) { const c = this.#cam; c.position.set(x + d * sin(yaw) * cos(pitch), y + d * sin(pitch), z + d * cos(yaw) * cos(pitch)); c.near = max(0.15, d - 26); c.far = d + 18; c.aspect = a; c.lookAt(x, y, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); return c; }
   #pose(a, place) {
     const h = this.#hand; if (this.#free) { const b = this.#whole(a, place); return { ...b, yaw: b.yaw + h.yaw, pitch: b.pitch + h.pitch, d: b.d / Math.exp(h.zoom), look: [b.look[0] + h.x, b.look[1] + h.y, b.look[2] + h.z] }; }
-    const q = this.#road(place.tx === 1), P = { yaw: q.yaw + h.yaw, pitch: clamp(q.pitch + h.pitch, 0.05, 1.5), d: q.size / 2 / HALF, look: q.look }; this.#stand(P, a);
+    const q = this.#road(place.tall), P = { yaw: q.yaw + h.yaw, pitch: clamp(q.pitch + h.pitch, 0.05, 1.5), d: q.size / 2 / HALF, look: q.look }; this.#stand(P, a);
     const [x, y, z] = place.l === undefined ? [place[0], place[1], place[2] * min(1, a / 1.38)] : this.#fit(a, place, h); return { ...P, x, y, z };
   }
   // explore mode starts from here: all of the garden, on a real camera that can walk up to it
@@ -607,16 +608,19 @@ export class Garden {
     const key = [a.toFixed(3), ...Object.values(place)].join(); if (this.#whence?.key === key) return this.#whence; const tall = a < 1, look = [-0.9, 0, 0.1], B = { key, yaw: tall ? 1.0 : 0.6, pitch: tall ? 0.8 : 0.5, d: 40, look, x: 0, y: 0, z: 1 };
     for (let i = 0; i < 4; i++) { this.#stand(B, a); const f = this.#fit(a, place); B.x = f[0]; B.y = f[1]; B.d /= f[2]; } return this.#whence = B;
   }
-  // As large as the whole model can be inside `room` while its edge stays clear of the words, which hold everything left of `tx` and below `ty`
-  #fit(a, { l, t, r, b, tx = 0, ty = 1 }, hand) {
+  // As large as the whole model can be inside `room` (l t r b, parts of the canvas), while its outline stays clear of what stands in the corners:
+  // tl tr bl br, each [width, height]. It stands in the middle, moved by `x`; everything here changes smoothly with the camera, so the picture never shakes
+  #fit(a, { l, t, r, b, x: aside = 0, ...corner }, hand) {
     const flat = p => { D.copy(p).project(this.#cam); return [D.x * a / 2, -D.y / 2]; };
-    const e = 0.9 * smooth(0.4, 0.8, this.#p) * (1 - smooth(1.2, 1.5, this.#p)), foot = FOOT.map(p => flat(AT.set(p.x > 0 ? p.x + e : p.x, p.y, p.z))); // the drawing's measures hang over the edge
-    const out = e / 0.9, hang = e > 0 ? [[-6, -4.75], [7.1, -4.75], [7.35, 0], [7.1, 4]].map(([x, z]) => { const X = clamp(x, -6, 6), Z = clamp(z, -4, 4); return flat(AT.set(mix(X, x, out), oldY(X, Z), mix(Z, z, out))); }) : [], q = [...SHAPE.map(flat), ...hang, ...(hand && tx === 1 ? foot : [])], xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys);
-    const low = (X0, X1) => { let m = -9; for (const [i, [xa, ya]] of foot.entries()) { if (xa >= X0 && xa <= X1) m = max(m, ya); for (const [xb, yb] of foot.slice(i + 1)) for (const X of [X0, X1]) if ((xa - X) * (xb - X) < 0) m = max(m, mix(ya, yb, (X - xa) / (xb - xa))); } return m; }; // the lowest point of the model between two uprights
-    const over = (z, cx, cy) => (tx > 0 ? low(-cx / z, (tx * a - cx) / z) * z + cy - ty : -1), at = (z, sx, sy) => [r * a - x1 * z - sx, t - y0 * z + sy], fits = (z, sx = 0, sy = 0) => { const [cx, cy] = at(z, sx, sy); return x0 * z + cx >= l * a - 1e-6 && y1 * z + cy <= b + 1e-6 && over(z, cx, cy) <= 0; };
-    const most = (hi, ok) => { let lo = 0; if (ok(hi)) return hi; for (let i = 0; i < 34; i++) { const m = (lo + hi) / 2; ok(m) ? lo = m : hi = m; } return lo; };
-    let z = most(6, k => k > 0 && fits(k)); const sx = most(max(0, ((r - l) * a - (x1 - x0) * z) / 2), k => fits(z, k)), sy = most(max(0, (b - t - (y1 - y0) * z) / 2), k => fits(z, sx, k)); let [cx, cy] = at(z, sx, sy);
-    if (hand && (hand.zoom || hand.x || hand.y)) { const k = Math.exp(hand.zoom), mx = (x0 + x1) / 2 * z + cx, my = (y0 + y1) / 2 * z + cy; cx = mx - (mx - cx) * k + hand.x; cy = my - (my - cy) * k + hand.y; z *= k; cy -= max(0, over(z, cx, cy)); } // however far the visitor goes, the words stay free
+    const out = smooth(0.4, 0.8, this.#p) * (1 - smooth(1.2, 1.5, this.#p)), hang = out > 0 ? [[-6, -4.75], [7.1, -4.75], [7.35, 0], [7.1, 4]].map(([x, z]) => { const X = clamp(x, -6, 6), Z = clamp(z, -4, 4); return flat(AT.set(mix(X, x, out), oldY(X, Z), mix(Z, z, out))); }) : []; // the drawing's measures hang over the edge
+    const q = hull([...SHAPE.map(flat), ...hang]), xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys);
+    const reach = (X0, X1, s) => { let m = -9; for (const [i, [xa, ya]] of q.entries()) { const [xb, yb] = q[(i + 1) % q.length]; if (xa >= X0 && xa <= X1) m = max(m, ya * s); for (const X of [X0, X1]) if ((xa - X) * (xb - X) < 0) m = max(m, mix(ya, yb, (X - xa) / (xb - xa)) * s); } return m; }; // how far down (s 1) or up (s -1) the model comes between two uprights
+    const near = hand ? smooth(0, 0.35, hand.zoom) : 0, held = Object.entries(corner).filter(([k, v]) => v?.[1] > 0 && 'tl tr bl br'.includes(k)).map(([k, [w, h]]) => (k === 'br' ? [k, w, h] : [k, w, h * (1 - near)])); // the words step aside for a visitor who comes near
+    const span = (z, cx, lo, hi) => { for (const [k, w, h] of held) { const s = k[0] === 'b' ? 1 : -1, m = (k[1] === 'l' ? reach(-9, (w * a - cx) / z, s) : reach(((1 - w) * a - cx) / z, 9, s)); if (m > -9) s > 0 ? hi = min(hi, 1 - h - m * z) : lo = max(lo, h + m * z); } return [lo, hi]; };
+    const at = z => clamp(((l + r) / 2 + aside) * a - (x0 + x1) / 2 * z, l * a - x0 * z, max(l * a - x0 * z, r * a - x1 * z)), room = z => span(z, at(z), t - y0 * z, b - y1 * z);
+    let lo = 0, hi = (r - l) * a / (x1 - x0); for (let i = 0; i < 30; i++) { const z = (lo + hi) / 2, [p, q] = room(z); p <= q ? lo = z : hi = z; }
+    let z = lo, cx = at(z), cy = clamp((t + b) / 2 - (y0 + y1) / 2 * z, ...room(z));
+    if (hand && (hand.zoom || hand.x || hand.y)) { const k = Math.exp(hand.zoom), mx = (x0 + x1) / 2 * z + cx, my = (y0 + y1) / 2 * z + cy; cx = mx - (mx - cx) * k + hand.x; cy = my - (my - cy) * k + hand.y; z *= k; const [p, q] = span(z, cx, -9, 9); cy = min(max(cy, p), q); } // however far the visitor goes, the words stay free
     return [cx / a * 2 - 1, 1 - cy * 2, z];
   }
   #camera(t, W, H, place) {
@@ -661,7 +665,7 @@ export class Garden {
     for (const { l } of this.#lamps) l.visible = p > 5.57 && p < 6.45;
     if (this.#stale) { this.#r.shadowMap.needsUpdate = true; this.#stale = false; } // drawn again only when a piece or the sun has moved, and then in the same picture
   }
-  #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); const q = this.#hand; if (!this.#free && !this.#glide && !(q.yaw || q.pitch || q.zoom || q.x || q.y)) { this.#u.uPV.value.multiplyMatrices(this.#cam.projectionMatrix, this.#cam.matrixWorldInverse); place.tx === 1 ? this.#u.uWay.value.set(0, 1, 0) : this.#u.uWay.value.set(1, 0, 3.2); } // the ways in belong to the chapter's own camera, not to the visitor's hand
+  #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); const q = this.#hand; if (!this.#free && !this.#glide && !(q.yaw || q.pitch || q.zoom || q.x || q.y)) { this.#u.uPV.value.multiplyMatrices(this.#cam.projectionMatrix, this.#cam.matrixWorldInverse); place.tall ? this.#u.uWay.value.set(0, 1, 0) : this.#u.uWay.value.set(1, 0, 3.2); } // the ways in belong to the chapter's own camera, not to the visitor's hand
      this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 * min(1, H / px / 560) : 1); this.#r.render(this.#scene, this.#cam); }
   draw(t = performance.now()) {
     const c = this.#c, w = c.clientWidth || c.width, h = c.clientHeight || c.height, most = (this.#soft ? MOVE * this.#ease : REST) * (this.#low ? 0.55 : 1), px = min(devicePixelRatio || 1, 2, sqrt(most / (w * h))), W = Math.round(w * px), H = Math.round(h * px); if (!W || !H) return;
@@ -696,6 +700,15 @@ export class Garden {
   }
   home() { this.#hold(); this.#back = true; this.#want = rested(); this.#hand.yaw -= Math.round(this.#hand.yaw / TAU) * TAU; this.#ask(); return this; }
   place(x, y, scale) { this.#place = typeof x === 'object' ? x : [x, y, scale]; this.#ask(); return this; }
+  // how far beside the middle the model is largest in this room, at step p. For the page's layout, once per window size
+  aside(p, room) {
+    if (!this.#cam) return 0; const was = this.#p, c = this.#c, a = c.clientWidth / c.clientHeight; this.#p = p; const q = this.#road(room.tall); this.#stand({ ...q, d: q.size / 2 / HALF }, a); let best = 0, most = 0;
+    for (let i = 0; i <= 40; i++) { const x = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.01, z = this.#fit(a, { ...room, x })[2] * (1 - 0.25 * abs(x)); if (z > most + 1e-4) { most = z; best = x; } } this.#p = was; return best;
+  }
+  // a point of the garden, in pixels of the canvas, as last drawn. And the scale there: how many times smaller than life on a screen of 96 pixels to the inch
+  spot(x, y, z) { D.set(x, y, z).project(this.#cam); return [(D.x + 1) / 2 * this.#c.clientWidth, (1 - D.y) / 2 * this.#c.clientHeight]; }
+  get scale() { const P = this.#now; return P ? 2 * HALF * P.d / (P.z * this.#c.clientHeight) * 96 / 0.0254 : 0; }
+  get near() { return smooth(0, 0.35, this.#hand.zoom); }
   async still(width, height, place = [0, 0, 0.94]) { // the garden as it stands now, in the middle of its own picture
     await this.ready; this.#soft = false; const out = document.createElement('canvas'), lay = this.#lay; out.width = width; out.height = height; if (lay) { for (const n of lay.names) this.lays[n].uLay.value = 1; this.#lay = null; this.#dirty = true; }
     this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); out.getContext('2d').drawImage(this.#c, 0, 0); this.draw();

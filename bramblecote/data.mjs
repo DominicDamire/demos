@@ -22,6 +22,12 @@ export const LAYOUTS = {
   round: { name: 'Round lawn garden', base: 45200 },
   gravel: { name: 'Gravel garden', base: 38600 },
 };
+// The fifth step, by what goes on the ground
+export const GROUND = {
+  turf: { stop: 'Turf', head: 'Turf rolls out', text: `First topsoil: ${PLOT.turfSoil} mm under the turf, ${PLOT.bedSoil} mm in the beds. The rolls are staggered like brickwork and need about three weeks to root.` },
+  gravel: { stop: 'Gravel', head: 'Gravel goes down', text: `First topsoil: ${PLOT.bedSoil} mm in the beds. Then the gravel is tipped, raked level and planted straight through.` },
+};
+export const groundOf = g => GROUND[g.layout === 'gravel' ? 'gravel' : 'turf'];
 export const FIRST = { paving: 'sandstone', planting: 'cottage', layout: 'lawn' };
 
 const paved = PLOT.patio * PLOT.wide;
