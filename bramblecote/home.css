@@ -1,6 +1,6 @@
 @font-face { font-family: "National Park"; font-weight: 400; font-display: swap; src: url(fonts/NationalPark-Regular.woff2) format("woff2"); }
 @font-face { font-family: "National Park"; font-weight: 700; font-display: swap; src: url(fonts/NationalPark-Bold.woff2) format("woff2"); }
-:root { --film: #dfe6e0; --sheet: #eff3ee; --yew: #1b2d26; --chalk: #2450c4; --evening: #1a2a38; --x: .332; --y: .15; --k: .70; --strip: 4.6rem; --stack: 0; }
+:root { --film: #dcdacb; --sheet: #eff3ee; --yew: #1b2d26; --chalk: #2450c4; --evening: #1a2a38; --x: .332; --y: .15; --k: .70; --strip: 4.6rem; --stack: 0; }
 *, *::before, *::after { box-sizing: border-box; margin: 0; }
 html { font: 400 clamp(15px, min(1.18vw, 1.95vh), 26px)/1.5 "National Park", "Gill Sans", "Trebuchet MS", sans-serif; color: var(--yew); background: var(--film); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body { overflow-x: clip; }
@@ -22,6 +22,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* The evening of the sixth chapter reaches the whole stage: home.js sets --dusk, and --night turns the words over at half of it, so they never go grey on grey */
 #making { --dusk: 0; --night: 0; --ink: color-mix(in oklab, #eef3f6 calc(var(--night) * 100%), var(--yew)); --ground: color-mix(in oklab, var(--evening) calc(var(--dusk) * 100%), var(--film)); position: relative; height: calc(100svh * 7.6); background: var(--ground); color: var(--ink); }
 .top { background: var(--ground); position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 1.35rem 3.4rem; }
+.live .top:not(.ground) { box-shadow: 0 1px color-mix(in oklab, currentColor 22%, transparent); } /* the frame's upper edge, like the strip's: what is lowered in comes from behind it */
 .top.ground { background: var(--sheet); color: var(--yew); }
 .name { font-weight: 700; font-size: 1.5rem; letter-spacing: -.01em; text-decoration: none; }
 /* one list of links: in a row, or on upright screens a popover behind the Menu button */
@@ -142,8 +143,8 @@ footer div { max-width: 88rem; margin: 0 auto; padding: 1.8rem 3.4rem 2.2rem; di
   .step.first .go { display: none; } /* the strip below has the button */
   #choose { margin-top: .4rem; } .pick { gap: 0 .9rem; } .pick label { min-height: 2.5rem; }
   .top, .look { height: 3.7rem; padding-block: 0; }
-  .live .top:not(.ground) { background: none; pointer-events: none; } .live .top > * { pointer-events: auto; } /* over the garden the controls share the header */
-  #making:not(.exploring) .look { inset: 0 0 auto; align-items: center; justify-content: flex-end; padding-inline: 1.25rem 6.1rem; background: var(--ground); }
+  .live .top:not(.ground) { background: none; box-shadow: none; pointer-events: none; } .live .top > * { pointer-events: auto; } /* over the garden the controls share the header */
+  #making:not(.exploring) .look { inset: 0 0 auto; align-items: center; justify-content: flex-end; padding-inline: 1.25rem 6.1rem; background: var(--ground); box-shadow: 0 1px color-mix(in oklab, currentColor 22%, transparent); }
   .look .open span { display: none; }
   .strip .button { padding-inline: .8rem; }
 }
