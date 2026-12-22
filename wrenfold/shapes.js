@@ -15,10 +15,16 @@ export const cut = (k, f, ...g) => (x, y) => g.reduce((d, h) => -smin(-d, h(x, y
 export const both = (k, f, g) => (x, y) => -smin(-f(x, y), -g(x, y), k);
 
 // Marching squares over [-R, R]. Loops run with the material on their left: outsides anticlockwise, holes clockwise. The biggest comes first.
-export function outline(f, R, step = 0.12) {
+// These fields never change faster than the distance does (`far`), so a block whose middle lies far from the edge holds no edge and gets one value. A picture of a letter is not such a field
+export function outline(f, R, step = 0.12, far = true) {
   const n = Math.ceil(2 * R / step) + 1, at = i => -R + i * step, v = new Float64Array(n * n), next = new Map(), pt = new Map();
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) v[j * n + i] = f(at(i), at(j)) || 1e-9;
+  const B = 8, blocks = Math.ceil(n / B), busy = new Uint8Array(blocks * blocks);
+  for (let J = 0; J < n; J += B) for (let I = 0; I < n; I += B) {
+    const d = far ? f(at(I + B / 2), at(J + B / 2)) : 0, near = !(abs(d) > (B / 2 + 1) * 1.5 * step); if (near) busy[J / B * blocks + I / B] = 1;
+    for (let j = J; j < min(n, J + B); j++) for (let i = I; i < min(n, I + B); i++) v[j * n + i] = near ? f(at(i), at(j)) || 1e-9 : d;
+  }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    if (!busy[(j >> 3) * blocks + (i >> 3)]) { i |= B - 1; continue; } // the edge keeps clear of the next block too
     const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], d = c.map(([a, b]) => v[b * n + a]);
     if (d.every(x => x < 0) || d.every(x => x > 0)) continue;
     const id = [(j * n + i) * 2, (j * n + i + 1) * 2 + 1, ((j + 1) * n + i) * 2, (j * n + i) * 2 + 1];
@@ -42,10 +48,10 @@ export const ring = (r, n = 128, cx = 0, cy = 0) => Array.from({ length: n }, (_
 const bag = () => ({ p: [], n: [] });
 const quad = (g, a, b, c, d, na, nb, nc, nd) => { g.p.push(...a, ...b, ...c, ...a, ...c, ...d); g.n.push(...na, ...nb, ...nc, ...na, ...nc, ...nd); };
 const geo = (...bags) => {
-  const g = new THREE.BufferGeometry(); let at = 0;
-  bags.forEach((b, i) => { g.addGroup(at, b.p.length / 3, i); at += b.p.length / 3; });
-  g.setAttribute('position', new THREE.Float32BufferAttribute(bags.flatMap(b => b.p), 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(bags.flatMap(b => b.n), 3));
+  const g = new THREE.BufferGeometry(), size = bags.reduce((s, b) => s + b.p.length, 0), p = new Float32Array(size), n = new Float32Array(size); let at = 0;
+  bags.forEach((b, i) => { g.addGroup(at / 3, b.p.length / 3, i); p.set(b.p, at); n.set(b.n, at); at += b.p.length; });
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   return g;
 };
 
@@ -183,6 +189,9 @@ export const JEWELS = { plate: ['centre', 'third', 'fourth', 'escape', 'fork', '
 export const PHASE = RUN.start + FORK.dir;
 // step: how many beats' worth the escape wheel has let through, fork: how far the lever leans
 export const escapement = beat => { const n = floor(beat + EARLY), i = min(STEPS, (beat + EARLY - n) / SPAN * STEPS), l = RUN.prog[((n % 2) + 2) % 2], k = min(STEPS - 1, floor(i)); return { step: 2 * floor(n / 2) + mix(l[k], l[k + 1], i - k), fork: leverAt(beat) }; };
+
+// how many beats until the escape wheel stands still again
+export const untilRest = beat => { const f = beat + EARLY - floor(beat + EARLY); return (f < SPAN ? SPAN : 1 + SPAN) - f; };
 
 // ---- a lug, the one at two o'clock: it sweeps from the case down to the wrist, with a flat top, a chamfer that widens towards the tip, and a drilled flank.
 // Groups: 0 brushed (top and flanks), 1 polished (chamfers and underside). BAR: where the spring bar goes through, [y, z]
