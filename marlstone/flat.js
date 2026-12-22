@@ -64,7 +64,7 @@ export const tube = (pts, r, n = pts.length * 8, m = 10) => new THREE.TubeGeomet
 export function loft(rings, n = 48, cap = true) {
   const pos = [], uv = [], idx = [];
   for (const [w, d, y, e = 2.4, cx = 0, cz = 0] of rings) for (let i = 0; i <= n; i++) {
-    const t = i / n * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t);
+    const t = i / n * 2 * Math.PI, z0 = (v) => Math.abs(v) < 1e-9 ? 0 : v, c = z0(Math.cos(t)), s = z0(Math.sin(t)); // rounding dust to the power 2/e is not small: it opened the seam
     pos.push(cx + w / 2 * Math.sign(c) * Math.abs(c) ** (2 / e), y, cz + d / 2 * Math.sign(s) * Math.abs(s) ** (2 / e)); uv.push(i / n, y);
   }
   for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * (n + 1) + i, b = a + n + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
@@ -134,6 +134,10 @@ export class Kit {
     const L = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx || 0, ry, o.rz || 0, 'YXZ')).setPosition(x, y, z).multiply(new THREE.Matrix4().makeScale(...S));
     const c = bb.getCenter(new THREE.Vector3()); // centred on its footprint, standing on y; `back` puts its rear at z
     if (!o.raw) L.multiply(new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, o.back ? -bb.min.z : -c.z));
+    if (!o.raw && (o.rx || o.rz)) { // tilted: what is lowest now stands on y, and with `back` what is rearmost now is at z
+      const t = new THREE.Box3(), v = new THREE.Vector3(); for (const q of list) { const P = q.geometry.attributes.position, M = L.clone().multiply(q.matrixWorld); for (let i = 0; i < P.count; i++) t.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(M)); }
+      L.premultiply(new THREE.Matrix4().makeTranslation(0, y - t.min.y, o.back ? z - t.min.z : 0));
+    }
     const W = this.m.clone().multiply(L);
     for (const q of list) {
       const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) if (q.geometry.attributes[n]) g.setAttribute(n, q.geometry.attributes[n]);
