@@ -1,65 +1,59 @@
-/* The walk-inside page. Colours and fonts come from site.css; the fallbacks match it. */
-html, body { height: 100%; margin: 0; overflow: hidden; background: var(--paper, #dde4e6); color: var(--ink, #16262b); font: 500 15px/1.4 var(--font-body, "Hanken Grotesk", system-ui, sans-serif); }
-main { position: fixed; inset: 0; }
+/* The walk-inside page. Colours, fonts, the glass pane and the lift come from site.css */
+*, ::before, ::after { box-sizing: border-box; }
+a { color: inherit; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--paper); color: var(--ink); font: 500 1rem/1.4 var(--font-body); }
+html { font-size: clamp(100%, min(.9vw, 1.7vh), 137%); }
+main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 #view.drag { cursor: grabbing; }
-#view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent, #0c5646); }
-.bar { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
-.bar > *, .where { pointer-events: auto; background: var(--paper, #dde4e6); border-radius: 4px; }
-.back { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 16px; color: inherit; text-decoration: none; }
-.back:hover { color: var(--accent, #0c5646); }
-.pick { display: flex; margin: 0; }
-.pick label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; color: var(--quiet, #4b5d63); }
-.pick label + label { border-left: 1px solid var(--line, #b3c0c4); }
-.pick select { font: inherit; color: var(--ink, #16262b); background: transparent; border: 0; height: 44px; padding: 0 4px; cursor: pointer; }
-a:focus-visible, select:focus-visible, .plan g:focus-visible { outline: 2px solid var(--accent, #0c5646); outline-offset: 2px; }
-.where { position: absolute; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 16px; padding: 12px 18px 12px 12px; }
-.plan { line-height: 0; }
-.plan svg { width: 190px; max-height: 170px; display: block; overflow: visible; }
-.plan rect { fill: transparent; stroke: var(--ink, #16262b); stroke-width: .07; }
-.plan g { cursor: pointer; outline-offset: 0; }
-.plan g:hover rect { fill: var(--line, #b3c0c4); }
-.plan g.on rect { fill: color-mix(in srgb, var(--accent, #0c5646) 22%, transparent); }
+#view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+:is(a, button, .plan g):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; border-radius: 3px; }
+
+/* The floor you are on, next to the lift: the same big number as outside */
+.lift::after { content: ""; position: absolute; left: 42%; width: 3px; bottom: calc(var(--end) + var(--lo) / 42 * (100% - 2 * var(--end))); height: calc((var(--hi) - var(--lo)) / 42 * (100% - 2 * var(--end))); background: var(--ink); } /* the floors that have this flat */
+.storey { position: absolute; left: calc(var(--m) * 2 + var(--rail)); top: var(--m); display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: .8rem; }
+.storey b { grid-column: 1 / -1; min-width: 2ch; text-align: center; font: 700 clamp(3.4rem, min(15svh, 9vw), 9rem)/.84 var(--font-head); font-variant-numeric: tabular-nums lining-nums; }
+.storey button { min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 3px; background: #12242b14; font: 600 1.5rem/1 var(--font-head); cursor: pointer; } .storey button:hover:enabled { background: var(--accent); } .storey button:disabled { opacity: .35; cursor: default; }
+.bar { position: absolute; top: var(--m); right: var(--m); display: flex; align-items: center; gap: .4rem; padding: .2rem; }
+.back { display: inline-flex; gap: .6rem; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 1rem; text-decoration: none; border-radius: 3px; } .back:hover { background: #fff; }
+.kinds { display: flex; gap: 2px; } .kinds a { display: grid; place-items: center; min-height: 2.75rem; padding: 0 .85rem; font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 3px; } .kinds a:hover { background: #fff8; } .kinds [aria-current] { background: #fff; box-shadow: inset 0 -3px var(--accent); }
+
+/* Where you are standing */
+.where { position: absolute; right: var(--m); bottom: var(--m); padding: 1rem 1.1rem 1.1rem; }
+.room { margin: 0; font: 700 1.9rem/1 var(--font-head); } .fact { margin: .25rem 0 .9rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.plan { line-height: 0; } .plan svg { width: clamp(9rem, 17vw, 17rem); max-height: 26svh; display: block; overflow: visible; }
+.plan rect { fill: transparent; stroke: var(--ink); stroke-width: .07; }
+.plan g { cursor: pointer; } .plan g:hover rect { fill: #fff; } .plan g.on rect { fill: var(--accent); }
 .plan g.out rect { stroke-dasharray: .22 .16; }
-.plan .gap { stroke: var(--paper, #dde4e6); stroke-width: .2; }
-.plan .pane { stroke: var(--accent, #0c5646); stroke-width: .16; }
-.plan .me { fill: var(--accent, #0c5646); pointer-events: none; }
-.plan .cone { fill: var(--accent, #0c5646); opacity: .28; pointer-events: none; }
-.room { margin: 0; font: 600 22px/1.15 var(--font-head, "Hepta Slab", Georgia, serif); }
-.fact { margin: 4px 0 0; color: var(--quiet, #4b5d63); font-variant-numeric: tabular-nums; }
-.hint { position: absolute; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; padding: 11px 16px; background: var(--paper, #dde4e6); border-radius: 4px; transition: opacity .4s; }
-.touch { display: none; }
-@media (pointer: coarse) { .mouse { display: none; } .touch { display: inline; } }
+.plan .gap { stroke: #ecf3f5; stroke-width: .2; } .plan .pane { stroke: #5f8ea5; stroke-width: .16; }
+.plan .me { fill: var(--ink); pointer-events: none; } .plan .cone { fill: var(--ink); opacity: .3; pointer-events: none; }
+.hint { position: absolute; left: calc(var(--m) * 2 + var(--rail)); bottom: var(--m); margin: 0; padding: .7rem 1.1rem; transition: opacity .4s; }
+.touch { display: none; } @media (pointer: coarse) { .mouse { display: none; } .touch { display: inline; } }
 .hint.off { opacity: 0; pointer-events: none; }
 .load { position: absolute; inset: 0; background: var(--paper, #dde4e6); display: grid; place-items: center; transition: opacity .6s, visibility 0s .6s; }
 .load > div { width: min(420px, calc(100vw - 48px)); }
 .load.shot { background-size: cover; background-position: center; }
 .load.shot > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* flown in: only the last frame of the flight, no card and no words; screen readers still hear the progress */
 .load.shot.off { transition: opacity .3s linear, visibility 0s .3s; }
-.bar, .where { transition: opacity .5s; }
-.flying .bar, .flying .where, .flying .hint { opacity: 0; pointer-events: none; }
+:is(.bar, .where, .lift, .storey) { transition: opacity .5s; }
+.flying :is(.bar, .where, .hint, .lift, .storey) { opacity: 0; pointer-events: none; }
 .load.off { opacity: 0; visibility: hidden; }
-.lt { margin: 0 0 18px; font: 600 clamp(26px, 5vw, 38px)/1.1 var(--font-head, "Hepta Slab", Georgia, serif); text-wrap: balance; }
-.track { height: 4px; background: var(--line, #b3c0c4); }
-.track i { display: block; height: 100%; width: 100%; background: var(--accent, #0c5646); transform: scaleX(0); transform-origin: left; }
-.ls { margin: 12px 0 0; color: var(--quiet, #4b5d63); }
+.lt { margin: 0 0 1.2rem; font: 700 clamp(2.4rem, 7vw, 5rem)/.95 var(--font-head); text-wrap: balance; }
+.track { height: 6px; background: #12242b24; border-radius: 3px; overflow: hidden; }
+.track i { display: block; height: 100%; width: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.ls { margin: .8rem 0 0; color: var(--quiet); }
 .load.fail .track { display: none; }
-.cut { position: absolute; inset: 0; background: var(--ink, #16262b); opacity: 0; pointer-events: none; transition: opacity .16s; }
+.cut { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .16s; }
 .cut.on { opacity: 1; }
 .nojs { position: relative; padding: 24px; }
-@media (max-height: 860px), (max-width: 1000px) { .plan svg { width: 132px; max-height: 118px; } .where { padding: 10px 14px 10px 10px; gap: 12px; } }
-@media (max-height: 640px), (max-width: 640px) { .plan svg { width: 96px; max-height: 84px; } .where { padding: 8px 12px 8px 8px; gap: 10px; } .room { font-size: 17px; } .fact { font-size: 13px; margin-top: 2px; } }
+.map { margin: .7rem 0 0; font-size: .75rem; color: var(--quiet); } .map a { color: inherit; }
+
+@media (max-width: 860px) { .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .back { padding: 0; font-size: 1.2rem; } }
 @media (max-width: 640px) {
-  .bar { top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; }
-  .back { padding: 0 12px; font-size: 14px; white-space: nowrap; }
-  .pick label { padding: 0 2px 0 8px; gap: 0; font-size: 0; }
-  .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .pick select { font-size: 16px; }
-  .plan svg { width: 124px; max-height: 100px; }
-  .where { left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
-  .hint { right: 8px; bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 52px); font-size: 14px; padding: 8px 12px; }
+  .storey { top: calc(var(--m) * 2 + 3.15rem); padding: .5rem; } .bar { gap: 0; } .kinds a { padding: 0 clamp(.4rem, 2vw, .7rem); font-size: .92rem; }
+  .where { padding: .7rem .8rem; } .room { font-size: 1.5rem; } .fact { font-size: .88rem; margin-bottom: .6rem; } .hint { bottom: auto; top: calc(var(--m) * 2 + 3.15rem); left: calc(var(--m) * 3 + var(--rail) + 6.8rem); right: var(--m); font-size: .88rem; padding: .5rem .8rem; }
 }
-@media (prefers-reduced-motion: reduce) { .hint, .load, .bar, .where, .cut { transition: none; } }
-.map { margin: .5rem 0 0; font-size: .6875rem; color: var(--quiet, #4b5d63); }
-.map a { color: inherit; }
+@media (max-height: 640px) { .where { padding: .7rem .8rem; } .room { font-size: 1.5rem; } .fact { margin-bottom: .5rem; } }
+@media (max-height: 460px) { .storey b { font-size: 2.6rem; } .hint { display: none; } .plan svg { width: 7rem; } .map { font-size: .69rem; } }
+@media (prefers-reduced-motion: reduce) { :is(.hint, .load, .bar, .where, .cut, .lift, .storey) { transition: none; } }

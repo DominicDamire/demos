@@ -22,11 +22,11 @@ const arrive = q.has('arrive') && !still.matches; // flown in from the tower: ho
 if (q.has('arrive')) { q.delete('arrive'); history.replaceState(null, '', '?' + q); }
 
 // ---- page furniture ----
-const facts = () => { $('fact').textContent = `${flat.name}, ${flat.size} m², floor ${floor}`; document.title = `${flat.name} on floor ${floor} | Marlstone Rise`; };
-for (const [k, f] of Object.entries(FLATS)) $('flat').add(new Option(f.name, k, k === id, k === id));
-for (const n of [...floors].reverse()) $('floor').add(new Option(n, n, n === floor, n === floor));
+const facts = () => { $('fact').textContent = `${flat.name}, ${flat.size} m²`; document.title = `${flat.name} on floor ${floor} | Marlstone Rise`; };
+const links = () => { $('flat').innerHTML = Object.entries(FLATS).map(([k, f]) => `<a href="?flat=${k}&floor=${floor}" aria-label="${f.name}"${k === id ? ' aria-current="page"' : ''}>${{ studio: 'Studio', 'one-bed': '1 bed', 'two-bed': '2 bed', 'three-bed': '3 bed' }[k]}</a>`).join(''); };
+const lift = $('floor'), storey = (n) => { $('count').textContent = n; $('car').style.setProperty('--car', n / 42); lift.setAttribute('aria-valuetext', `Floor ${n}`); document.querySelectorAll('[data-by]').forEach((b) => { b.disabled = b.dataset.by > 0 ? n >= floors.at(-1) : n <= floors[0]; }); };
+lift.min = floors[0]; lift.max = floors.at(-1); lift.value = floor; for (const [k, n] of [['--lo', floors[0]], ['--hi', floors.at(-1)]]) lift.parentElement.style.setProperty(k, n); storey(floor); links(); const pickOf = () => { const v = +lift.value, n = clampFloor(v); return n === floor && v !== floor ? floors[floors.indexOf(floor) + Math.sign(v - floor)] ?? floor : n; }; /* an arrow key steps over the floors that do not have this flat */ lift.oninput = () => storey(pickOf());
 $('lt').textContent = `${flat.name}, floor ${floor}`; $('title').textContent = `Walk inside: ${flat.name}`; facts();
-$('flat').onchange = (e) => { location.search = `?flat=${e.target.value}&floor=${floor}`; };
 const fail = (msg) => { $('load').classList.remove('off', 'shot'); document.body.classList.remove('flying'); $('load').classList.add('fail'); $('ls').textContent = msg; };
 
 let renderer;
@@ -245,7 +245,8 @@ async function start() {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (ring.visible) { ring.visible = false; dirty = true; } });
   const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
   addEventListener('keydown', (e) => { const k = K[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(document.activeElement?.tagName)) return; e.preventDefault(); keys.add(k); path = []; turnTo = null; quiet(); dirty = true; }); addEventListener('keyup', (e) => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
-  $('floor').onchange = (e) => { floor = clampFloor(+e.target.value); history.replaceState(null, '', `?flat=${id}&floor=${floor}`); facts(); setFloor(); probes(); dirty = true; };
+  document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { const by = +b.dataset.by, n = floors[floors.indexOf(floor) + by]; if (n) { lift.value = n; lift.onchange(); } }; });
+  lift.onchange = () => { floor = pickOf(); lift.value = floor; storey(floor); links(); history.replaceState(null, '', `?flat=${id}&floor=${floor}`); facts(); setFloor(); probes(); dirty = true; };
   const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt((sharp ? px.still : px.move) / (w * h)))); renderer.setSize(w, h, false); for (const m of mirrors) { const k = low ? 384 : sharp ? 1024 : 512; const t = m.getRenderTarget(); t.samples = low || !sharp ? 0 : 4; t.setSize(k, low ? k : Math.round(k * m.userData.tall)); } camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); lod(); dirty = true; }; addEventListener('resize', resize); resize();
 
   // ---- every frame, but draw only when something changed ----

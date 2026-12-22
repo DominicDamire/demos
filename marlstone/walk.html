@@ -24,18 +24,11 @@
 <main>
   <h1 class="sr" id="title">Walk inside a flat at Marlstone Rise</h1>
   <canvas id="view" tabindex="0" aria-label="Inside the flat. Drag to look round, click the floor to walk, or use the arrow keys." aria-describedby="hint"></canvas>
-  <div class="bar">
-    <a class="back" href="index.html#flats"><span aria-hidden="true">&larr;</span> <span>Back<span class="more"> to the building</span></span></a>
-    <form class="pick" id="pick">
-      <label>Flat <select id="flat"></select></label>
-      <label>Floor <select id="floor"></select></label>
-    </form>
-  </div>
-  <div class="where">
-    <div class="plan" id="plan"></div>
-    <div><p class="room" id="room" aria-live="polite"></p><p class="fact" id="fact"></p></div>
-  </div>
-  <p class="hint" id="hint">Drag to look. <span class="mouse">Click</span><span class="touch">Tap</span> the floor to walk.</p>
+  <div class="lift glass"><i class="car" id="car"></i><input id="floor" type="range" aria-label="Floor"></div>
+  <div class="storey glass"><b id="count"></b><button type="button" data-by="1" aria-label="One floor up">+</button><button type="button" data-by="-1" aria-label="One floor down">&minus;</button></div>
+  <div class="bar glass"><a class="back" href="index.html#flats"><span aria-hidden="true">&larr;</span><span class="more">Back to the building</span></a><nav class="kinds" id="flat" aria-label="Kind of flat"></nav></div>
+  <div class="where glass"><div><p class="room" id="room" aria-live="polite"></p><p class="fact" id="fact"></p></div><div class="plan" id="plan"></div></div>
+  <p class="hint glass" id="hint">Drag to look. <span class="mouse">Click</span><span class="touch">Tap</span> the floor to walk.</p>
   <div class="load" id="load"><div><p class="lt" id="lt"></p><div class="track" role="progressbar" aria-label="Loading the flat" aria-valuemin="0" aria-valuemax="100" id="track"><i id="fill"></i></div><p class="ls" id="ls">Fetching the furniture</p></div></div>
   <div class="cut" id="cut"></div>
 </main>

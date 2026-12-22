@@ -302,7 +302,7 @@ function drawing(U) {
   for (let l = 1; l <= 43; l++) L.push([[hx + 1.6, level(l), F], [hx + (l % 5 === 0 ? 4.2 : 2.6), level(l), F], l % 5 ? 0.5 : 1]);
   const S = SITE, c = [[S.x0, S.z0], [S.x1, S.z0], [S.x1, S.z1], [S.x0, S.z1]]; c.forEach((p, i) => { const q = c[(i + 1) % 4], m = round(hypot(q[0] - p[0], q[1] - p[1]) / 3.2); for (let k = 0; k < m; k++) L.push([[mix(p[0], q[0], k / m), 0.1, mix(p[1], q[1], k / m)], [mix(p[0], q[0], (k + 0.6) / m), 0.1, mix(p[1], q[1], (k + 0.6) / m)], 1.6]); });
   const lines = inked(U, L); g.add(lines);
-  const word = (text, h, x, y, right) => { const e = document.createElement('canvas'), k = e.getContext('2d'), f = '500 84px "Hepta Slab"'; e.height = 116; k.font = f; e.width = Math.ceil(k.measureText(text).width) + 16; k.font = f; k.fillStyle = '#0d3b3a'; k.textBaseline = 'middle'; k.fillText(text, 8, 60); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = h * e.width / 116, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); m.position.set(x + (right ? -w / 2 : w / 2), y, F); m.renderOrder = 6; m.userData.word = true; g.add(m); };
+  const word = (text, h, x, y, right) => { const e = document.createElement('canvas'), k = e.getContext('2d'), f = '600 100px "Big Shoulders"'; e.height = 116; k.font = f; e.width = Math.ceil(k.measureText(text).width) + 16; k.font = f; k.fillStyle = '#0d3b3a'; k.textBaseline = 'middle'; k.fillText(text, 8, 60); const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = h * e.width / 116, m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); m.position.set(x + (right ? -w / 2 : w / 2), y, F); m.renderOrder = 6; m.userData.word = true; g.add(m); };
   word(`${TIP.toFixed(1)} m`, 7, hx - 2.5, TIP * 0.56, true); word(`${DECK.toFixed(1)} m`, 7, hy + 2.5, DECK * 0.56); word('Floor 42', 4.4, hx - 2.5, level(42) + 1, true); word('Garden', 4.4, hy + 2.5, DECK - 4);
   return { g, lines };
 }
@@ -331,7 +331,7 @@ export class Tower {
   async make() {
     const { scene, U, L, r, small } = this, here = f => new URL(f, import.meta.url).href, load = new THREE.TextureLoader();
     const tex = async f => { const t = await load.loadAsync(here(f)); t.wrapS = THREE.RepeatWrapping; return t; };
-    const [city, day, dusk, ground] = await Promise.all([fetch(here('city/city.json')).then(x => { if (!x.ok) throw Error(`city.json: ${x.status}`); return x.json(); }), tex('tex/home/sky-day.webp'), tex('tex/home/sky-dusk.webp'), load.loadAsync(here('city/ground.webp')), document.fonts?.load('500 40px "Hepta Slab"')]);
+    const [city, day, dusk, ground] = await Promise.all([fetch(here('city/city.json')).then(x => { if (!x.ok) throw Error(`city.json: ${x.status}`); return x.json(); }), tex('tex/home/sky-day.webp'), tex('tex/home/sky-dusk.webp'), load.loadAsync(here('city/ground.webp')), document.fonts?.load('600 40px "Big Shoulders"')]);
     if (!this.alive) return; U.uDay.value = day; U.uDusk.value = dusk; ground.anisotropy = min(8, r.capabilities.getMaxAnisotropy()); ground.flipY = false;
 
     // the sky, the ground and the city. All three fade into the same air
@@ -388,7 +388,7 @@ export class Tower {
     if (!this.boxes) return 0; const b = this.canvas.getBoundingClientRect(), ray = this.ray ||= new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.cam); const h = ray.intersectObjects(this.boxes)[0]; return h ? clamp(floor(h.point.y / FH) + 1, 3, FLOORS) : 0;
   }
   // glide to a floor and come a little closer. The first call leaves the view of the whole tower
-  near(n, ms = 800) { const f = this.focus ||= { y: 74, k: 0 }, y = f.y, k0 = f.k; this.ease('near', ms, k => { f.y = mix(y, level(n) + ARRIVE.eye, k); f.k = mix(k0, 1, k); }); return this; }
+  near(n, ms = 800, to = 1) { const f = this.focus ||= { y: 74, k: 0 }, y = f.y, k0 = f.k; this.ease('near', ms, k => { f.y = mix(y, level(n) + ARRIVE.eye, k); f.k = mix(k0, to, k); }); return this; }
   // the pictures of a flat for its window, fetched once. fly() asks for them itself; asking sooner only means they are there from the start
   room(id) { const all = this.rooms ||= {}; return all[id] ||= Promise.all(['', '-frame'].map(async x => { const t = await new THREE.TextureLoader().loadAsync(new URL(`assets/arrive/${id}${x}.webp`, import.meta.url).href); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; this.r.initTexture(t); return t; })).catch(e => { delete all[id]; console.warn(e); return null; }); }
   // fly from wherever the camera is to the window of a flat, by dusk. Resolves in front of the glass, in the same task as the last frame. Needs no scroll position: whatever is not built yet finishes on the way
@@ -436,6 +436,6 @@ export class Tower {
     const key = q.toFixed(4) + this.world.visible + (this.crane.visible && this.jib.rotation.y.toFixed(3)); /* only what moves a shadow */ if (key !== this.shade) { this.shade = key; this.r.shadowMap.needsUpdate = true; }
     let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 9, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); this.after?.();
   }
-  async still(w, h) { await this.ready; const r = this.r, was = this.box; r.setPixelRatio(1); r.setSize(w, h, false); this.box = [0, h * 0.1, w, h * 0.89]; this.draw(w, h); const b = await new Promise(ok => this.canvas.toBlob(ok, 'image/webp', 0.86)); this.box = was; this.size(); return b; } // the tower stands in the middle
+  async still(w, h, cx = 0.5) { await this.ready; const r = this.r, was = this.box; r.setPixelRatio(1); r.setSize(w, h, false); this.box = [w * cx - h, h * 0.07, w * cx + h, h * 0.93]; this.draw(w, h); const b = await new Promise(ok => this.canvas.toBlob(ok, 'image/webp', 0.86)); this.box = was; this.size(); return b; } // cx: how far across the picture the tower stands
   dispose() { this.alive = false; cancelAnimationFrame(this.frame); clearTimeout(this.calm); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.r.dispose(); }
 }

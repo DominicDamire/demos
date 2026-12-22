@@ -3,7 +3,7 @@
 
 - City map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License (ODbL). `city/city.json`, `city/ground.webp`, `city/street.webp`, `city/street-s.webp` and `city/streets.json` are derived from it and stay under that licence.
 - Skies mirrored in the glass, CC0, from [Poly Haven](https://polyhaven.com): `kloofendal_48d_partly_cloudy_puresky`, `belfast_sunset_puresky`.
-- Fonts, SIL Open Font License: Hepta Slab, Hanken Grotesk. Licences are in `fonts/`.
+- Fonts, SIL Open Font License: Big Shoulders, Hanken Grotesk. Licences are in `fonts/`.
 - three.js r184, MIT, in `vendor/`.
 
 

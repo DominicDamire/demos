@@ -1,12 +1,24 @@
-/* Shared by index.html and walk.html: the fonts and the seven variables. Nothing else belongs here. */
-@font-face { font-family: "Hepta Slab"; src: url(fonts/hepta-slab.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+/* Shared by index.html and walk.html: the fonts and the shared variables and the glass pane. */
+@font-face { font-family: "Big Shoulders"; src: url(fonts/big-shoulders.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url(fonts/hanken-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 :root {
-  --paper: #dde4e6;  /* Manchester sky, overcast */
-  --ink: #16262b;    /* wet slate */
-  --quiet: #4b5d63;
-  --line: #b3c0c4;
-  --accent: #0c5646; /* the green you see in the edge of a sheet of glass */
-  --font-head: "Hepta Slab", Rockwell, Georgia, serif;
+  --m: clamp(.5rem, 1.7vmin, 1.5rem); --rail: clamp(2.1rem, 5vmin, 3.5rem); /* margin of everything that floats, width of the lift */
+  --paper: #e9eff1;  /* daylight through thin cloud */
+  --sky: #cbdae1;    /* the sky of the scene */
+  --ink: #12242b;    /* wet slate */
+  --quiet: #3b4e56;
+  --line: #a9b9bf;
+  --accent: #ffb547; /* one lit window: only what is chosen, or what you press */
+  --font-head: "Big Shoulders", "Arial Narrow", system-ui, sans-serif;
   --font-body: "Hanken Grotesk", system-ui, sans-serif;
 }
+/* A pane of glass: used by both pages for everything that floats on the picture. No backdrop blur: over a moving canvas it is redone every frame */
+.glass { background: rgb(236 243 245 / .9); border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .75), 0 1.6rem 3rem -1.6rem rgb(18 36 43 / .5); }
+/* The lift: ground at the bottom, floor 42 at the top. --at and --car run from 0 to 1 */
+.lift { --end: 1.9rem; position: absolute; left: var(--m); top: var(--m); bottom: var(--m); width: var(--rail); z-index: 2; }
+.lift::before { content: ""; position: absolute; left: 50%; right: 22%; top: var(--end); bottom: calc(var(--end) - 1px); background: linear-gradient(0deg, var(--ink) 1px, transparent 0) 0 100% / 100% calc((100% - 1px) / 42); opacity: .42; }
+.car { position: absolute; z-index: 2; left: 16%; right: 16%; top: var(--end); bottom: var(--end); translate: 0 calc(var(--car, 0) * -100%); pointer-events: none; } /* as tall as the shaft, so that it moves by a share of itself */
+.car::before { content: ""; position: absolute; inset: auto 0 -1rem; height: 2rem; background: linear-gradient(var(--ink), var(--ink)) center / 1.5px 1.4rem no-repeat var(--accent); border-radius: 3px; box-shadow: 0 0 1.4rem #ffb547b0, inset 0 0 0 1px #fff8; }
+.lift input { position: absolute; margin: 0; left: 0; width: 100%; bottom: calc(var(--end) - 1.2rem + (100% - 2 * var(--end)) * var(--lo, 3) / 42); height: calc((100% - 2 * var(--end)) * (var(--hi, 42) - var(--lo, 3)) / 42 + 2.4rem); appearance: none; background: none; writing-mode: vertical-lr; direction: rtl; cursor: grab; outline: 0; touch-action: none; }
+.lift input::-webkit-slider-thumb { appearance: none; width: 2.4rem; height: 2.4rem; background: none; } .lift input::-moz-range-thumb { width: 2.4rem; height: 2.4rem; background: none; border: 0; }
+.lift:has(input:focus-visible) .car::before { outline: 3px solid var(--ink); outline-offset: 2px; }
