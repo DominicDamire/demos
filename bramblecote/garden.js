@@ -269,22 +269,21 @@ class Planter {
 const KINDS = { cottage: ['spires', 'mound', 'tuft', 'mound', 'globes', 'spires', 'low', 'ball', 'mound'], green: ['ball', 'fern', 'mound', 'low', 'ball', 'fern', 'mound'], dry: ['tuft', 'spires', 'low', 'tuft', 'mound', 'tuft', 'globes'] };
 
 // ---------------------------------------------------------------- the camera: yaw 0 looks at the fence, size is metres from top to bottom at `look` (it sets how near the camera stands)
-// box: the part of the garden the chapter is about, [x0, x1, y0, y1, z0, z1]; it fills the room the words leave. No box: the whole model. tall: other numbers for an upright screen
-const ROAD = [
-  { yaw: 0.60, pitch: 0.50, size: 11.6, look: [-0.9, 0.0, 0.1], tall: { yaw: 0.98, pitch: 0.80 } },                                                  // finished
-  { yaw: 0.40, pitch: 0.92, size: 9.5, look: [-1.5, 0, 1.5], box: [-6.2, 3.2, -0.1, 0.1, -1.6, 4.9], tall: { box: [-6.0, 0.6, -0.1, 0.1, -2.6, 4.9] } },   // the drawing
-  { yaw: 0.52, pitch: 0.36, size: 6.5, look: [-2.6, -0.4, 3.4], box: [-5.0, -0.2, -1.2, 0.1, 1.6, 4.0], tall: { yaw: 0.34, pitch: 0.42, box: [-3.9, -0.9, -1.3, 0.3, 1.4, 4.0] } },     // the cut: sub-base, drain, layers
-  { yaw: 0.52, pitch: 0.74, size: 5.2, look: [-2.8, -0.2, 3.1], box: [-4.2, -1.6, -0.5, 0.05, 2.0, 4.0], tall: { yaw: 0.36, pitch: 0.55, box: [-3.9, -1.6, -0.5, 0.05, 1.4, 4.0] } }, // slabs on their bed
-  { yaw: 1.95, pitch: 0.36, size: 5.0, look: [4.3, 1.0, -2.4], box: [2.4, 6.0, -0.7, 2.4, -4.0, -0.8] }, // fence and pergola
-  { yaw: 0.45, pitch: 0.43, size: 5.4, look: [3.5, -0.2, 2.8], box: [1.6, 5.4, -0.5, 0.3, 1.4, 4.0], tall: { yaw: 0.36, box: [2.9, 5.6, -0.5, 0.3, 1.0, 4.0] } }, // rolls and plants
-  { yaw: 0.68, pitch: 0.33, size: 7.0, look: [-3.6, 0.5, 0.8], box: [-6.0, -1.3, -0.2, 2.2, -1.9, 3.3], tall: { box: [-6.0, -2.2, -0.3, 2.2, -0.2, 3.3] } }, // evening
-];
+// The whole garden stays in the picture in every chapter: the camera only turns and rises a little towards what is being built. tall: an upright screen sees it from the far end, so the long garden stands upright too
+export const ROAD = [
+  { yaw: 0.60, pitch: 0.50, tall: { yaw: 1.42, pitch: 0.86 } },    // finished
+  { yaw: 0.46, pitch: 0.74, tall: { yaw: 1.36, pitch: 1.00 } },    // the drawing, from higher up
+  { yaw: 0.42, pitch: 0.46, tall: { yaw: 1.42, pitch: 0.80 } },    // the cut side: sub-base, drain, layers
+  { yaw: 0.62, pitch: 0.64, tall: { yaw: 1.38, pitch: 0.94 } },    // down on to the terrace
+  { yaw: 0.80, pitch: 0.46, tall: { yaw: 1.46, pitch: 0.80 } },    // fence, deck and pergola
+  { yaw: 0.52, pitch: 0.58, tall: { yaw: 1.38, pitch: 0.90 } },    // rolls and plants
+  { yaw: 0.70, pitch: 0.46, tall: { yaw: 1.44, pitch: 0.82 } },    // evening
+].map(r => ({ size: 11.6, look: [-0.9, 0, 0.1], ...r }));
 // the outline of the whole model, in points
 const SHAPE = [[-8.1, 6.2].flatMap(x => [-4.2, 4.2].map(z => [x, -1.85, z])), [-7.95, -5.95].flatMap(x => [-4.05, 4.05].map(z => [x, 3.08, z])), [[6.05, LOW + 1.85, -4.05], [6, LOW + 0.75, 4], [6, LOW + 0.75, 0]],
   [2.35, 5.95].flatMap(x => [-3.95, -0.7].map(z => [x, DECK + 2.5, z])), [[-1.9, 2.1, -3.1], [0.1, 2.1, -3.1], [-0.9, 3.0, -3.1]]].flat().map(p => V(...p));
 const FOOT = SHAPE.slice(0, 4);                       // the board's corners: nothing of the model hangs lower on the screen
-const ready = v => ({ ...v, pts: v.box ? SHAPE.map(p => V(clamp(p.x, v.box[0], v.box[1]), clamp(p.y, v.box[2], v.box[3]), clamp(p.z, v.box[4], v.box[5]))) : SHAPE });
-const STAND = ROAD.map(r => ({ wide: ready(r), tall: ready({ ...r, ...r.tall }) }));
+const STAND = ROAD.map(({ tall, ...r }) => ({ wide: r, tall: { ...r, ...tall } }));
 const VIEWS = { hero: ROAD[0], plan: { yaw: 0.0, pitch: 1.45, size: 11, look: [-0.6, 0, 0] }, patio: { yaw: 0.95, pitch: 0.42, size: 6.4, look: [-3.4, 0.4, 0.2] }, lawn: { yaw: 0.35, pitch: 0.42, size: 7.6, look: [1.2, 0.2, -0.4] }, deck: { yaw: 0.5, pitch: 0.3, size: 5.4, look: [3.6, 0.6, -1.6] } };
 // what a visitor cannot fly through, and from which step it stands there: ground and terrace, then house, fence, pergola, bench, table, raised bed, beds, hedge, tree
 const SOLID = [[-8.1, 6.1, -2, LOW, -4.05, 4.05, 0], [-8.1, EDGE, -2, 0, -4.05, 4.05, 0], [-8.0, -5.95, -0.2, 3.1, -4.05, 4.05, 0], [-6, 6, LOW, 1.45, -4.02, -3.88, 3.5], [2.3, 5.9, DECK + 2.1, DECK + 2.5, -3.95, -0.65, 3.9], [2.9, 5.3, DECK, DECK + 0.75, -3.6, -2.8, 5.2], [-5, -3, 0, 0.85, 0.9, 2.9, 5.1], [-5.65, -2.7, 0, 0.8, -3.85, -3.0, 4.6], [EDGE + 0.42, 2.3, LOW, 0.2, -3.85, -2.5, 4.6], [EDGE + 0.42, 5, LOW, -0.1, 3.15, 3.9, 4.6], [5.55, 5.95, LOW, 0.15, -0.6, 3.9, 4.6], [-1.7, -0.1, 0.9, 2.8, -3.8, -2.4, 4.6]]
@@ -557,23 +556,24 @@ export class Garden {
   // Where the camera stands: { yaw, pitch, d, look } and x y z, what is done to the picture afterwards (shift, enlarge)
   #road(tall) {
     if (this.#fixed) return this.#fixed; const i = min(6, floor(this.#p)), k = smooth(0, i === 6 ? 1 : 0.9, this.#p - i), [a, b] = [STAND[i], STAND[(i + 1) % 7]].map(r => (tall ? r.tall : r.wide));
-    return { yaw: mix(a.yaw, b.yaw, k), pitch: mix(a.pitch, b.pitch, k), size: a.size ** (1 - k) * b.size ** k, look: a.look.map((x, i) => mix(x, b.look[i], k)), pts: a.pts.map((p, i) => p.clone().lerp(b.pts[i], k)) };
+    return { yaw: mix(a.yaw, b.yaw, k), pitch: mix(a.pitch, b.pitch, k), size: a.size ** (1 - k) * b.size ** k, look: a.look.map((x, i) => mix(x, b.look[i], k)) };
   }
   #stand({ yaw, pitch, d, look: [x, y, z] }, a) { const c = this.#cam; c.position.set(x + d * sin(yaw) * cos(pitch), y + d * sin(pitch), z + d * cos(yaw) * cos(pitch)); c.near = max(0.15, d - 15); c.far = d + 18; c.aspect = a; c.lookAt(x, y, z); c.updateProjectionMatrix(); c.updateMatrixWorld(); return c; }
   #pose(a, place) {
     const h = this.#hand; if (this.#free) { const b = this.#whole(a, place); return { ...b, yaw: b.yaw + h.yaw, pitch: b.pitch + h.pitch, d: b.d / Math.exp(h.zoom), look: [b.look[0] + h.x, b.look[1] + h.y, b.look[2] + h.z] }; }
     const q = this.#road(place.tx === 1), P = { yaw: q.yaw + h.yaw, pitch: clamp(q.pitch + h.pitch, 0.05, 1.5), d: q.size / 2 / HALF, look: q.look }; this.#stand(P, a);
-    const [x, y, z] = place.l === undefined ? [place[0], place[1], place[2] * min(1, a / 1.38)] : this.#fit(a, place, q.pts, h); return { ...P, x, y, z };
+    const [x, y, z] = place.l === undefined ? [place[0], place[1], place[2] * min(1, a / 1.38)] : this.#fit(a, place, h); return { ...P, x, y, z };
   }
   // explore mode starts from here: all of the garden, on a real camera that can walk up to it
   #whole(a, place) {
     const key = [a.toFixed(3), ...Object.values(place)].join(); if (this.#whence?.key === key) return this.#whence; const tall = a < 1, look = [-0.9, 0, 0.1], B = { key, yaw: tall ? 1.0 : 0.6, pitch: tall ? 0.8 : 0.5, d: 40, look, x: 0, y: 0, z: 1 };
-    for (let i = 0; i < 4; i++) { this.#stand(B, a); const f = this.#fit(a, place, SHAPE); B.x = f[0]; B.y = f[1]; B.d /= f[2]; } return this.#whence = B;
+    for (let i = 0; i < 4; i++) { this.#stand(B, a); const f = this.#fit(a, place); B.x = f[0]; B.y = f[1]; B.d /= f[2]; } return this.#whence = B;
   }
-  // As large as `pts` can be inside `room` while the model's own edge stays clear of the words, which hold everything left of `tx` and below `ty`
-  #fit(a, { l, t, r, b, tx = 0, ty = 1 }, pts, hand) {
-    const flat = p => { D.copy(p).project(this.#cam); return [D.x * a / 2, -D.y / 2]; }, q = pts.map(flat), xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys);
+  // As large as the whole model can be inside `room` while its edge stays clear of the words, which hold everything left of `tx` and below `ty`
+  #fit(a, { l, t, r, b, tx = 0, ty = 1 }, hand) {
+    const flat = p => { D.copy(p).project(this.#cam); return [D.x * a / 2, -D.y / 2]; };
     const e = 0.9 * smooth(0.4, 0.8, this.#p) * (1 - smooth(1.2, 1.5, this.#p)), foot = FOOT.map(p => flat(AT.set(p.x > 0 ? p.x + e : p.x, p.y, p.z > 0 ? p.z + e : p.z))); // the drawing's measures hang over the edge
+    const q = [...SHAPE.map(flat), ...(hand && tx === 1 ? foot : [])], xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = min(...xs), x1 = max(...xs), y0 = min(...ys), y1 = max(...ys);
     const low = (X0, X1) => { let m = -9; for (const [i, [xa, ya]] of foot.entries()) { if (xa >= X0 && xa <= X1) m = max(m, ya); for (const [xb, yb] of foot.slice(i + 1)) for (const X of [X0, X1]) if ((xa - X) * (xb - X) < 0) m = max(m, mix(ya, yb, (X - xa) / (xb - xa))); } return m; }; // the lowest point of the model between two uprights
     const over = (z, cx, cy) => (tx > 0 ? low(-cx / z, (tx * a - cx) / z) * z + cy - ty : -1), at = (z, sx, sy) => [r * a - x1 * z - sx, t - y0 * z + sy], fits = (z, sx = 0, sy = 0) => { const [cx, cy] = at(z, sx, sy); return x0 * z + cx >= l * a - 1e-6 && y1 * z + cy <= b + 1e-6 && over(z, cx, cy) <= 0; };
     const most = (hi, ok) => { let lo = 0; if (ok(hi)) return hi; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; ok(m) ? lo = m : hi = m; } return lo; };
@@ -617,7 +617,7 @@ export class Garden {
     for (const { l } of this.#lamps) l.visible = p > 5 && p < 6.7;
     if (this.#stale && (!this.#soft || this.#turn++ % 3 === 0)) { this.#r.shadowMap.needsUpdate = true; this.#stale = false; } // while things move the shadows follow every third picture
   }
-  #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 : 1); this.#r.render(this.#scene, this.#cam); }
+  #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 * min(1, H / px / 560) : 1); this.#r.render(this.#scene, this.#cam); }
   draw(t = performance.now()) {
     const c = this.#c, w = c.clientWidth || c.width, h = c.clientHeight || c.height, most = (this.#soft ? MOVE * this.#ease : REST) * (this.#low ? 0.55 : 1), px = min(devicePixelRatio || 1, 2, sqrt(most / (w * h))), W = Math.round(w * px), H = Math.round(h * px); if (!W || !H) return;
     if (c.width !== W || c.height !== H) this.#r.setSize(W, H, false); this.#shoot(t, W, H, px, this.#place);
@@ -634,7 +634,7 @@ export class Garden {
   }
   making(p) { p = clamp(+p || 0, 0, 7); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#dirty = true; if (this.#free) this.#keep(); else if (Object.values(this.#want).some(n => n)) { this.#touch.clear(); this.home(); } this.#ask(); } return this; }
   #go(ms) { this.#glide = this.#now && this.#shown && ms && !this.#calm.matches ? { from: this.#now, t0: performance.now(), ms } : null; this.#ask(); return this; }
-  view(v, ms = 700) { v = typeof v === 'string' ? VIEWS[v] ?? VIEWS.hero : v; this.#fixed = v ? ready(v) : null; return this.#go(ms); }
+  view(v, ms = 700) { v = typeof v === 'string' ? VIEWS[v] ?? VIEWS.hero : v; this.#fixed = v || null; return this.#go(ms); }
   // free look
   explore(on, ms = 1100) { this.#free = !!on; this.#touch.clear(); this.#hold(); this.#hand = rested(); this.#want = rested(); this.#whence = null; this.#c.style.touchAction = on ? 'none' : ''; this.#c.parentNode[on ? 'addEventListener' : 'removeEventListener']('wheel', this.#wheel, { passive: false }); return this.#go(ms); }
   nudge(yaw, pitch) { this.#hold(); this.#want.yaw += yaw; this.#want.pitch += pitch; return this.#keep(); }
