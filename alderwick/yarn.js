@@ -51,6 +51,8 @@ vec3 studio(vec3 r,float rough){                      // what polished steel see
 }
 `;
 
+// uKeep: how much is left, and the soft line (y from, y to) under which the drawn cloth takes over. Of every pixel one of the two is shown, never both. uUnder: what lies between two bites is under the cloth
+const KEEP = 'uniform vec3 uKeep; uniform vec2 uUnder; void kept(){ if(ign(gl_FragCoord.xy)>=uKeep.x*smoothstep(uKeep.y,uKeep.z,vP.y)||vP.y>uUnder.x&&vP.y<uUnder.y) discard; }';
 const MAP = /* glsl */`
 uniform highp sampler2D uY; uniform float uN;
 vec4 F(int k,int r){ return texelFetch(uY,ivec2(clamp(k,0,int(uN)-1),r),0); }
@@ -74,7 +76,8 @@ void main(){
 const PLY_F = /* glsl */`
 ${LIT}
 varying vec3 vN,vP,vT,vC; varying vec4 vS; varying vec2 vK; varying float vH; uniform float uSing, uDye, uFine; uniform vec3 uEcru;
-void main(){
+${KEEP}
+void main(){ kept();
   vec3 N=normalize(vN),T=normalize(vT),V=normalize(cameraPosition-vP); T=normalize(T-N*dot(T,N)); vec3 B=cross(N,T); float kind=vK.x;
   // the fibres of one ply wind round it the other way than the plies wind round each other
   float r=max(vS.w,.02), q=vS.y*r+vS.x*uSing, s=vS.x, f=uFine*(kind>.5&&kind<1.5?1.5:1.);
@@ -117,7 +120,8 @@ void main(){
 const FIB_F = /* glsl */`
 ${LIT}
 varying vec3 vN,vP,vT,vC; varying vec3 vS; varying vec2 vK; uniform float uDye; uniform vec3 uEcru;
-void main(){
+${KEEP}
+void main(){ kept();
   vec3 V=normalize(cameraPosition-vP),T=normalize(vT),B=normalize(cross(T,V)),N=normalize(vN+B*vS.x*.9); float a=vS.y*(1.-.35*vS.x*vS.x);
   vec3 alb=vC; if(vK.x<.5) alb=mix(alb,uEcru*(.85+.3*fract(vC.r*99.)),smoothstep(uDye-2.5,uDye+2.5,vP.x+vn(vP.yz*1.7+vP.xx*.4)*4.));
   alb=mix(alb,vec3(.5,.52,.53),clamp(vK.y*.35,0.,.35));
@@ -133,7 +137,7 @@ export class Yarns {
   constructor(n, m, { plies = 2, sides = 6, fuzz = 0, stray = 0.35, loft = 1.1, fr = 0.028, long = 5, sing = 0.2, fine = 9, seed = 1, segs = 18, shadowFuzz = false, step = 1 } = {}) {
     if (LITE) { fuzz = floor(fuzz * 0.4); segs = min(segs, 18); } this.n = n; this.m = m; this.data = new Float32Array(m * n * 3 * 4); this.long = long;
     this.tex = new THREE.DataTexture(this.data, m, n * 3, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
-    this.own = { uY: { value: this.tex }, uN: { value: m }, uPlies: { value: plies }, uFr: { value: fr }, uSing: { value: -sing }, uFine: { value: fine }, uDye: { value: 1e6 }, uCut: { value: 0 }, uEcru: { value: new THREE.Vector3(0.72, 0.62, 0.46) } };
+    this.own = { uY: { value: this.tex }, uN: { value: m }, uPlies: { value: plies }, uFr: { value: fr }, uSing: { value: -sing }, uFine: { value: fine }, uDye: { value: 1e6 }, uCut: { value: 0 }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) }, uEcru: { value: new THREE.Vector3(0.72, 0.62, 0.46) } };
     const uniforms = { ...LIGHT, ...this.own }, mk = (v, f, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: v, fragmentShader: f, ...o });
     // tubes: every ply of every strand is one instance
     const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], M = floor((m - 1) / step) + 1;
@@ -225,14 +229,16 @@ void main(){ vec3 V=normalize(cameraPosition-vP),T=normalize(vT),B=normalize(cro
 
 // ---------------------------------------------------------------- steel, chalk, and the dark layer under the cloth
 export function solid(geometry, { kind = 0, colour = [0.62, 0.63, 0.64], count = 0 } = {}) {
-  const own = { uK: { value: kind }, uC: { value: new THREE.Vector3(...colour) } }, uniforms = { ...LIGHT, ...own };
+  const own = { uK: { value: kind }, uC: { value: new THREE.Vector3(...colour) }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) } }, uniforms = { ...LIGHT, ...own };
   const V = `varying vec3 vN,vP,vO; void main(){ mat4 m=modelMatrix; ${count ? 'm=m*instanceMatrix;' : ''} vO=position; vN=normalize(mat3(m)*normal); vec4 p=m*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`;
   const F = /* glsl */`
 ${LIT} varying vec3 vN,vP,vO; uniform float uK; uniform vec3 uC;
-void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float sh=shadow(vP,N); vec3 c;
-  if(uK<.5||uK>2.5){ if(uK>2.5&&abs(vO.z)<1.3) N=normalize(N+vec3(0.,0.,.55));                                          // polished steel, with the faint lines the wheel leaves
+${KEEP}
+void main(){ kept(); vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float sh=shadow(vP,N); vec3 c;
+  if(uK<.5||uK>2.5){ if(uK>2.5) N=normalize(N+vec3(0.,0.,abs(vO.z)<1.1?.75:.12));                                          // polished steel, with the faint lines the wheel leaves
     float l=vn(vec2(vO.x*.35,vO.y*38.+vO.z*38.))-.5; N=normalize(N+vec3(0.,.6,.8)*l*.045); vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.);
-    c=mix(uC,vec3(1.),f)*studio(R,.12)*mix(.72,1.,sh)*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; if(uK>2.5) c=c*(.34+.2*l)+uC*uLc*.05*(.4+sh*max(0.,dot(N,uL))); }
+    c=mix(uC,vec3(1.),f)*studio(R,.12)*mix(.6,.8,sh)*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; if(uK>2.5){ float z=abs(vO.z), g=vn(vec2(vO.x*.9,z*.22))*.5+vn(vec2(vO.x*9.,z*.4))*.3+vn(vec2(vO.x*34.,z*.7))*.2, sheen=pow(.5+.5*sin(vO.x*.11+z*.16+V.x*5.),3.), bevel=1.-smoothstep(1.02,1.12,z); // brushed across, and ground bright along the edge
+      c=uC*(uSky*.9+uLc*mix(.25,1.,sh)*(.1+.2*max(0.,dot(N,uL))+.26*sheen))*(.62+.62*g); c=mix(c,uC*(uSky*1.3+uLc*mix(.35,1.,sh)*(.34+.3*sheen))*(.86+.2*g),bevel); c*=1.-.6*(1.-smoothstep(.0,.05,abs(z-1.12))); c+=uC*f*.5; } }
   else if(uK<1.5){ float g=vn(vO.xy*3.+vO.z)*.5+vn(vO.xz*11.)*.3+vn(vO.yz*29.)*.2; c=uC*(.8+.35*g)*(uLc*max(0.,dot(N,uL)*.8+.2)*mix(.15,1.,sh)+uLc2*max(0.,dot(N,uL2))+mix(uGround,uSky,N.z*.5+.5)); }
   else c=uC*(uLc*max(0.,dot(N,uL))*sh*.6+uSky*.35);
   gl_FragColor=vec4(c,1.); }`;
