@@ -18,7 +18,7 @@ const tell = () => {
 };
 const draw = now => {
   const dt = Math.min(0.12, (now - then) / 1000 || 0.016); then = now;
-  p = calm.matches ? Math.round(aim) : Math.abs(aim - p) < 0.0005 ? aim : p + (aim - p) * (1 - Math.exp(-dt * 8)); // a wheel goes in jumps, the cloth does not
+  p = calm.matches ? Math.round(aim) : Math.abs(aim - p) < 0.0005 ? aim : p + Math.sign(aim - p) * Math.min(Math.abs(aim - p), Math.max(Math.abs(aim - p) * (1 - Math.exp(-dt * 8)), dt * 0.12)); // a wheel goes in jumps, the cloth does not. The last bit runs at an even pace, so the sharp picture comes soon
   cloth?.making(p); tell(); frame = p === aim || calm.matches ? 0 : requestAnimationFrame(draw);
 };
 const go = () => { if (making.classList.contains('still')) return; aim = at(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(draw); } };

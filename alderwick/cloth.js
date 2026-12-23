@@ -236,16 +236,21 @@ function swatch(c) {
 // ---------------------------------------------------------------- the lens: depth of field, tone, grain
 const LENS = /* glsl */`
 uniform sampler2D uC,uD; uniform vec2 uRes; uniform float uNear,uFar,uFocus,uAp,uMax,uStep,uEx; varying vec2 vUv;
+vec3 open_(vec2 p){ vec3 c=texture2D(uC,p).rgb; c*=c; return min(c/max(1.-max(c.r,max(c.g,c.b)),.02),vec3(6.)); } // see even() below
 float z(vec2 p){ float d=texture2D(uD,p).r; return uNear*uFar/(uFar-d*(uFar-uNear)); }
 float coc(float d){ return min(uMax,uAp*abs(1.-uFocus/d)); }
 vec3 tone(vec3 x){ x*=.66*uEx; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){
-  float cz=z(vUv),cs=coc(cz); vec3 c=min(texture2D(uC,vUv).rgb,vec3(6.)); float n=1., r=uStep; vec2 px=1./uRes;
+  float cz=z(vUv),cs=coc(cz); vec3 c=open_(vUv); float n=1., r=uStep; vec2 px=1./uRes;
   float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;
-  for(int i=0;i<96;i++){ if(r>uMax) break; vec2 p=vUv+vec2(cos(a),sin(a))*px*r; float d=z(p),s=coc(d); if(d>cz) s=min(s,cs*2.); float m=smoothstep(r-.5,r+.5,s); c+=mix(c/n,min(texture2D(uC,p).rgb,vec3(6.)),m); n+=1.; a+=2.39996323; r+=uStep/r; }
+  for(int i=0;i<96;i++){ if(r>uMax) break; vec2 p=vUv+vec2(cos(a),sin(a))*px*r; float d=z(p),s=coc(d); if(d>cz) s=min(s,cs*2.); float m=smoothstep(r-.5,r+.5,s); c+=mix(c/n,open_(p),m); n+=1.; a+=2.39996323; r+=uStep/r; }
   c/=n; vec2 q=vUv-.5; c*=1.-.42*dot(q,q)*1.5; c=tone(c); c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.74); c=pow(c,vec3(1./2.2));   // dyed wool is greyer than the curve makes it
   c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)*.012; gl_FragColor=vec4(c,1.);
 }`;
+
+// An edge is smooth only if its four samples are averaged as the eye sees them. Averaged as raw light, a bright blade or a white thread on dark cloth keeps its staircase.
+// So every surface is squeezed into 0 to 1 as it is drawn, and the lens opens it again
+const squeeze = c => { const m = 1 + max(...c); return c.map(x => sqrt(x / m)); }, SQUEEZED = 'void main(){ main_(); vec3 c=max(gl_FragColor.rgb,vec3(0.)); gl_FragColor.rgb=sqrt(c/(1.+max(c.r,max(c.g,c.b)))); }', even = scene => scene.traverse(o => { const m = o.material; if (m && !m.even) { m.even = true; m.fragmentShader = `${m.fragmentShader.replace('void main(', 'void main_(')}\n${SQUEEZED}`; } });
 
 // The film as a list of moves: from, to, name. A chapter ends on every whole number, and the camera is at rest there
 export const LEGS = [
@@ -255,6 +260,7 @@ export const LEGS = [
   [4, 5, 'to the dummy'], [5, 5.56, 'layers close, down to the lapel'], [5.56, 6, 'pad stitches'],
   [6, 7, 'back, the coat comes together'], [7, 7.42, 'sleeves and collar'], [7.42, 7.7, 'down to the buttonhole'], [7.7, 8, 'buttonhole'], [8, 9, 'back to the coat'],
 ];
+const FAST = 1; // pixels to a CSS pixel while the camera moves. At rest it is the screen's own number, 2 at most
 const RISE = 0.35, SUN = [-0.72, 0.42, 0.5], BAND = [-30, -15]; // how far it draws back between two near things; where, down the cloth, the yarns of the loom give way to the drawn cloth of the board
 const look = ({ yaw, tilt }) => { const y = yaw * RAD, t = tilt * RAD; return { dir: [sin(t) * sin(y), -sin(t) * cos(y), cos(t)], up: [-cos(t) * sin(y), cos(t) * cos(y), sin(t)] }; };
 
@@ -262,7 +268,7 @@ export class Cloth {
   #r; #c; #p = 0; #raf = 0; #run = 0; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(canvas, { quality = 'auto', renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }) } = {}) { // another renderer only in the tests
     this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    const dpr = devicePixelRatio || 1; this.#cap = this.#ratio = quality === 'low' ? 1 : Math.min(dpr, quality === 'high' ? 2 : LITE ? 1.75 : 1.5); this.#fast = Math.min(this.#cap, LITE ? 1 : 0.9);
+    const dpr = devicePixelRatio || 1; this.#cap = this.#ratio = quality === 'low' ? 1 : Math.min(dpr, quality === 'high' || !LITE ? 2 : 1.75); this.#fast = Math.min(this.#cap, FAST);
     this.cam = new THREE.PerspectiveCamera(24, 1, 2, 400); this.sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 140);
     const M = LITE ? 1024 : 1536; this.map = new THREE.WebGLRenderTarget(M, M, { depthTexture: new THREE.DepthTexture(M, M, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.world = new THREE.Scene();
     this.lens = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uC: { value: null }, uD: { value: null }, uRes: { value: new THREE.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uFocus: { value: 1 }, uAp: { value: 1 }, uMax: { value: 10 }, uStep: { value: 1.7 }, uEx: { value: 1 } },
@@ -275,14 +281,14 @@ export class Cloth {
   // the rest of the world is built and compiled while nobody waits for it
   #warm() { const run = ++this.#run; const at = [0.5, 0.8, 1.3, 1.6, 1.9, 2.5, 3.5, 4.6, 5.7, 6.6, 7.8]; let n = 0; const next = () => { if (this.#dead || run !== this.#run) return; if (n >= at.length) { this.#sweep(); return; } this.#shoot(at[n], 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1]); n++; setTimeout(() => (window.requestIdleCallback ?? setTimeout)(next), 60); }; (window.requestIdleCallback ?? setTimeout)(next); }
   #spec() { const { weave, colour, weight } = this.#cloth; return { over: WEAVES[weave], ...colour, r: 0.43 * (0.9 + (weight - 280) / 1200) }; }
-  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } if (n === 1) s.dye(this.#spec()); return s; }
+  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); even(s.scene); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } if (n === 1) s.dye(this.#spec()); return s; }
   #drop() { this.map.shot = ''; for (const k in this.#s) { if (k === '1') continue; this.world.remove(this.#s[k].scene); this.#old.push(this.#s[k]); delete this.#s[k]; } }
   #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
   #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; this.#pace(t); this.draw(); }); }
   #pace(t) { const d = t - this.#t; this.#t = t; if (d > 90 || this.steady) { this.#slow = 0; return; } this.#slow = this.#slow * 0.9 + d * 0.1; if (this.#slow > 24 && this.#fast > 0.6) { this.#fast = max(0.6, this.#fast * 0.85); this.#slow = 12; } } // too slow for a while: fewer pixels
-  #move() { this.#ratio = this.#fast; clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(LITE ? 1 : 0.9, this.#cap, this.#fast * 1.1); this.#ask(); }, 180); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
+  #move() { this.#ratio = this.#fast; clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(FAST, this.#cap, this.#fast * 1.1); this.#ask(); }, 120); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
   draw() {
-    const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const most = this.#ratio < this.#cap ? 0.5e6 * this.#fast ** 2 : 2.5e6, ratio = min(this.#ratio, sqrt(most / (w * h))), W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
+    const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const most = this.#ratio < this.#cap ? (LITE ? 0.5e6 : 0.75e6) * this.#fast ** 2 : LITE ? 2.5e6 : 6e6, ratio = min(this.#ratio, sqrt(most / (w * h))), W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
     if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; } this.#shoot(this.#p, W, H, null, this.#place); this.drawn?.();
   }
   // a set's own pose, put into the world
@@ -362,8 +368,8 @@ export class Cloth {
     if (map.shot !== shot) { map.shot = shot; only(sun); const kept = []; scene.traverseVisible(o => { if (o.isMesh) kept.push([o, o.material]); }); kept.forEach(([o]) => { if (o.userData.depth) { o.material = o.userData.depth; const s = o.geometry.userData.shade; if (s) o.geometry.setDrawRange(...s[0]); } else o.visible = false; });
       r.setRenderTarget(map); r.clear(); r.render(scene, sun); kept.forEach(([o, m]) => { o.material = m; o.visible = true; const s = o.geometry.userData.shade; if (s) o.geometry.setDrawRange(...s[1]); }); }
     L.uSh.value = map.depthTexture; only(cam);
-    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(0.016, 0.021, 0.024), 1); r.clear(); r.render(scene, cam);
-    const u = this.lens.uniforms, v = new THREE.Vector3(...q.focus).applyMatrix4(cam.matrixWorldInverse), base = min(W, H); u.uC.value = rt.texture; u.uD.value = rt.depthTexture; u.uRes.value.set(W, H); u.uNear.value = cam.near; u.uFar.value = cam.far; u.uFocus.value = -v.z; u.uAp.value = q.ap * base; u.uEx.value = q.ex ?? 1; u.uMax.value = base * min(0.016, q.ap * 0.16); u.uStep.value = this.#ratio < this.#cap ? 2.6 : (LITE ? 2.2 : 1.7) * max(1, (base / 900) ** 2); // a wider blur on a bigger stage, never more samples of it
+    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(...squeeze([0.016, 0.021, 0.024])), 1); r.clear(); r.render(scene, cam);
+    const u = this.lens.uniforms, v = new THREE.Vector3(...q.focus).applyMatrix4(cam.matrixWorldInverse), base = min(W, H); u.uC.value = rt.texture; u.uD.value = rt.depthTexture; u.uRes.value.set(W, H); u.uNear.value = cam.near; u.uFar.value = cam.far; u.uFocus.value = -v.z; u.uAp.value = q.ap * base; u.uEx.value = q.ex ?? 1; u.uMax.value = base * min(0.016, q.ap * 0.16); u.uStep.value = this.#ratio < this.#cap ? 2.6 : min((LITE ? 2.2 : 1.7) * max(1, (base / 900) ** 2), max(0.4, u.uMax.value ** 2 / 56)); // a small blur is closely sampled, or it shows as a hatching; // a wider blur on a bigger stage, never more samples of it
     r.setRenderTarget(target); r.setClearColor(0, 1); r.clear(); r.render(this.quad, this.flat); r.setRenderTarget(null);
   }
   set(part) { // { weave, colour, weight } in any mix, or the id of a cloth in data.mjs
