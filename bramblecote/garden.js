@@ -44,6 +44,17 @@ const MAPS = /* glsl */`
 vec3 onto(vec3 pos, vec3 n, vec2 uv, vec3 m, float str){ // a normal map without uv coordinates of its own
   vec3 dx=dFdx(pos), dy=dFdy(pos), a=cross(dy,n), b=cross(n,dx); vec2 ux=dFdx(uv), uy=dFdy(uv); vec3 T=a*ux.x+b*uy.x, B=a*ux.y+b*uy.y; float l=max(dot(T,T),dot(B,B)); if(l<=0.) return n;
   l=inversesqrt(l)*faceDirectionOf; m=m*2.-1.; return normalize(T*l*m.x*str+B*l*m.y*str+n*m.z); }`;
+// Light from the sky is held back where something stands close by. TOP is the garden seen straight from above as a map of heights (#heights), drawn whenever a piece has moved;
+// a point asks on two rings around it, a hand and a stride away, whether the map is higher there. No pass over the picture, and it holds in every chapter and from every side
+const TOP = { x: -8.2, z: -4.3, w: 14.6, d: 8.6, lo: -1.75, hi: 1.75 };                // everything above `hi` (rafters, roof) is left out: it would count as solid to the ground
+const FLIP = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }; // the shadow map draws the other side
+const HOLLOW = /* glsl */`
+uniform sampler2D tTop; uniform int uRays; uniform vec4 uHaze; uniform float uFar;
+float above(vec3 q, float lod){ vec2 u=(q.xz-vec2(${TOP.x},${TOP.z}))/vec2(${TOP.w},${TOP.d}); return mix(${TOP.lo},${TOP.hi},textureLod(tTop,1.-u,lod).r)-q.y; }
+float hollow(vec3 p, vec3 n){
+  vec3 a=normalize(cross(n,abs(n.y)>.7?vec3(1,0,0):vec3(0,1,0))), b=cross(n,a); float s=0., f=float(uRays);
+  for(int i=0;i<uRays;i++){ float t=6.2832*(float(i)+.3)/f; vec3 d=n*.55+a*cos(t)+b*sin(t); s+=smoothstep(.01,.14,above(p+d*.15,.6))+.8*smoothstep(.03,.45,above(p+d*.5,2.2)); }
+  return clamp(1.-s/f*.95,.12,1.); }`;
 const SPECK = { value: new THREE.Data3DTexture(Uint8Array.from({ length: 32768 }, (r => () => r() * 256)(lots(5))), 32, 32, 32) };
 Object.assign(SPECK.value, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, unpackAlignment: 1, needsUpdate: true });
 // The evening lamps are ours, not lights of three.js: those would need a second set of all shaders. By day the loop is skipped, and a lamp that does not reach a point costs nothing there
@@ -51,9 +62,11 @@ const BULBS = 8, BULB = `uniform float uLit; uniform vec4 uLampAt[${BULBS}]; uni
 const LAMPS = THREE.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', `IncidentLight directLight;
   if(uLit>.5) for(int i=0;i<${BULBS};i++){ vec3 lv=(viewMatrix*vec4(uLampAt[i].xyz,1.)).xyz-geometryPosition; float ld=length(lv); if(ld>=uLampAt[i].w) continue;
     directLight.direction=lv/ld; directLight.color=uLampCol[i]*getDistanceAttenuation(ld,uLampAt[i].w,1.7); directLight.visible=true; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }`);
+// thin leaves and petals let the sun through: seen against the light they glow
+const THROUGH = LAMPS.replace(/(NUM_DIR_LIGHTS > 0[\s\S]*?)(RE_Direct\()/, '$1reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(.20,.22,.10)*sqrt(max(0.,-dot(leafN,directLight.direction)*dot(leafN,geometryViewDir))); $2');
 const lamplit = (mat, u) => { mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${BULB}`).replace('#include <lights_fragment_begin>', LAMPS); }; mat.customProgramCacheKey = () => 'lamplit'; return mat; }; // for a material with nothing else of its own
 const TIME = /* glsl */`
-uniform float uP,uLay; uniform mat4 uPV; uniform vec3 uWay; // the camera; what counts as the side: x or z, and how far across
+uniform float uP,uLay,uFlat; uniform mat4 uPV; uniform vec3 uWay; // the camera; what counts as the side: x or z, and how far across
 float come(float t, float a, float d){ return clamp((t-a)/d,0.,1.); }
 vec3 way(float w, float k, vec2 at){ // how far from its place a piece is at k: at 0 just outside the picture, whatever the picture's shape
   float a=abs(w), q; if(k>=1.||a<.5) return vec3(0.);
@@ -70,8 +83,8 @@ const VERT = {                                       // block: a box of any size
 };
 const place = kind => /* glsl */`${VERT[kind][1]} ${VERT[kind][2]} ${VERT[kind][3]}
   bool stays=abs(aT.w)<.5; float k=uP<1.?1.-come(uP,aT.x,stays?.03:${LEFT}):come(uP,aT.y,aT.z), seed=${kind === 'block' ? 'aX.y' : 'fract(aRoot.x*7.3+aRoot.z*3.1)'}; k=min(k,stays?clamp(uLay*5.-4.,0.,1.):clamp((uLay*1.5-seed)*2.,0.,1.));
-  vec4 wp=instanceMatrix*vec4(local,1.); if(stays) wp.xyz=root+(wp.xyz-root)*k; if(k<=0.) wp.xyz=vec3(0.,-50.,0.); vW=wp.xyz; wp.xyz+=way(aT.w,k,${kind === 'block' ? 'aX.zw' : 'aRoot.xz'});`; // vW stays the place it is for: the grain of the stone must not swim while it travels
-const FLAT = ' gl_Position.z=max(gl_Position.z,-gl_Position.w);';           // in the shadow map: what hangs above the map's reach still throws its shadow
+  vec4 wp=instanceMatrix*vec4(local,1.); if(stays) wp.xyz=root+(wp.xyz-root)*k; vW=wp.xyz; if(k<=0.${kind === 'block' ? '||uFlat<.5&&aSize.y<.12&&root.y>.3&&root.x<-5.6' : ''}) wp.xyz=vec3(0.,-90.,0.); else wp.xyz+=way(aT.w,k,${kind === 'block' ? 'aX.zw' : 'aRoot.xz'});`; // vW stays the place it is for: the grain of the stone must not swim while it travels. The window sill stays out of the map of heights: seen from above it would pass for a wall down to the ground
+const FLAT = ' if(uFlat>.5) gl_Position.z=max(gl_Position.z,-gl_Position.w);';           // in the shadow map: what hangs above the map's reach still throws its shadow
 function patch(mat, kind, surf = '', uni, o = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni, o.map, { tNoise: SPECK });
@@ -85,11 +98,13 @@ function patch(mat, kind, surf = '', uni, o = {}) {
     } else if (o.vert) s.vertexShader = o.vert(s.vertexShader);
     if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.cut}`).replace('#include <map_fragment>', FRONT);
     if (!surf) return;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${NOISE}\n${MAPS.replace('*faceDirectionOf', '')}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${NOISE}\n${HOLLOW}\n${MAPS.replace('*faceDirectionOf', '')}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n float hgt=0., rgh=roughness; vec3 tan3=vec3(.5,.5,1.); vec2 tuv=vec2(0.); float tStr=0.; vec3 c=diffuseColor.rgb; ${surf} diffuseColor.rgb=c;`)
-      .replace('#include <lights_fragment_begin>', LAMPS).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rgh;')
+      .replace('#include <lights_fragment_begin>', o.soft ? THROUGH : LAMPS).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rgh,.05,1.);')
+      .replace('#include <aomap_fragment>', o.soft || o.key === 'pad' ? '' : 'float dim=hollow(cameraPosition-vViewPosition*mat3(viewMatrix),nonPerturbedNormal*mat3(viewMatrix)); reflectedLight.indirectDiffuse*=dim; reflectedLight.indirectSpecular*=dim; reflectedLight.directDiffuse*=mix(1.,dim,.55); reflectedLight.directSpecular*=dim;')
+      .replace('#include <opaque_fragment>', o.key === 'pad' ? '#include <opaque_fragment>' : 'outgoingLight=mix(outgoingLight,uHaze.rgb,uHaze.a*smoothstep(-3.,9.,vViewPosition.z-uFar));\n#include <opaque_fragment>')
       .replace('#include <normal_fragment_maps>', o.soft ? '' : 'normal=bump(-vViewPosition,normal,hgt,faceDirection); if(tStr>0.) normal=onto(-vViewPosition,normal,tuv,tan3,tStr);');
-    if (o.soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
+    if (o.soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))), normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
     if (o.glow) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', o.glow);
   };
   mat.customProgramCacheKey = () => [o.key, kind, surf.length, surf.slice(-60)].join();
@@ -98,13 +113,14 @@ function patch(mat, kind, surf = '', uni, o = {}) {
 const FRONT = `float q=(uAxis<.5?(vL.x+.5):(vL.z+.5)); q+=.07*(noise(vW*5.)-.5)+.03*(noise(vW*17.)-.5); if(uP<1.?uP>mix(uTime.x,uTime.x+.16,1.-q):uP<mix(uTime.y,uTime.z,q)||q>uLay*1.2) discard;`;
 const SURF = {
   stone: `vec3 an=abs(vNl); vec2 fc=an.y>.6?vL.zx:an.x>.6?vL.zy:vL.xy; tuv=fc*.55*(vSeed>.5?1.:-1.)+vec2(vSeed*7.3,vSeed*3.9); vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv*2.).xyz; tStr=.16;
-    float n=fbm(vW*2.6+vSeed*31.), f=fine(vW*70.); c*=mix(vec3(1.),tx,1.5)*(.86+.26*n); c=mix(c,c*vec3(1.10,.95,.78),smoothstep(.48,.75,noise(vW*1.7+vSeed*53.))*.5); c*=1.+f*.13*(noise(vW*80.)-.5); hgt=f*.0006*noise(vW*70.); rgh=.74+.18*n;`,
-  smoothstone: `float n=fbm(vW*2.+vSeed*31.); c*=.93+.13*n; c*=1.+fine(vW*90.)*.10*(noise(vW*95.)-.5); rgh=.46+.14*n;`,
+    float n=fbm(vW*2.6+vSeed*31.), f=fine(vW*70.); c*=mix(vec3(1.),tx,1.5)*(.86+.26*n); c=mix(c,c*vec3(1.10,.95,.78),smoothstep(.48,.75,noise(vW*1.7+vSeed*53.))*.5); c*=1.+f*.13*(noise(vW*80.)-.5); hgt=f*.0006*noise(vW*70.); rgh=.74+.18*n;
+    vec2 se=.5*vSz.xz-abs(vL.xz); float rim=min(se.x,se.y), old=noise(vW*vec3(9.,3.,9.)+3.), wet=smoothstep(.52,.78,fbm(vW*.8+4.)); if(an.y>.6){ c*=mix(1.,mix(.70,1.,smoothstep(0.,.02+.05*old,rim)),.85); c*=mix(vec3(1.),vec3(.80,.80,.79),wet*.8); rgh-=.26*wet; }`,
+  smoothstone: `float n=fbm(vW*2.+vSeed*31.); c*=.93+.13*n; c*=1.+fine(vW*90.)*.10*(noise(vW*95.)-.5); rgh=.40+.26*n; vec2 se=.5*vSz.xz-abs(vL.xz); c*=mix(.84,1.,smoothstep(0.,.03,min(se.x,se.y)));`,
   brick: `float n=fbm(vW*9.+vSeed*31.), f=fine(vW*60.); c*=.84+.32*n; c=mix(c,c*.62,smoothstep(.60,.80,noise(vW*6.+vSeed*77.))*.35); hgt=f*.0022*noise(vW*62.); rgh=.92;`,
   wood: `vec3 q=vL, an=abs(vNl); if(vSz.y>max(vSz.x,vSz.z)){ q=vL.yxz; an=an.yxz; } else if(vSz.z>vSz.x){ q=vL.zyx; an=an.zyx; } tuv=(an.y>.6?q.xz:q.xy)*vec2(.8,1.5)+vec2(vSeed*17.,vSeed*5.7); if(an.x>.6) tuv=q.yz*2.; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=.8;
-    c*=mix(vec3(1.),tx,.9)*(.90+.2*noise(q*vec3(1.4,9.,9.)+vSeed*9.)); if(an.x>.6){ vec2 rc=q.yz-vec2(vSeed-.5,-.35-.5*fract(vSeed*7.))*.16; float rr=length(rc)+.003*noise(vec3(q.yz*45.,vSeed)); c*=.74+.15*sin(rr*1150.)*fine(vec3(rr*300.,0.,0.))-.12*smoothstep(.55,.8,noise(vec3(atan(rc.y,rc.x)*14.,rr*6.,vSeed*9.))); } rgh=.70+.15*tx.g;`,
-  plain: `c*=.96+.08*noise(vW*40.);`,
-  leaf: `c*=mix(.42,1.12,smoothstep(.0,.42,vAo))*(.80+.42*fract(vSeed*13.)); c=mix(c,c*vec3(1.25,1.12,.62),fract(vSeed*29.)*.28); c*=mix(.70,1.12,clamp(vL.y,0.,1.)); rgh=.72;`,
+    c*=mix(vec3(1.),tx,.9)*(.90+.2*noise(q*vec3(1.4,9.,9.)+vSeed*9.)); if(an.x>.6){ vec2 rc=q.yz-vec2(vSeed-.5,-.35-.5*fract(vSeed*7.))*.16; float rr=length(rc)+.003*noise(vec3(q.yz*45.,vSeed)); c*=.74+.15*sin(rr*1150.)*fine(vec3(rr*300.,0.,0.))-.12*smoothstep(.55,.8,noise(vec3(atan(rc.y,rc.x)*14.,rr*6.,vSeed*9.))); } rgh=.62+.15*tx.g+.22*noise(q*vec3(2.,14.,14.)+vSeed*5.); c*=mix(vec3(1.),vec3(.86,.87,.88),smoothstep(.45,.8,fbm(vW*1.1+vSeed*3.))*.8);`,
+  plain: `float n=fbm(vW*2.3+vSeed*13.), f=fine(vW*45.); c*=.90+.18*n+f*.09*(noise(vW*48.)-.5); c*=mix(1.,.92,smoothstep(.55,.8,noise(vW*vec3(1.1,.5,1.1)+vSeed*7.))); hgt=f*.0007*noise(vW*52.); rgh=clamp(roughness+.3*(n-.5),.2,1.);`,
+  leaf: `c*=mix(.42,1.12,smoothstep(.0,.42,vAo))*(.80+.42*fract(vSeed*13.)); c=mix(c,c*vec3(1.25,1.12,.62),fract(vSeed*29.)*.28); c*=mix(.70,1.12,clamp(vL.y,0.,1.))*mix(vec3(.86,.90,.90),vec3(1.06,1.02,.90),noise(vW*.8)); rgh=.72;`,
   leafy: `c*=mix(.42,1.12,smoothstep(.0,.42,vAo))*(.80+.42*fract(vSeed*13.)); c=mix(c,c*vec3(1.25,1.12,.62),fract(vSeed*29.)*.28); c*=mix(.70,1.12,clamp(vL.y,0.,1.)); rgh=.62;
     float lf=1.-smoothstep(.04,.22,fwidth(vL.y)), ax=abs(vL.x); c*=1.+lf*(.10*sign(vL.x)+.10*sin((vL.y-ax*.9)*46.)*smoothstep(.02,.08,ax)); c=mix(c,c*vec3(1.35,1.3,1.1),lf*(1.-smoothstep(.015,.045,ax)));`, // midrib and veins, once near enough
   bloom: `float br=length(vL.xz)*2.; c*=mix(.62,1.12,smoothstep(0.,.42,vAo+.18))*(.86+.3*fract(vSeed*13.)); c*=mix(.72,1.10,smoothstep(.15,1.,br)); c=mix(vec3(.50,.33,.05),c,smoothstep(.14,.30,br)); rgh=.7;`,
@@ -117,12 +133,12 @@ const SURF = {
       vec2 sg=h/.21, id=floor(sg), sr=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453), sq=sg-id-.3-.4*sr; float sz=fract(sr.x*17.+sr.y*31.);        // a few stones sit in it
       sq=mat2(.8,.6,-.6,.8)*sq*vec2(1.,1.5); float st=smoothstep(0.,.05,.07+.17*sz-length(sq)-.05*f1)*step(.62,fract(sr.x*7.3+sr.y*3.1))*smoothstep(-.12,.1,d); c=mix(c,mix(vec3(.13,.115,.095),vec3(.30,.27,.22),sz)*(.75+.5*n)*(1.+1.2*sq.y),st); tStr*=1.-.7*st; hgt=.012*st;
       if(vState.x<.5) c=mix(c,vec3(.10,.13,.04),smoothstep(.05,.015,vTop-vW.y+.03*f1)); else if(vState.y>.5&&vW.y>vH.y-.02) c=top; rgh=.95; }
-    else { tuv=g*.5; vec3 old=texture2D(tTired,g*.36).rgb*vec3(1.05,1.,.85); old=mix(old,clay*.85,smoothstep(.58,.76,noise(vW*1.6+11.)+.18*(f1-.5))); c=mix(old,clay,vState.x); c=mix(c,dirt,vState.y); tan3=mix(mix(texture2D(tTiredN,g*.36).xyz,texture2D(tClayN,g*.42).xyz,vState.x),texture2D(tSoilN,g*.62).xyz,vState.y); tStr=1.2; hgt=.010*f1; rgh=.96; }`,
+    else { tuv=g*.5; vec3 old=texture2D(tTired,g*.36).rgb*vec3(1.05,1.,.85); old=mix(old,clay*.85,smoothstep(.58,.76,noise(vW*1.6+11.)+.18*(f1-.5))); c=mix(old,clay,vState.x); c=mix(c,dirt,vState.y); tan3=mix(mix(texture2D(tTiredN,g*.36).xyz,texture2D(tClayN,g*.42).xyz,vState.x),texture2D(tSoilN,g*.62).xyz,vState.y); tStr=1.3; hgt=.010*f1; float wet=smoothstep(.46,.70,fbm(vW*vec3(.7,0.,.7)+2.))*max(vState.x,vState.y); c*=mix(vec3(1.),vec3(.60,.56,.54),wet); rgh=.97-.30*wet; }`,
   // loose stuff: spread behind a ragged front
   sheet: `${FRONT}
     tuv=(abs(vN.y)>.5?vW.xz:abs(vN.x)>.5?vW.zy:vW.xy)*uGrain; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=uGrain<1.?.3:1.3; c*=mix(vec3(1.),tx,uGrain<1.?.12:.95)*(.88+.24*noise(vW*2.)); if(uGrain<1.) c*=.9+.2*noise(vW*vec3(60.,60.,14.)); rgh=.95;`,
   turf: `if(vK<=0.) discard; if(uShape.w>0.){ if(vCoil<.5&&length(vG-uShape.xy)>uShape.w) discard; } if(vCoil<.5&&vG.x>${(DECKED[0] - .06).toFixed(2)}&&vG.y<${(DECKED[3] + .06).toFixed(2)}) discard;
-    float n=noise(vec3(vG*2.,vSeed)); tuv=vG*.9; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=1.; c=vec3(.115,.200,.040)*(.82+.32*n)*mix(vec3(1.),tx,.8)*(1.+.12*vStripe)*(.97+.06*fract(vSeed*7.7)); if(!gl_FrontFacing) c=vec3(.10,.066,.042)*(.5+.6*tx.g); rgh=.92;`,
+    float n=noise(vec3(vG*2.,vSeed)); tuv=vG*.9; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=1.; c=vec3(.115,.200,.040)*(.82+.32*n)*mix(vec3(1.),tx,.8)*(1.+.12*vStripe)*(.97+.06*fract(vSeed*7.7))*mix(vec3(.84,.88,.90),vec3(1.10,1.05,.86),noise(vW*.8)); if(!gl_FrontFacing) c=vec3(.10,.066,.042)*(.5+.6*tx.g); rgh=.92;`,
 };
 
 // ---------------------------------------------------------------- lists of pieces, one draw call each
@@ -316,7 +332,7 @@ export const QUIET = p => (p > 0.6 && p <= 1.1 ? 1 : p < 0.02 || p > 6.62 ? 2 : 
 const REST = 2.5e6, MOVE = 1.15e6;                     // the most pixels in one picture, standing still and moving: a big window costs no more than a small one
 const FURTHEST = -0.5, NEAREST = 2.2, // explore mode: out to 60% of the opening size, in to 2.2 m from the thing looked at
   rested = () => ({ yaw: 0, pitch: 0, zoom: 0, x: 0, y: 0, z: 0 });
-const DAY = { sun: rgb('#fff0d8'), power: 4.1, sky: rgb('#cfdff0'), earth: rgb('#7d7052'), fill: 0.80, env: 0.34, back: 1.7 }, DUSK = { sun: rgb('#6f93d6'), power: 1.15, sky: rgb('#6f8fc4'), earth: rgb('#2c3440'), fill: 1.55, env: 0.26, back: 0.25 };
+const DAY = { sun: rgb('#fff0d8'), power: 4.1, sky: rgb('#cfdff0'), earth: rgb('#7d7052'), fill: 0.80, env: 0.34, back: 1.7, haze: [0.46, 0.53, 0.60, 0.09] }, DUSK = { sun: rgb('#6f93d6'), power: 1.15, sky: rgb('#6f8fc4'), earth: rgb('#2c3440'), fill: 1.55, env: 0.26, back: 0.25, haze: [0.02, 0.05, 0.13, 0.28] };
 const HIGH = [-4.6, 11, -6.4], EVENING = [-10, 6.5, -6.5];                 // where the sun stands by day, and as it goes down
 
 const MEAN = { wood: [0.201, 0.128, 0.077], stone: [0.739, 0.601, 0.412], gravel: [0.282, 0.273, 0.193], turf: [0.060, 0.109, 0.023], soil: [0.098, 0.052, 0.021], clay: [0.311, 0.183, 0.084], cut: [0.151, 0.076, 0.024], tired: [0.332, 0.308, 0.111] }; // the average colour of each surface, so that a tint stays the tint
@@ -336,7 +352,8 @@ export class Garden {
     const r = this.#r = new THREE.WebGLRenderer({ canvas: this.#c, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setPixelRatio(1); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.#scene = new THREE.Scene(); this.#cam = new THREE.PerspectiveCamera(FOV, 1, 1, 100);
-    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] } };
+    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] }, uFlat: { value: 1 }, uRays: { value: this.#low ? 4 : 8 }, uHaze: { value: new THREE.Vector4() }, uFar: { value: 33 }, tTop: { value: null } };
+    this.#overhead();
     // Nothing is drawn before every shader it needs is ready: a draw that meets an unfinished one stops the page until the driver is done. Shaders do not depend on what is in the pictures, so they are made while those are on the way
     const pictures = this.#pictures(FIRST_SEEN); pictures.catch(() => {}); this.skyPic = await this.#picture('sky.jpg', true); if (this.#dead) return; this.#lights(); this.#materials(); const wait = [];
     await this.#bits(this.#base()); if (this.#dead) return; await this.#shaders(this.#still, wait);
@@ -350,10 +367,10 @@ export class Garden {
   async #bits(job) { for (let t = performance.now(); !job.next().done;) if (performance.now() - t > 10) { await pause(); if (this.#dead) return; t = performance.now(); } }
   // asks for the shaders of everything in `group`, those of the shadows too, a few at a time. wait: the promises that they are ready
   async #shaders(group, wait, all = false) {
-    const r = this.#r, dummy = this.dummy ??= new THREE.WebGLRenderTarget(1, 1), flip = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }, seen = this.asked ??= new Set(), list = []; group.traverse(m => m.material && list.push(m));
+    const r = this.#r, dummy = this.dummy ??= new THREE.WebGLRenderTarget(1, 1), seen = this.asked ??= new Set(), list = []; group.traverse(m => m.material && list.push(m));
     for (const m of list) for (const shade of [false, true]) {
       const own = m.material, mat = shade ? m.castShadow && m.customDepthMaterial : own; if (!mat || seen.has(mat) || !all && (m === this.halos || this.plan?.includes(m))) continue; seen.add(mat);
-      if (shade) { mat.side = flip[own.side]; m.material = mat; r.setRenderTarget(dummy); } wait.push(r.compileAsync(m, this.#cam, this.#scene)); if (shade) { m.material = own; r.setRenderTarget(null); }
+      if (shade) { mat.side = FLIP[own.side]; m.material = mat; r.setRenderTarget(dummy); } wait.push(r.compileAsync(m, this.#cam, this.#scene)); if (shade) { m.material = own; r.setRenderTarget(null); }
       await pause(); if (this.#dead) return;
     }
   }
@@ -378,13 +395,23 @@ export class Garden {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
   }
 
+  // ---- the map of heights behind `hollow`
+  #overhead() {
+    const n = this.#low ? 256 : 512, t = this.top = new THREE.WebGLRenderTarget(n, Math.round(n * TOP.d / TOP.w), { format: THREE.RedFormat, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }), c = this.over = new THREE.OrthographicCamera(TOP.w / 2, -TOP.w / 2, TOP.d / 2, -TOP.d / 2, 0, TOP.hi - TOP.lo);
+    c.position.set(TOP.x + TOP.w / 2, TOP.hi, TOP.z + TOP.d / 2); c.up.set(0, 0, -1); c.lookAt(c.position.x, 0, c.position.z); c.updateMatrixWorld(); c.layers.set(1); this.#u.tTop.value = t.texture;
+  }
+  #heights() {                                       // drawn with the shaders of the shadows and no others. Those show the backs of things, so the camera is mirrored, which turns the fronts into backs. Leaves are left out, the rounded hearts of the plants stand for them
+    const r = this.#r, list = []; this.#scene.traverse(m => { if (m.isLight) m.layers.enable(1); else if (m.isMesh && m.castShadow && m.customDepthMaterial && !m.userData.airy) { m.layers.enable(1); if (m.visible) list.push([m, m.material]); } });
+    for (const [m, own] of list) { m.material = m.customDepthMaterial; m.material.side = FLIP[own.side]; } this.#u.uFlat.value = 0; r.setRenderTarget(this.top); r.render(this.#scene, this.over); r.setRenderTarget(null); this.#u.uFlat.value = 1; for (const [m, own] of list) m.material = own;
+  }
+
   // ---- light
   #lights() {
     const s = this.#scene, sun = this.sun = new THREE.DirectionalLight(), c = sun.shadow.camera; sun.castShadow = true; sun.shadow.mapSize.setScalar(this.#low ? 1536 : 2048); Object.assign(c, { near: 4, far: 44 }); sun.shadow.normalBias = 0.026; sun.shadow.bias = -0.0002; sun.shadow.radius = 1.6; s.add(sun, sun.target);
     this.sky = new THREE.HemisphereLight(); this.back = new THREE.DirectionalLight('#e9eef0'); this.back.position.set(9, 5, 8); s.add(this.sky, this.back); // back: what the bright surroundings throw on the shaded fronts
     const pm = new THREE.PMREMGenerator(this.#r); s.environment = pm.fromEquirectangular(this.skyPic).texture; pm.dispose(); this.skyPic.dispose();
     // [place, candela, colour, reach, when it is switched on]
-    for (const [at, power, col, far, on] of [[[-6.9, 1.9, -0.1], 11, '#ffc078', 7, 5.40], [[-5.75, 1.78, 2.35], 3.4, '#ffb869', 4.5, 5.50], [[-5.75, 1.78, -2.45], 3.0, '#ffb869', 4.5, 5.54], [[-1.6, -0.12, 0.0], 0.9, '#ffbf7a', 2.6, 5.60], [[4.1, 1.75, -2.3], 8.5, '#ffb765', 6.5, 5.68], [[-0.7, -0.25, -3.1], 3.6, '#ffc98e', 4.2, 5.74], [[5.4, -0.2, 0.3], 1.6, '#ffc98e', 3.0, 5.78], [[0.4, -0.15, 3.45], 1.3, '#ffc98e', 3.0, 5.80]]) {
+    for (const [at, power, col, far, on] of [[[-6.9, 1.9, -0.1], 11, '#ffc078', 7, 5.40], [[-5.75, 1.78, 2.35], 5.4, '#ffb869', 5, 5.50], [[-5.75, 1.78, -2.45], 4.8, '#ffb869', 5, 5.54], [[-1.6, -0.12, 0.0], 0.9, '#ffbf7a', 2.6, 5.60], [[4.1, 1.75, -2.3], 8.5, '#ffb765', 6.5, 5.68], [[-0.7, -0.25, -3.1], 3.6, '#ffc98e', 4.2, 5.74], [[5.4, -0.2, 0.3], 1.6, '#ffc98e', 3.0, 5.78], [[0.4, -0.15, 3.45], 1.3, '#ffc98e', 3.0, 5.80]]) {
       this.#u.uLampAt.value.push(new THREE.Vector4(...at, far)); this.#u.uLampCol.value.push(V(0, 0, 0)); this.#lamps.push({ col: V(...rgb(col)), power, on: when(on) });
     }
   }
@@ -427,6 +454,7 @@ export class Garden {
     for (const [a, b] of [[-4, doors[0]], [doors[1], 4]]) metal.block([-6.047, DPC, (a + b) / 2], [0.1, 0.009, b - a], '#1c2021', ALWAYS); // the damp-proof course
     plain.block([-7.1, 0.04, 0], [1.65, 0.16, 7.99], '#cfcdc4', ALWAYS); for (let i = 0; i < 9; i++) wood.block([-7.79 + i * 0.18, 0.135, 0], [0.176, 0.03, 7.96], COLOUR.oak, ALWAYS);
     plain.block([-6.1, -0.75, 0], [0.6, 0.35, 7.99], '#b9b8b0', ALWAYS); plain.block([-6.15, -0.36, 0], [0.3, 0.45, 7.99], '#c9c8c0', ALWAYS);                    // footing
+    wood.block([-0.95, -1.70, 0], [14.3, 0.1, 8.4], '#d3bb90', ALWAYS); // the board the model stands on
     // inside: a table lamp's worth of life
     wood.block([-7.35, 0.42, 2.6], [0.7, 0.09, 1.7], '#c8b08a', ALWAYS); for (const z of [1.9, 3.3]) wood.block([-7.35, 0.25, z], [0.6, 0.28, 0.08], '#a88f6a', ALWAYS); cushion.block([-7.55, 0.42, -1.6], [0.62, 0.32, 1.9], '#5d7a78', ALWAYS); cushion.block([-7.76, 0.70, -1.6], [0.18, 0.5, 1.9], '#54706e', ALWAYS); plain.block([-7.81, 1.65, -1.5], [0.03, 0.7, 1.1], '#7f9a9a', ALWAYS); plain.block([-7.81, 1.6, 2.4], [0.03, 0.9, 0.7], '#c59b57', ALWAYS);
     thing.leaf([-7.3, 1.95, 2.6], [0, 1, 0], 0.012, 0.8, '#222', ALWAYS, [0, 0, 0], [-7.3, 2.7, 2.6]); bulbs.leaf([-7.3, 1.85, 2.6], [0, 1, 0], 0.30, 0.22, '#fff', ALWAYS, [0, 0, 0], [-7.3, 1.85, 2.6]);
@@ -475,9 +503,9 @@ export class Garden {
     // chapter 6: furniture and lamps
     const f = (t, way) => built(5.06 + t, 0.13, way), tx = -4.0, tz = 1.9, ty = top(tx);
     for (let i = 0; i < 5; i++) wood.block([tx - 0.36 + i * 0.18, ty + 0.735, tz], [0.172, 0.035, 1.9], COLOUR.oak, f(0), { at: [tx, tz] }); for (const z of [tz - 0.7, tz + 0.7]) { for (const x of [tx - 0.34, tx + 0.34]) wood.block([x, ty + 0.36, z], [0.065, 0.72, 0.065], '#9b7d57', f(0), { at: [tx, tz] }); wood.block([tx, ty + 0.68, z], [0.7, 0.07, 0.045], '#9b7d57', f(0), { at: [tx, tz] }); }
-    [[-0.72, -0.5, 0], [-0.72, 0.5, 0], [0.72, -0.5, 1], [0.72, 0.5, 1]].forEach(([x, z, side], i) => { const X = tx + x, Y = top(X), Z = tz + z, t = f(0.08 + i * 0.04), s = side ? 1 : -1, o = { at: [X, Z] }; for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) metal.block([X + a, Y + (a * s > 0 ? 0.42 : 0.22), Z + b], [0.028, a * s > 0 ? 0.84 : 0.44, 0.028], '#39423f', t, o); cushion.block([X, Y + 0.46, Z], [0.46, 0.07, 0.46], '#dfe0d6', t, o); for (let k = 0; k < 4; k++) metal.block([X + s * 0.205, Y + 0.60 + k * 0.07, Z], [0.018, 0.045, 0.43], '#39423f', t, o); });
+    [[-0.72, -0.5, 0], [-0.72, 0.5, 0], [0.72, -0.5, 1], [0.72, 0.5, 1]].forEach(([x, z, side], i) => { const X = tx + x, Y = top(X), Z = tz + z, t = f(0.08 + i * 0.04), s = side ? 1 : -1, o = { at: [X, Z] }; for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) metal.block([X + a, Y + (a * s > 0 ? 0.42 : 0.22), Z + b], [0.028, a * s > 0 ? 0.84 : 0.44, 0.028], '#39423f', t, o); cushion.block([X, Y + 0.46, Z], [0.46, 0.07, 0.46], '#cdcabc', t, o); for (let k = 0; k < 4; k++) metal.block([X + s * 0.205, Y + 0.60 + k * 0.07, Z], [0.018, 0.045, 0.43], '#39423f', t, o); });
     // bench seat under the pergola
-    const bx = 4.1, bz = -3.2, at = [bx, bz], IN = -2.6; wood.block([bx, DECK + 0.2, bz], [2.3, 0.09, 0.72], '#9b7d57', f(0.14, IN), { at }); for (const x of [-1.05, 1.05]) wood.block([bx + x, DECK + 0.1, bz], [0.1, 0.2, 0.66], '#8d704d', f(0.14, IN), { at }); for (let i = 0; i < 3; i++) { cushion.block([bx - 0.75 + i * 0.75, DECK + 0.32, bz + 0.04], [0.73, 0.16, 0.66], '#e2e2d9', f(0.18 + i * 0.02, IN), { at }); cushion.block([bx - 0.75 + i * 0.75, DECK + 0.56, bz - 0.26], [0.70, 0.38, 0.15], '#d9dad0', f(0.2 + i * 0.02, IN), { rx: -0.16, at }); } cushion.block([bx - 0.8, DECK + 0.54, bz - 0.08], [0.38, 0.34, 0.12], '#2f62a8', f(0.26, IN), { rx: -0.3, ry: 0.2, at }); cushion.block([bx + 0.85, DECK + 0.54, bz - 0.08], [0.38, 0.34, 0.12], '#c9953f', f(0.27, IN), { rx: -0.3, ry: -0.2, at });
+    const bx = 4.1, bz = -3.2, at = [bx, bz], IN = -2.6; wood.block([bx, DECK + 0.2, bz], [2.3, 0.09, 0.72], '#9b7d57', f(0.14, IN), { at }); for (const x of [-1.05, 1.05]) wood.block([bx + x, DECK + 0.1, bz], [0.1, 0.2, 0.66], '#8d704d', f(0.14, IN), { at }); for (let i = 0; i < 3; i++) { cushion.block([bx - 0.75 + i * 0.75, DECK + 0.32, bz + 0.04], [0.73, 0.16, 0.66], '#d2cfc2', f(0.18 + i * 0.02, IN), { at }); cushion.block([bx - 0.75 + i * 0.75, DECK + 0.56, bz - 0.26], [0.70, 0.38, 0.15], '#c9c6b8', f(0.2 + i * 0.02, IN), { rx: -0.16, at }); } cushion.block([bx - 0.8, DECK + 0.54, bz - 0.08], [0.38, 0.34, 0.12], '#2f62a8', f(0.26, IN), { rx: -0.3, ry: 0.2, at }); cushion.block([bx + 0.85, DECK + 0.54, bz - 0.08], [0.38, 0.34, 0.12], '#c9953f', f(0.27, IN), { rx: -0.3, ry: -0.2, at });
     pots.leaf([bx - 0.1, DECK, bz + 1.02], [0, 1, 0], 0.62, 0.30, '#8d8f8a', f(0.24, IN), [0, 0, 0], [bx - 0.1, DECK, bz + 1.02]);
     for (const [x, z, w] of POTS) pots.leaf([x, top(x), z], [0, 1, 0], w, w * 1.02, w > 0.45 ? '#7c8582' : '#b5704c', f(0.1), [0, 0, 0], [x, top(x), z]);
     // string of lights under the rafters, and the low lamps
@@ -497,13 +525,11 @@ export class Garden {
     yield;
     F.add(stone.mesh(wide, M.stone, 'block', this.depth.block), brick.mesh(box, M.brick, 'block', this.depth.block), wood.mesh(box, M.wood, 'block', this.depth.block), plain.mesh(box, M.plain, 'block', this.depth.block), metal.mesh(box, M.metal, 'block', this.depth.block), cushion.mesh(pillow, M.plain, 'block', this.depth.block));
     F.add(thing.mesh(GEO.stick(), M.thing, 'root', this.depth.thing), pots.mesh(GEO.pot(), M.thing, 'root', this.depth.thing), bulbs.mesh(GEO.bead(), M.bulb, 'root', this.depth.thing, { cast: false }));
-    // the board the model stands on, and its shadow on the table
-    const board = new THREE.Mesh(new THREE.BoxGeometry(14.3, 0.1, 8.4), lamplit(new THREE.MeshStandardMaterial({ color: '#d9c7a4', roughness: 0.7 }), u)); board.position.set(-0.95, -1.70, 0); board.castShadow = board.receiveShadow = true; board.customDepthMaterial = new THREE.MeshDepthMaterial();
     // under it the dark of the block itself, closest and deepest at its foot; over that the sun's own shadow, which moves with everything that moves
     const flat = (m, y, order) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(40, 34).rotateX(-PI / 2), m); q.position.set(-0.95, y, 0); q.renderOrder = order; return q; };
     const foot = flat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float uDusk; void main(){ float d=length(max(abs(v)-vec2(7.05,4.1),0.)), e=length(max(abs(v-vec2(.5,.6))-vec2(6.6,3.7),0.)); float a=.50*exp(-d*5.)+.30*exp(-e*1.15)+.10*exp(-e*.42); a*=smoothstep(12.,5.,e); a+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.012*step(.002,a); gl_FragColor=vec4(vec3(.070,.060,.042),a); }' }), -1.765, -2);
     const cast = flat(new THREE.ShadowMaterial({ color: '#221f14', opacity: 0.28, depthWrite: false }), -1.76, -1); cast.receiveShadow = true; cast.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('( 1.0 - getShadowMask() )', '(1.-getShadowMask())*smoothstep(8.,2.,length(max(abs(vF)-vec2(7.,4.),0.)))'); };
-    F.add(board, foot, cast, this.halos = this.#halos());
+    F.add(foot, cast, this.halos = this.#halos());
   }
   #halos() {                                         // the glow round every lamp, as the eye sees it
     const at = [[-5.94, 1.86, 2.17, 0.9], [-5.94, 1.86, -2.27, 0.9], [-7.3, 1.95, 2.6, 1.1], ...this.spots.map(([x, z]) => [x, LOW + 0.3, z, 0.55])], p = [], s = [];
@@ -577,7 +603,7 @@ export class Garden {
       for (let i = 0; i <= seg; i++) p.push(i / seg, 0, 0, i / seg, 0, 1); for (let i = 0; i < seg; i++) { const o = i * 2; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix); for (const q of R) { const t = row(q.row); T.push(t[0], t[1] + t[2] * (q.x - x0) / L, t[2] * q.l / L, q.row % 2); I.push(q.x, q.z, q.l, q.w); } g.setAttribute('aT', new THREE.InstancedBufferAttribute(new Float32Array(T), 4)); g.setAttribute('aI', new THREE.InstancedBufferAttribute(new Float32Array(I), 4)); g.instanceCount = R.length;
       const vert = s => s.replace('#include <common>', `#include <common>\n${TIME}\nattribute vec4 aT,aI; varying vec3 vL,vW,vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil;
-        vec3 roll(out vec3 nn){ float k=min(uP<1.?1.-come(uP,aT.x,.14):come(uP,aT.y,aT.z),clamp(uLay*2.-1.,0.,1.)), L=aI.z, u=position.x*L, s=k*L, d=u-s; vK=min(uP<1.?1.-come(uP,aT.x+.14,.18):come(uP,aT.y-.28,.28),clamp(uLay*2.,0.,1.)); vec3 far=way(aI.y<-.95?1.:3.1,vK,vec2(aI.x,aI.y)); vG=vec2(aI.x+u,aI.y+position.z*aI.w); nn=vec3(0,1,0); vec3 q=vec3(u,0.,0.); vCoil=d>0.?1.:0.; if(d>0.){ float th=.03, R=sqrt(.0036+max(L-s,0.)*th/3.1416), r=sqrt(max(R*R-d*th/3.1416,.0016)), a=6.2832*(R-r)/th; q=vec3(s+r*sin(a),R-r*cos(a),0.); nn=vec3(-sin(a),cos(a),0.); } vSeed=aI.y+aI.x*3.1; vStripe=1.-2.*aT.w; return vK<=0.?vec3(0.,-50.,0.):vec3(aI.x+q.x,${(LOW).toFixed(3)}+q.y,vG.y)+far; }`)
+        vec3 roll(out vec3 nn){ float k=min(uP<1.?1.-come(uP,aT.x,.14):come(uP,aT.y,aT.z),clamp(uLay*2.-1.,0.,1.)), L=aI.z, u=position.x*L, s=k*L, d=u-s; vK=min(uP<1.?1.-come(uP,aT.x+.14,.18):come(uP,aT.y-.28,.28),clamp(uLay*2.,0.,1.)); vec3 far=vK<=0.?vec3(0.):way(aI.y<-.95?1.:3.1,vK,vec2(aI.x,aI.y)); vG=vec2(aI.x+u,aI.y+position.z*aI.w); nn=vec3(0,1,0); vec3 q=vec3(u,0.,0.); vCoil=d>0.?1.:0.; if(d>0.){ float th=.03, R=sqrt(.0036+max(L-s,0.)*th/3.1416), r=sqrt(max(R*R-d*th/3.1416,.0016)), a=6.2832*(R-r)/th; q=vec3(s+r*sin(a),R-r*cos(a),0.); nn=vec3(-sin(a),cos(a),0.); } vSeed=aI.y+aI.x*3.1; vStripe=1.-2.*aT.w; return vK<=0.?vec3(0.,-50.,0.):vec3(aI.x+q.x,${(LOW).toFixed(3)}+q.y,vG.y)+far; }`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal; vec3 transformed=roll(objectNormal); vL=vW=transformed; vN=objectNormal;').replace('#include <begin_vertex>', '');
       const uni = { ...this.lays.plants, uShape: { value: new THREE.Vector4(...(where.lawn.disc ? [where.lawn.disc[0], where.lawn.disc[1], 0, where.lawn.disc[2]] : [0, 0, 0, 0])) } }, cut = 'if(vCoil<.5&&uShape.w>0.&&length(vG-uShape.xy)>uShape.w) discard; if(vCoil<.5&&vG.x>2.44&&vG.y<-.84) discard; if(vK<=0.) discard;';
       const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), '', SURF.turf, uni, { vert, key: 'turf', map: this.tex.turf, head: 'varying vec3 vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil; uniform vec4 uShape;' }));
@@ -598,7 +624,7 @@ export class Garden {
     yield; pl.fill([-5.45, -2.9, -3.66, -3.15], 0.38, () => true, 11, (x, z) => clamp((-3.1 - z) / 0.7) * 0.7, K, pal);
     for (const [x, z, w] of POTS) { const T = built(5.2, 0.14); w > 0.45 ? pl.ball(x, w * 0.86 + top(x), z, w * 0.52, pal.green, T) : pl.mound(x, w * 0.86 + top(x), z, w * 0.5, 0.3, pal.flower[0], T); }
     yield;
-    this.green = []; const g = [[pl.leaves, GEO.leaf(), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(), M.leaf, false], [pl.blooms, GEO.bloom(), M.bloom], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { yield; const m = l.mesh(geo, mat, 'root', deep.root, { cast }); this.green.push(m); G.add(m); }
+    this.green = []; const g = [[pl.leaves, GEO.leaf(), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(), M.leaf, false], [pl.blooms, GEO.bloom(), M.bloom], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { yield; const m = l.mesh(geo, mat, 'root', deep.root, { cast }); m.userData.airy = l === pl.leaves || l === pl.blades || l === pl.blooms || l === pl.plumes; this.green.push(m); G.add(m); }
     if (pl.hearts.m.length) G.add(pl.hearts.mesh(softBox(0.02), M.heart, 'block', deep.blockPlant));
     yield; this.#drawing(G, slabs, where, pl.marks, planting !== 'dry');
     if (this.#parts) { this.#scene.remove(this.#parts); this.#parts.traverse(o => o.geometry?.dispose()); } this.#parts = G; this.#scene.add(G); this.#dirty = true;
@@ -660,7 +686,7 @@ export class Garden {
     const a = W / H; let P = this.#pose(a, place); if (this.#glide) { const A = this.#glide.from, k = smooth(0, 1, (t - this.#glide.t0) / this.#glide.ms), g = n => A[n] ** (1 - k) * P[n] ** k, m = n => mix(A[n], P[n], k); P = { yaw: m('yaw'), pitch: m('pitch'), d: g('d'), z: g('z'), x: m('x'), y: m('y'), look: P.look.map((q, i) => mix(A.look[i], q, k)) }; }
     this.#now = P; const c = this.#stand(P, a), { x, y, z } = P;
     c.projectionMatrix.premultiply(new THREE.Matrix4().set(z, 0, 0, x, 0, z, 0, y, 0, 0, 1, 0, 0, 0, 0, 1)); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    this.halos.material.uniforms.uPx.value = H / 2 * z / HALF;
+    this.halos.material.uniforms.uPx.value = H / 2 * z / HALF; this.#u.uFar.value = P.d;
   }
 
   // ---- the visitor's hand
@@ -690,12 +716,12 @@ export class Garden {
     const p = this.#p, u = this.#u, dusk = this.dusk = smooth(5.15, 5.75, p) * (1 - smooth(6.1, 6.6, p)), on = smooth(5.64, 5.88, p) * (1 - smooth(6.1, 6.45, p)), k = smooth(0, 1, dusk), low = sin(PI * dusk), sun = this.sun;
     u.uP.value = p; u.uDusk.value = dusk; u.uOn.value = on;
     this.#aim(low); this.back.intensity = mix(DAY.back, DUSK.back, k); sun.color.setRGB(...DAY.sun.map((c, i) => mix(c, DUSK.sun[i], k))); if (low > 0.01 && p < 6) sun.color.lerp(new THREE.Color('#ff9a52'), low * 0.6); sun.intensity = mix(DAY.power, DUSK.power, k);
-    this.sky.color.setRGB(...DAY.sky.map((c, i) => mix(c, DUSK.sky[i], k))); this.sky.groundColor.setRGB(...DAY.earth.map((c, i) => mix(c, DUSK.earth[i], k))); this.sky.intensity = mix(DAY.fill, DUSK.fill, k); this.#scene.environmentIntensity = mix(DAY.env, DUSK.env, k);
+    this.sky.color.setRGB(...DAY.sky.map((c, i) => mix(c, DUSK.sky[i], k))); this.sky.groundColor.setRGB(...DAY.earth.map((c, i) => mix(c, DUSK.earth[i], k))); this.sky.intensity = mix(DAY.fill, DUSK.fill, k); this.#scene.environmentIntensity = mix(DAY.env, DUSK.env, k); u.uHaze.value.set(...DAY.haze.map((c, i) => mix(c, DUSK.haze[i], k)));
     u.uLit.value = +(p > 5.57 && p < 6.45); this.#lamps.forEach(({ col, power, on: at }, i) => u.uLampCol.value[i].copy(col).multiplyScalar(power * smooth(at, at + 0.07, p) * (1 - smooth(6.1, 6.45, p))));
     const draw = p < 1 ? smooth(0.58, 0.99, p) : 1, fade = 1 - smooth(1.02, 1.16, p); this.ink.uDraw.value = draw * 1.0; this.ink.uFade.value = fade; for (const m of this.plan) m.visible = p > 0.58 && p < 1.16; this.halos.visible = on > 0;
     this.#scene.traverse(m => { const w = m.userData.when; if (w) m.visible = p < 1 ? p < w[0] : p > w[1] && p < (w[2] ?? 9); });      // what is not there yet, or lies buried, costs nothing
     for (const m of this.green) m.visible &&= p < 1 || p > 4;
-    if (this.#stale) { this.#r.shadowMap.needsUpdate = true; this.#stale = false; } // drawn again only when a piece or the sun has moved, and then in the same picture
+    if (this.#stale) { this.#heights(); this.#r.shadowMap.needsUpdate = true; this.#stale = false; } // drawn again only when a piece or the sun has moved, and then in the same picture
   }
   #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); const q = this.#hand; if (!this.#free && !this.#glide && !(q.yaw || q.pitch || q.zoom || q.x || q.y)) { this.#u.uPV.value.multiplyMatrices(this.#cam.projectionMatrix, this.#cam.matrixWorldInverse); place.tall ? this.#u.uWay.value.set(0, 1, 0) : this.#u.uWay.value.set(1, 0, 3.2); } // the ways in belong to the chapter's own camera, not to the visitor's hand
      this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 * min(1, H / px / 560) : 1); this.#r.render(this.#scene, this.#cam); }
@@ -745,6 +771,6 @@ export class Garden {
     this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); out.getContext('2d').drawImage(this.#c, 0, 0); this.draw();
     return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error('No picture')))));
   }
-  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.ink?.tW.value.dispose(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.#r?.dispose(); }
+  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.ink?.tW.value.dispose(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.top?.dispose(); this.#r?.dispose(); }
 }
 const noise2 = (x, z) => clamp(0.5 + 0.6 * wave(x * 0.9, z * 0.9));
