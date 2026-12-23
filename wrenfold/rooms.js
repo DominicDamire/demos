@@ -9,7 +9,6 @@ const { sin, cos, PI, max, min, floor, abs } = Math;
 export const HOME = [[0, 0, 0], [0, -190, 0], [240, -190, 0], [240, -190, -520]]; // where the watch hangs in each room
 export const STAND = 165, LIFTED = 13; // how far the camera stands from it, and how much higher it hangs in an upright window, where the words lie below
 export const halfHigh = (w, h) => max(27.5 * h / w, clamp(118 * h / w, 44, 54)); // half of what the camera sees at the watch, in mm. The watch is 54 mm tall, 41 wide: about half the height of a wide window, 73% of the width of a phone
-export const HANG = [0.24, -0.2, 0, 0, 0, 0, 0, 0.022]; // how a watch hangs in its room: turn, tilt, and the rest as in POSES in watch.js
 export const upright = (w, h) => w / h <= 1.25 || w < 700; // the same limit as in home.css
 
 const KIT = `
@@ -54,6 +53,15 @@ const quadPass = (renderer, w, h, fragment, uniforms) => { // light that never c
   renderer.setRenderTarget(t); renderer.render(m, new THREE.Camera()); renderer.setRenderTarget(null); m.geometry.dispose(); m.material.dispose(); return t;
 };
 
+// dust in the light: n specks in a box round a place, each on a slow path of its own
+function motes(k, n, box, at, size, colour) {
+  let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, p = [], q = []; for (let i = 0; i < n; i++) { const c = box.map(b => (r() - 0.5) * b), o = r(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(...c); q.push(x, y, o); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p, 3)); const v = a => `vec3(${a.map(x => x.toFixed(3))})`;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: k.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `attribute vec3 corner; uniform float uTime, uMirror; varying vec3 vC; void main(){ float o=corner.z*40.; vec3 b=${v(box)}, c=mod(position+vec3(sin(uTime*.11+o)*5.+uTime*.5,uTime*(.35+.3*corner.z)+sin(uTime*.17+o*2.)*2.,sin(uTime*.09+o*3.)*5.)+b*.5,b)-b*.5; vec3 e=1.-smoothstep(.36,.5,abs(c/b)); vC=vec3(corner.xy,e.x*e.y*e.z*(.45+.55*sin(uTime*(.5+corner.z)+o))*(1.-uMirror)); vec4 q=modelViewMatrix*vec4(c+${v(at)},1.); q.xy+=corner.xy*${size.toFixed(3)}*(.6+.9*fract(o)); gl_Position=projectionMatrix*q; }`,
+    fragmentShader: `varying vec3 vC; uniform float uDim; void main(){ gl_FragColor=vec4(${v(colour)}*max(0.,vC.z)*smoothstep(1.,0.,length(vC.xy))*uDim,1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; k.group.add(m);
+}
+
 // ---------------------------------------------------------------- the yard: slabs of honed travertine leaning in the morning, on York stone, under a tree. Blued letters, like the hands
 const PLATES = [[-215, -168, 44, -112], [-166, -128, 78, -100], [-126, -97, 52, -116], [-95, -58, 88, -104], [-56, -31, 40, -92], [-29, 8, 70, -114], [10, 52, 96, -102], [54, 78, 48, -94], [80, 121, 82, -110], [123, 151, 58, -98], [153, 216, 74, -114]]; // from, to, top, face
 const SUN = `const vec3 SUN=vec3(-.52,.6,.608);`;
@@ -61,7 +69,7 @@ const YARD = SUN + `
 vec3 sky(vec3 d){ vec3 c=mix(vec3(.93,.90,.85),vec3(.50,.63,.80),smoothstep(-.02,.75,d.y)); c=mix(c,vec3(.36,.35,.33),smoothstep(.02,-.22,d.y)); return c+vec3(1.,.86,.62)*.9*pow(max(dot(d,SUN),0.),6.); }
 uniform sampler2D uWall, uFloor, uStone, uLeaf;
 float disc(vec3 P){ vec3 q=P-SUN*(P.z/SUN.z); vec2 a=abs(q.xy)-vec2(9.,27.); return mix(.18,1.,smoothstep(-1.6,2.6,min(length(q.xy)-20.,max(a.x,a.y)))); }
-float leaves(vec3 P){ vec2 p=(P.xy-SUN.xy*(P.z/SUN.z))/165.; float near=texture2D(uLeaf,p,1.6).r, high=texture2D(uLeaf,p*.61+.37,3.6).r; return mix(.30,1.,near)*mix(.42,1.,high); }`; // two boughs along the sun: a near one, and one high up, softer
+float leaves(vec3 P){ vec2 p=(P.xy-SUN.xy*(P.z/SUN.z))/165.; float gust=.6+.4*sin(uTime*.31); vec2 s=gust*.013*vec2(sin(uTime*.83+p.y*7.),.6*sin(uTime*.61+p.x*8.+1.)); float near=texture2D(uLeaf,p+s,1.6).r, high=texture2D(uLeaf,p*.61+.37+s.yx*.8+gust*.01*sin(uTime*.37),3.6).r; return mix(.30,1.,near)*mix(.42,1.,high); }`; // two boughs along the sun: a near one, and one high up, softer. Both move in the wind
 // the tree: leaves on twigs, drawn once. Black is shade. It repeats without a seam
 function canopy() {
   const S = 1024, c = Object.assign(document.createElement('canvas'), { width: S, height: S }), x = c.getContext('2d', { willReadFrequently: true }); let n = 11; const r = () => (n = n * 16807 % 2147483647) / 2147483647; x.fillStyle = '#fff'; x.fillRect(0, 0, S, S); x.fillStyle = x.strokeStyle = '#000'; // no x.filter here: a blur on every leaf crashes the graphics process
@@ -98,11 +106,13 @@ function* yard(k) {
   k.word({ text: 'YARD', wide: [31, 23], tall: [29.5, 16], z: -48, deep: 5 }, YARD, `
     vec3 R=reflect(-V,normalize(N+vec3((n2(vP.xy*.09)-.5)*.10,(n2(vP.xy*.09+5.)-.5)*.12,0.))); vec3 alb=mix(vec3(.05,.10,.30),vec3(.20,.12,.36),smoothstep(.75,.25,abs(N.z))); alb=mix(alb,vec3(.09,.19,.44),n2(vP.xy*.05));
     float sun=mix(.4,1.,leaves(vP))*disc(vP); vec3 c=sky(R)*alb*1.05+lit(N,V,SUN,alb*1.6,.26,1.)*vec3(1.,.9,.75)*sun*1.1;`);
+  motes(k, 46, [130, 70, 90], [0, 6, -15], 0.3, [0.75, 0.66, 0.45]);
 }
 
 // ---------------------------------------------------------------- the night post: a cast iron mail tunnel, rings and bolts, two wet rails, one lamp far off and the red light of the last train
 const NIGHT = `
 vec3 lamp(vec3 P, vec3 N, vec3 V, vec3 alb, float ro, float me){ vec3 s=vec3(0.); float n=floor((P.z+20.)/104.+.5); for(int i=-1;i<=1;i++){ float z=min((n+float(i))*104.-20.,84.); vec3 l=vec3(-56.,60.,z)-P; float d=dot(l,l); s+=lit(N,V,normalize(l),alb,ro,me)*vec3(.42,.66,1.)*1900./(d+420.); }
+  float q=fract(uTime/15.); vec3 w=vec3(48.,46.,mix(-560.,190.,q))-P; float dw=dot(w,w); s+=lit(N,V,w/sqrt(dw),alb,ro,me)*vec3(.62,.82,1.)*5200.*smoothstep(0.,.25,q)*smoothstep(1.,.85,q)/(dw+900.); // a light that goes slowly down the tunnel towards you
   vec3 e=vec3(0.,8.,-640.)-P; s+=lit(N,V,normalize(e),alb,ro,me)*vec3(.55,.78,1.)*.5; return s; }
 vec3 air(vec3 c, float z){ float d=max(0.,-z); return mix(c,vec3(.045,.115,.30)*(1.+1.6*exp(-dot(vP.xy-vec2(0.,8.),vP.xy-vec2(0.,8.))/900.)),1.-exp(-d*.0021)); }`;
 const R0 = 90;
@@ -126,7 +136,7 @@ function* night(k) {
   k.add(merge([-19, 19].map(x => [slab([[[x - 1.6, -32], [x + 1.6, -32], [x + 0.7, -30.6], [x + 1.3, -29], [x - 1.3, -29], [x - 0.7, -30.6]]], -690, 116, 0.15)])), `float top=smoothstep(.5,.9,N.y); vec3 alb=mix(vec3(.16,.11,.09),vec3(.62,.68,.76),top); vec3 c=lamp(vP,N,V,alb,mix(.7,.22,top),top)*1.8; c+=top*vec3(.35,.6,1.)*(.10+.9*pow(1.-max(V.y,0.),14.))*1.0; c=air(c,vP.z*.8);`, NIGHT); yield;
   k.word({ text: 'NIGHT POST', wide: [32, 15.6], tall: [30, 12], z: -34, deep: 3 }, NIGHT, `
     float face=smoothstep(.6,.9,N.z); vec3 enamel=vec3(.98,1.14,1.42)*(.80+.25*smoothstep(-40.,45.,vP.y))*(.94+.1*fbm(vP.xy*.12)); vec3 c=mix(lamp(vP,N,V,vec3(.2,.3,.5),.3,.6)*2.+vec3(.03,.07,.2),enamel,face);`);
-  k.mirror = -32;
+  k.mirror = -32; motes(k, 46, [110, 70, 110], [0, 8, -20], 0.26, [0.3, 0.5, 0.95]);
 }
 
 // ---------------------------------------------------------------- the reservoir: brick arches over still green water, daylight through one hatch
@@ -155,7 +165,7 @@ function* reservoir(k) {
   k.add(sheet(80, 90, 0, 5, -346), `float d=length((vP.xy-vec2(0.,6.))/vec2(34.,40.)); vec3 c=vec3(.42,.20,.07)*exp(-d*d*2.4)*(1.-uOn);`, WATER, { glow: true });
   k.word({ text: 'RESERVOIR', wide: [32, 17], tall: [30, 12], z: -52, deep: 4 }, WATER, `
     float face=smoothstep(.6,.9,N.z); vec3 alb=mix(vec3(.74,.75,.66),vec3(.62,.68,.56),fbm(vP.xy*.1)); vec3 c=day(vP,normalize(N+vec3(0.,.35,.0)),V,alb,.35)*mix(1.2,2.1,face)+alb*vec3(.42,.42,.36)*face; c+=vec3(.6,.8,.55)*web(vP.xy*1.3)*.28*face;`);
-  k.mirror = -31; k.alive = true;
+  k.mirror = -31; motes(k, 40, [120, 60, 90], [0, 12, -45], 0.32, [0.55, 0.75, 0.5]);
 }
 const HATCHX = 34;
 
@@ -185,6 +195,7 @@ function* lamplighter(k) {
   k.add(merge(GLOBES.map(([x, y, z, r], i) => [new THREE.PlaneGeometry(r * 6.4, r * 6.4).translate(x, y, z + 2), i])), `int i=int(vTag+.5); float on=0.; vec4 g=vec4(0.); for(int j=0;j<7;j++) if(j==i){ on=uL[j]; g=uG[j]; } float d=length(vP.xy-g.xy)/g.w; vec3 c=FIRE*vec3(1.,.8,.6)*.11*on*pow(max(0.,1.-d/3.2),2.4);`, LAMPS, { glow: true });
   k.word({ text: 'LAMPLIGHTER', wide: [33, 16], tall: [30, 12], z: -40, deep: 4 }, LAMPS, `
     vec3 alb=vec3(1.,.72,.34); vec3 M=normalize(N+vec3((vP.x)*.0016,.14+(vP.y-30.)*.012,0.)+vec3(0.,(n2(vP.xy*vec2(.05,2.2))-.5)*.07,0.)); vec3 R=reflect(-V,M); float face=smoothstep(.6,.9,N.z); vec3 c=mirrored(vP,R,.12)*alb*1.2+alb*vec3(1.,.72,.42)*face*(.50+.22*fbm(vP.xy*vec2(.05,.4)))*uOn+warm(vP,N,V,alb,.4,1.);`);
+  motes(k, 46, [130, 70, 90], [0, 4, -30], 0.3, [0.8, 0.5, 0.22]);
 }
 
 // ---------------------------------------------------------------- what is between the rooms: Clerkenwell, cut open
@@ -205,7 +216,7 @@ export class Walk {
   async #make(i) {
     const group = new THREE.Group(), kept = [], r = this.#r, blank = this.blank ??= new THREE.DataTexture(new Uint8Array(4), 1, 1), u = { uEye: { value: new THREE.Vector3() }, uPiece: { value: new THREE.Vector3() }, uDim: { value: 1 }, uTime: { value: 0 }, uMirror: { value: 0 }, uLevel: { value: -1e4 }, uOn: { value: 1 }, uSeen: { value: blank }, uSeenM: { value: new THREE.Matrix4() } }; blank.needsUpdate = true;
     if (i === 0) await (this.#stone ??= new THREE.TextureLoader().loadAsync(new URL('./assets/travertine.webp', import.meta.url).href).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }));
-    const k = { r, u, group, stone: i ? null : await this.#stone, floors: [], keep: (...a) => kept.push(...a), mirror: null, alive: false, kept,
+    const k = { r, u, group, stone: i ? null : await this.#stone, floors: [], keep: (...a) => kept.push(...a), mirror: null, kept,
       add: (g, body, head = '', { floor = false, glow = false, sides = false } = {}) => { if (!g.attributes.tag) g.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
         const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, side: glow || sides ? THREE.DoubleSide : THREE.FrontSide, transparent: glow, depthWrite: !glow, blending: glow ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
           fragmentShader: KIT + head + `\nvoid main(){ if(uMirror>.5&&vP.y<uLevel+.05) discard; vec3 N=normalize(vN), V=normalize(uEye-vP);${sides ? ' if(!gl_FrontFacing) N=-N;' : ''}\n${body}\ngl_FragColor=vec4(max(c,0.),1.);${glow ? END.replace(/gl_FragColor\.rgb\+=.*/, '') + '\ngl_FragColor*=uDim;' : END + '\ngl_FragColor=vec4(gl_FragColor.rgb*uDim,uDim);'} }` })); m.castShadow = m.receiveShadow = false; if (floor) k.floors.push(m); group.add(m); return m; },
@@ -247,7 +258,7 @@ export class Walk {
     for (const i of MAKE.keys()) { if (this.#busy || this.#dead || this.#rooms[i]) continue; this.#busy = true; try { this.#free(await this.#make(i)); } finally { this.#busy = false; } if (!this.#dead) await this.tend(this.#want); }
   }
   #free(k) { this.root.remove(k.group); k.group.traverse(o => { o.geometry?.dispose(); }); k.kept.forEach(t => t.dispose()); }
-  get alive() { return this.#rooms.some(k => k?.alive && k.group.visible); }
+  get alive() { return this.#rooms.some(k => k?.group.visible); }
   get loaded() { return this.#rooms.flatMap((k, i) => k ? [i] : []); }
   // The camera goes to v and looks a little into the way it goes. m: which watch is in sight. lean: how far a close-up has moved the picture under the camera, z: how far the camera stands. Returns where the watch hangs, as the camera sees it, and the turn of the world
   stand(v, m, dim, t, z = STAND, lean = [0, 0, 0]) {
@@ -257,7 +268,7 @@ export class Walk {
     [...this.#rooms, this.#ground].forEach((k, n) => {
       if (!k) return; const g = n > 3, home = g ? [0, 0, 0] : HOME[n], u = k.u; k.group.visible = dim > 0.004 && (g ? !rest && !along : rest ? n === Math.round(v) : n === i || n === i + 1); if (!k.group.visible) return;
       u.uEye.value.set(eye.x - home[0], eye.y - home[1], eye.z - home[2]); u.uPiece.value.set(piece[0] - home[0], piece[1] - home[1], piece[2] - home[2]); u.uDim.value = dim; u.uTime.value = t;
-      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); u.uL.value = LIT.map(a => smooth(a, a + 0.13, v - 2)); } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v);
+      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); u.uL.value = LIT.map((a, j) => smooth(a, a + 0.13, v - 2) * (1 - 0.09 * (1 - cos(t * (0.42 + j * 0.06))))); /* gas breathes */ } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v);
     });
     return [hangs, yaw];
   }

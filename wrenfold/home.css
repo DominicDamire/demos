@@ -55,7 +55,7 @@ main > section { padding: clamp(80px, 11vw, 190px) var(--side) 0; text-align: ce
 .loupe { grid-area: m; aspect-ratio: 1; padding: 3%; border: 1px solid #4a4d53; border-radius: 50%; background: radial-gradient(circle, var(--pool), var(--black) 72%); }
 table { grid-area: t; align-self: center; width: 100%; border-collapse: collapse; } th { font-weight: inherit; text-align: left; color: var(--quiet); } td { text-align: right; white-space: nowrap; } tr > * { padding: .75em 0; border-bottom: 1px solid var(--line); }
 dl { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px clamp(16px, 2.4vw, 48px); max-width: 1760px; margin: clamp(56px, 7vw, 130px) auto 0; } dt { color: var(--quiet); } dd { margin: .25em 0 0; text-wrap: balance; }
-.pick { margin-top: 1.4em; } .pick strong { font-weight: 600; } #visit .button { margin-top: 2em; } address { margin-top: 2.6em; font-style: normal; } address strong { font-weight: 600; }
+.tried { display: block; width: min(240px, 60vw); height: auto; margin: 2em auto 0; } .pick { margin-top: 1.4em; } .pick strong { font-weight: 600; } #visit .button { margin-top: 2em; } address { margin-top: 2.6em; font-style: normal; } address strong { font-weight: 600; }
 footer { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: clamp(80px, 10vw, 170px); padding: 26px var(--side) 34px; border-top: 1px solid var(--line); color: var(--quiet); text-align: center; } footer a { display: inline-block; padding: 4px 0; }
 
 @media (max-width: 1023px) {

@@ -97,6 +97,38 @@ export function turned(prof, seg = 128, crease = 0.86) {
   return geo(g);
 }
 
+// ---- cases that are not round. A loop here is a list of [x, y, normal x, normal y]: flats stay flat and corners stay round, because nothing has to guess the normal from its neighbours
+const wayOut = (u, v) => { const l = hypot(v[0] - u[0], v[1] - u[1]); return [(v[1] - u[1]) / l, (u[0] - v[0]) / l]; };
+export const shrink = (pts, o) => pts.map((p, i) => { const n = pts.length, A = wayOut(pts[(i + n - 1) % n], p), B = wayOut(p, pts[(i + 1) % n]), k = 1 + A[0] * B[0] + A[1] * B[1]; return [p[0] - (A[0] + B[0]) / k * o, p[1] - (A[1] + B[1]) / k * o]; }); // every side of a polygon moved in by o
+// an anticlockwise polygon as a loop, its corners rounded to r
+export const poly = (pts, r = 0.3, k = 4) => pts.flatMap((B, i) => {
+  const n = pts.length, a = wayOut(pts[(i + n - 1) % n], B), b = wayOut(B, pts[(i + 1) % n]), turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]), s = Math.sign(turn), m = 1 + a[0] * b[0] + a[1] * b[1], c = [B[0] - s * r * (a[0] + b[0]) / m, B[1] - s * r * (a[1] + b[1]) / m], a0 = Math.atan2(a[1], a[0]);
+  return Array.from({ length: k + 1 }, (_, j) => { const t = a0 + turn * j / k, x = cos(t), y = sin(t); return [c[0] + s * r * x, c[1] + s * r * y, x, y]; });
+});
+export const off = (loop, o) => loop.map(([x, y, a, b]) => [x + a * o, y + b * o, a, b]);
+export const flat = loop => loop.map(([x, y]) => [x, y]);
+// the edge of a field as such a loop: every point is pulled onto the edge and asks the field for its normal
+export const trace = (f, R, step = 0.3) => outline(f, R, step)[0].map(([x, y]) => {
+  const e = 1e-3; let a = 1, b = 0; for (let i = 0; i < 4; i++) { a = (f(x + e, y) - f(x - e, y)) / 2 / e; b = (f(x, y + e) - f(x, y - e)) / 2 / e; const d = f(x, y) / (a * a + b * b); x -= a * d; y -= b * d; } const l = hypot(a, b); return [x, y, a / l, b / l];
+});
+// like `turned`, with any loops in place of circles: rings of [loop, z], all with the same number of points
+export function skin(rings, crease = 0.86) {
+  const g = bag(), K = rings[0][0].length, n = rings.length - 1, slope = (i, k) => { if (i < 0 || i >= n) return null; const [A, z] = rings[i], [B, w] = rings[i + 1], p = A[k], q = B[k], d = (q[0] - p[0]) * p[2] + (q[1] - p[1]) * p[3], l = hypot(d, w - z) || 1; return [(w - z) / l, -d / l]; };
+  const blend = (a, b) => { if (!a || !b || a[0] * b[0] + a[1] * b[1] < crease) return null; const m = [a[0] + b[0], a[1] + b[1]], l = hypot(...m); return [m[0] / l, m[1] / l]; };
+  for (let i = 0; i < n; i++) { const [A, z] = rings[i], [B, w] = rings[i + 1], N = A.map((h, k) => { const s = slope(i, k), a = blend(slope(i - 1, k), s) || s, b = blend(s, slope(i + 1, k)) || s; return [[h[2] * a[0], h[3] * a[0], a[1]], [h[2] * b[0], h[3] * b[0], b[1]]]; });
+    for (let k = 0; k < K; k++) { const m = (k + 1) % K; quad(g, [A[k][0], A[k][1], z], [A[m][0], A[m][1], z], [B[m][0], B[m][1], w], [B[k][0], B[k][1], w], N[k][0], N[m][0], N[m][1], N[k][1]); } }
+  return geo(g);
+}
+const spline = (l, n) => { const c = new THREE.CatmullRomCurve3(l.map(([y, z]) => new THREE.Vector3(y, z, 0)), false, 'centripetal'); return Array.from({ length: n + 1 }, (_, i) => { const p = c.getPoint(i / n), t = c.getTangent(i / n); return { p: [p.x, p.y], n: [-t.y, t.x] }; }); };
+// a shoulder that sweeps from the case down into a bracelet, half(y) wide to each side. Groups: 0 brushed, 1 polished
+export function hood({ top, low, half }, c = 0.9, n = 28) {
+  const L = spline(low, n), satin = bag(), shine = bag(), r = Math.SQRT1_2;
+  const S = spline(top, n).map(({ p, n: q }, i) => { const x = half(p[0]), C = [p[0] - q[0] * c, p[1] - q[1] * c], u = L[i], v = half(u.p[0]); return { P: [[-x + c, ...p], [x - c, ...p], [x, ...C], [v, ...u.p], [-v, ...u.p], [-x, ...C]], N: [[0, ...q], [r, q[0] * r, q[1] * r], [1, 0, 0], [0, -u.n[0], -u.n[1]], [-1, 0, 0], [-r, q[0] * r, q[1] * r]] }; });
+  for (let i = 0; i < n; i++) for (let k = 0; k < 6; k++) { const a = S[i], b = S[i + 1], m = (k + 1) % 6; quad(k === 1 || k === 5 ? shine : satin, a.P[k], a.P[m], b.P[m], b.P[k], a.N[k], a.N[k], b.N[k], b.N[k]); }
+  const e = S[n].P, w = [0, 1, 0]; for (const q of [[0, 1, 2, 5], [5, 2, 3, 4]]) quad(satin, ...q.map(i => e[i]), w, w, w, w);
+  return geo(satin, shine);
+}
+
 // A hand or a marker: a long roof with a ridge, its half widths given along y
 export function blade(prof, z, h, wall = 0.08) {
   const p = [], tri = (...v) => v.forEach(q => p.push(...q)), top = z + wall, wide = Math.max(...prof.map(q => q[1])); // the ridge follows the width, which keeps every facet flat
@@ -197,8 +229,7 @@ export const untilRest = beat => { const f = beat + EARLY - floor(beat + EARLY);
 // Groups: 0 brushed (top and flanks), 1 polished (chamfers and underside). BAR: where the spring bar goes through, [y, z]
 export const BAR = [20.5, -3.2], flankAt = y => 13.7 - (y - 15) * 0.1375;
 export function lug(n = 44) {
-  const curve = l => { const c = new THREE.CatmullRomCurve3(l.map(([y, z]) => new THREE.Vector3(y, z, 0)), false, 'centripetal'); return Array.from({ length: n + 1 }, (_, i) => { const p = c.getPoint(i / n), t = c.getTangent(i / n); return { p: [p.x, p.y], n: [-t.y, t.x] }; }); };
-  const top = curve([[12.6, -0.62], [16, -0.64], [18.6, -0.98], [20.6, -1.85], [22.05, -3.2], [22.8, -4.8], [23, -6.3]]), low = curve([[12.6, -5.9], [16.4, -5.9], [18.6, -5.75], [20, -5.8], [21, -6.05], [21.8, -6.4], [22.45, -6.75]]), satin = bag(), shine = bag(), inner = 10.05;
+  const top = spline([[12.6, -0.62], [16, -0.64], [18.6, -0.98], [20.6, -1.85], [22.05, -3.2], [22.8, -4.8], [23, -6.3]], n), low = spline([[12.6, -5.9], [16.4, -5.9], [18.6, -5.75], [20, -5.8], [21, -6.05], [21.8, -6.4], [22.45, -6.75]], n), satin = bag(), shine = bag(), inner = 10.05;
   const S = top.map(({ p, n: q }, i) => {
     const c = mix(0.3, 0.6, smooth(14, 22, p[0])), e = 0.13, u = low[i], x = flankAt(p[0]), off = k => [p[0] - q[0] * k, p[1] - q[1] * k], C = off(c), F = off(e), v = (x, [y, z]) => [x, y, z], r = Math.SQRT1_2;
     return { E: v(inner + e, p), D: v(x - c, p), C: v(flankAt(C[0]), C), B: v(flankAt(u.p[0]), u.p), A: v(inner, u.p), F: v(inner, F), up: [0, ...q], out: [r, q[0] * r, q[1] * r], in: [-r, q[0] * r, q[1] * r], down: [0, -u.n[0], -u.n[1]] };

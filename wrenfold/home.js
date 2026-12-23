@@ -37,7 +37,7 @@ function tell(p) { // p: where the words are, 0 to LAST. The words of a room are
   if (Math.round(q) !== chapter) { chapter = Math.round(q); marks.forEach(([b, baton], i) => { baton.setAttribute('class', i === chapter ? 'baton now' : i < chapter ? 'baton past' : 'baton'); if (i === chapter) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
 }
 function meet(i) { // the watch in front of the visitor: the finished one, the visit and the rail all speak of it
-  if (i === now) return; now = i; const w = WATCHES[i]; $$('.which').forEach(e => { e.textContent = w.name; }); $$('.cost').forEach(e => { e.textContent = gbp(w.price); }); links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  if (i === now) return; now = i; const w = WATCHES[i]; $$('.which').forEach(e => { e.textContent = w.name; }); $$('.cost').forEach(e => { e.textContent = gbp(w.price); }); $('.tried').src = `img/${w.id}.webp`; links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
 }
 function draw(t = 0) {
   raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: top + run * u / LAST, behavior: 'instant' }); } // out of the making, back into the room of that watch
