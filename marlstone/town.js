@@ -15,12 +15,12 @@ export const bayOf = id => {
 };
 
 export function cityOf(list) {
-  const pos = [], nor = [], top = [], idx = []; let n = 0;
+  const pos = [], nor = [], idx = []; let n = 0;
   for (const { h, pts } of list) {
     let area = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; }
     const o = area > 0 ? pts.slice().reverse() : pts, k = o.length;                   // anticlockwise from above
-    for (let i = 0; i < k; i++) { const [x, z] = o[i], [X, Z] = o[(i + 1) % k], l = hypot(X - x, Z - z) || 1, a = -(Z - z) / l, b = (X - x) / l; for (const [u, y, w] of [[x, 0, z], [X, 0, Z], [X, h, Z], [x, h, z]]) { pos.push(u, y, w); nor.push(a, 0, b); top.push(h); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(p[0], -p[1])), [])) idx.push(n + a, n + b, n + c); for (const [x, z] of o) { pos.push(x, h, z); nor.push(0, 1, 0); top.push(h); } n += k;
+    for (let i = 0; i < k; i++) { const [x, z] = o[i], [X, Z] = o[(i + 1) % k], l = hypot(X - x, Z - z) || 1, a = -(Z - z) / l, b = (X - x) / l; for (const [u, y, w] of [[x, 0, z], [X, 0, Z], [X, h, Z], [x, h, z]]) { pos.push(u, y, w); nor.push(a, 0, b); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(p[0], -p[1])), [])) idx.push(n + a, n + b, n + c); for (const [x, z] of o) { pos.push(x, h, z); nor.push(0, 1, 0); } n += k;
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aTop', new THREE.Float32BufferAttribute(top, 1)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
