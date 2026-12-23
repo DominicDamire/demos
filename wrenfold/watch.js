@@ -35,7 +35,7 @@ const AIR = [
   { sun: [[34, 74, 44], 0xf6fff0, 1.05], room: [0.5, 0.54, 0.5], fill: [0.13, 0.155, 0.14], lamps: [[8, 8, [6, 13, 7], [3, 3.1, 2.8]], [13, 5, [-12, 4, 8], [1.1, 1.3, 1.15]], [40, 9, [0, -12, 4], [0.05, 0.14, 0.09]]] },
   { sun: [[-30, 30, 60], 0xffe2bd, 0.8], room: [0.58, 0.49, 0.38], fill: [0.13, 0.1, 0.075], lamps: [[8, 8, [-11, 5, 8], [3.2, 2.5, 1.7]], [6, 6, [12, 6, 6], [2.7, 2.1, 1.4]], [9, 5, [2, 13, 7], [2.5, 2.1, 1.6]], [40, 7, [0, -12, 5], [0.12, 0.05, 0.03]]] }];
 const STUDIO = { sun: [[-22, 46, 62], 0xffffff, 0.45], room: [0.74, 0.77, 0.82], fill: [0.085, 0.09, 0.1], lamps: [[15, 8, [-3, 12, 9], [1.9, 1.9, 1.9]], [22, 6, [0, -9, 8], [0.12, 0.12, 0.12]]] }; // and on the bench
-const REST = 2.5e6, MOVING = 1.6e6; // how many pixels a picture may have, standing still and while the page scrolls: a big Retina window would ask for nine million
+const REST = 9e6, SMALL = 2.5e6, MOVING = 2.6e6; // how many pixels a picture may have, standing still and while the page scrolls: 1920 x 1080 on a Retina screen is 8.3 million, so the picture there is never stretched. SMALL: the limit on phones
 const BEATS = WATCH.beats / 3600, SHOWN = (10 * 60 + 8) * 60 + 36, OUT = 1; // beats a second; the time on the dial when the page opens
 
 // ---------------------------------------------------------------- finishes, written into the standard metal
@@ -135,13 +135,13 @@ export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
   #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uShade: { value: 0.4 }, uCoil: { value: 0 }, uPat: { value: 0 } };
   #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #air = []; #photo; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
-  #beat = 0.5; #spin = 0; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #sun; #cap = 1; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  #beat = 0.5; #spin = 0; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #sun; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // v: the room to begin in, 0 to 3
   constructor(canvas, { quality = 'auto', v = 0 } = {}) {
     this.#canvas = canvas; this.#v = this.#to[0] = Math.round(v); this.#model = this.#v; this.#look = { ...WATCHES[this.#v].look };
     const r = this.#r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer: coarse)').matches || min(innerWidth, innerHeight) < 500;
-    this.#cap = quality === 'low' ? 1 : phone ? 2 : 1.5; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = r.localClippingEnabled = true;
+    this.#cap = quality === 'low' ? 1 : 2; this.#most = phone ? SMALL : REST; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = r.localClippingEnabled = true;
     // the scene is drawn here first, smoothed and with its depth, and the lens puts it on the page. isXRRenderTarget: three writes finished colours, as it does on the canvas
     const t = this.#rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(4, 4) }); t.isXRRenderTarget = t.scissorTest = true; t.texture.internalFormat = 'RGBA8';
     const half = this.#half = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); half.scissorTest = true;
@@ -533,21 +533,23 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     u.uK.value.set(c.near, c.far, z, blur * h * 0.075); u.uMost.value = h * 0.0125; u.uPart.value.set(w / W, h / H); u.uPx.value.set(1 / W, 1 / H);
     const g = this.#half, k = t.scissor, tan = Math.tan(c.fov * PI / 360); u.uTan.value.set(tan * c.aspect, tan, x, y); u.uReach.value = high * 0.17; g.viewport.set(0, 0, w / 2, h / 2); g.scissor.set(k.x / 2, k.y / 2, k.z / 2, k.w / 2); r.setRenderTarget(g); r.render(this.#corners, c); r.setRenderTarget(null); r.render(this.#lens, c);
   }
-  #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(REST / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); this.#half.setSize(max(1, this.#rt.width >> 1), max(1, this.#rt.height >> 1)); this.#walk.size(w, h); }
+  #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(this.#most / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); this.#half.setSize(max(1, this.#rt.width >> 1), max(1, this.#rt.height >> 1)); this.#walk.size(w, h); }
   #fit() { const c = this.#canvas; this.#size = [c.clientWidth || 1, c.clientHeight || 1]; this.#scale(...this.#size); }
   #ask() { if (!this.#raf && !this.#dead && this.#size) this.#raf = requestAnimationFrame(t => this.#frame(t)); }
   #frame(t) {
     this.#raf = 0; clearTimeout(this.#timer); if (!this.#seen || document.hidden) { this.#last = 0; return; }
+    if (this.#still && this.#last && t - this.#last < 25 && this.#to[0] === this.#v && this.#to[1] === this.#d) { this.#ask(); return; } // water alone: every second frame, in full
     const dt = this.#last ? min(0.25, (t - this.#last) / 1000) : 0, calm = this.#calm.matches; this.#last = t; let more = this.#go(dt, calm); const d = this.#d, p = clamp(d - 1, 0, 7), out = d < 2 || p > 6.6;
     if (calm) { if (!this.#held) this.#pull = [0, 0]; }
     else {
       this.#time += dt; const run = smooth(2.8, 2.98, p) * (1 - smooth(3.1, 3.34, p)); if (p < 1 || p > 3.95) this.#beat += dt * BEATS; if (run) { this.#spin += dt * run * 0.62; more = true; }
-      if (p > 3.95 && p < 4.95 || out && this.#walk.alive) more = true; // the balance is in sight, or the water
+      if (p > 3.95 && p < 4.95) more = true; // the balance is in sight
       if (!this.#held) { const a = this.#pull; for (let i = 0; i < 2; i++) { a[i] = abs(a[i]) < 1e-3 ? 0 : a[i] * exp(-dt * 3.2); if (a[i]) more = true; } }
     }
+    const still = !calm && !more && !this.#moved && out && this.#walk.alive; if (still !== this.#still) { this.#still = still; this.#slow = 0; } if (still) more = true;
     // while the page scrolls the picture may be a little coarser, and more so when it comes too slowly. When the scroll rests, it goes up in full again
-    if (dt && dt < 0.2 && this.#flow) this.#slow = this.#slow * 0.8 + dt * 0.2; if (this.#slow > 0.0195 && this.#low > 0.6) { this.#low -= 0.1; this.#slow = 0.0167; }
-    let q = this.#low; if (this.#moved) { if (t - this.#moved > 220) { q = this.#low = 1; this.#slow = this.#moved = 0; } else { q = min(q, Math.sqrt(MOVING / (this.#rt.width * this.#rt.height))); more = true; } }
+    if (dt && dt < 0.2 && this.#flow) this.#slow = this.#slow * 0.8 + dt * 0.2; if (this.#slow > (still ? 0.045 : 0.0195) && this.#low > 0.6) { this.#low -= 0.1; this.#slow = still ? 0.033 : 0.0167; }
+    let q = this.#low; if (this.#moved) { if (t - this.#moved > 120) { q = this.#low = 1; this.#slow = this.#moved = 0; } else { q = min(q, Math.sqrt(MOVING / (this.#rt.width * this.#rt.height))); more = true; } }
     this.#shoot(this.#size, this.#place, q);
     this.#flow = more; // a pause between two beats is not a slow frame
     if (more) this.#ask(); else if (!calm && (p < 1 || p > 4.7)) this.#timer = setTimeout(() => this.#ask(), out ? untilRest(this.#beat) * 1000 / BEATS + 1 : 1000 / BEATS / 3); else this.#last = 0; // only the seconds hand moves: one picture a beat, when it has stepped, and three while the balance may still be seen from the side
