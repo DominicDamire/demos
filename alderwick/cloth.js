@@ -165,29 +165,66 @@ function cutting(c) {
 
 // ---------------------------------------------------------------- the hand: one thread, from the last stitch to the eye of the needle
 const add = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), m3 = (a, b, k) => a.map((x, i) => mix(x, b[i], k)), unit = a => { const l = hypot(...a); return a.map(x => x / l); };
-const strand = (silk, m, r) => { const Y = new Yarns(1, m, { plies: 3, sides: 9, fine: 13, sing: 0.5, fuzz: 220, stray: 0.4, loft: 0.35, fr: 0.01, long: 1.6 }); Y.look(0, silk, 1, [0.1, 0.3, 0.95]); Y.r = r; Y.m_ = m; return Y; };
-// P: the way of the thread up to the needle, which lies from tip along dir. The end hangs a little way out of the eye
-function thread(N, tail, P, tip, dir) {
-  aim(N, tip, dir); const d = unit(dir), eye = add(tip, d, -N.userData.eye), side = unit([-d[1], d[0], 0]), up = [0, 0, 1];
-  const R = spline([...P(eye), add(add(eye, d, -1.4), up, 0.12), add(add(eye, up, 0.1), side, 0.0), add(add(add(eye, d, -1.5), side, 0.9), up, 0.05), add(add(add(eye, d, -6), side, 2.2), up, -0.1)], tail.m_); tail.lay(0, k => [...R[k], tail.r, 0.6], -2.8); if (!tail.combed) { tail.len.fill(30); tail.comb(); tail.combed = true; } return eye;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], far_ = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), bez = ([a, b, c, d], t) => m3(m3(m3(a, b, t), m3(b, c, t), t), m3(m3(b, c, t), m3(c, d, t), t), t);
+// thread of length L between two places lies in a bow to one side; as long as the way itself, it is straight
+const bow_ = (a, b, L, side, up) => { const c = far_(a, b), w = 0.45 * sqrt(max(0, L * L - c * c)), wide = 0.24 * w * smooth(0.4, 1.6, w / (c + 0.1)) / (c + 0.1); return [0.12, 0.3, 0.5, 0.7, 0.88].map(u => add(add(m3(a, b, u - wide * sin(u * TAU)), side, w * 4 * u * (1 - u)), up, (0.1 + 0.09 * min(w, 12)) * sin(u * PI))); };
+const THROUGH = 0.5, TIGHT = 0.74; // of one bite: here the eye is out again, and here the thread is drawn tight, and the stitch lies as it will stay
+// One bite of the needle. It goes in at b, comes up at a, is drawn on until the thread is tight, and turns to the next pose. go: from b to a; reach: how much thread is left then
+const poised = (len, b, go, up) => { const dir = unit(add(go, up, -0.16)); return { eye: add(add(add(b, go, -3.2), up, 1.3), dir, -len), dir }; };
+function bite(len, f, { b, a, go, up, out, reach }, next) {
+  const at = (tip, d) => { const dir = unit(d); return { eye: add(tip, dir, -len), dir }; }, p = poised(len, b, go, up), flat = add(go, up, 0.01), low = smooth(0, 0.12, f), thru = add(add(a, go, 7), up, 0.35), free = add(add(a, go, 20), up, 0.5);
+  if (f < 0.36) return at(m3(add(p.eye, p.dir, len), m3(add(b, up, 0.25), thru, smooth(0.08, 0.36, f)), low), m3(p.dir, flat, low));
+  if (f < 0.56) return at(m3(thru, free, smooth(0.36, 0.56, f)), flat);
+  const w = smooth(0.56, TIGHT, f), h = smooth(TIGHT, 1, f), e0 = add(free, unit(flat), -len), e1 = add(a, out, reach), d1 = unit(add(out, go, 0.12));
+  if (f < TIGHT) return { eye: m3(e0, e1, w), dir: unit(m3(flat, d1, w)) };
+  return { eye: add(m3(e1, next.eye, h), up, 5 * sin(h * PI)), dir: unit(m3(d1, next.dir, h)) };
+}
+// The needle and its thread. Thread that is sewn in never moves with the needle: from its last hole it runs on to the eye, whatever the needle does
+function hand(silk, r) {
+  const Y = new Yarns(2, 320, { plies: 3, sides: 9, fine: 13, sing: 0.5, fuzz: 360, stray: 0.4, loft: 0.35, fr: 0.01, long: 1.6 }), N = needle(17, 0.3), group = new THREE.Group(), len = N.userData.eye, TWIST = -2.8; for (const i of [0, 1]) Y.look(i, silk, 1, [0.1, 0.3, 0.95]); group.add(Y.group, N);
+  const lay = (i, at, s0, s1, zero = 0) => Y.lay(i, (k, u) => [...at(mix(s0, s1, u)), k === 0 || k === Y.m - 1 ? r * 0.3 : r, 0.6], TWIST, TWIST * (s0 - zero));
+  return { group, N, len,
+    // P: the way of the thread up to the eye. trail: only so much of it is there, behind the eye. zero: the twist is counted from this point of P, so that it does not turn while the thread is drawn. cut: how much is gone from the beginning. stub: what stays in the cloth then. under: [b, go, gap, i, up, set, j], between the two holes the needle is below the cloth, and the thread from point i of P to point j (or to its end). rest: [point, up], loose thread sinks to the cloth there
+    show({ eye, dir }, P, { zero = 0, trail = 0, cut = 0, stub = null, under = null, rest = null, tuck = 0 } = {}) {
+      aim(N, add(eye, dir, len), dir); const side = unit([-dir[1], dir[0], 0]), end = [add(add(eye, dir, -1.4), [0, 0, 0.12]), add(eye, [0, 0, 0.1]), add(add(eye, dir, -1.5), side, 0.9 - 0.7 * tuck), add(add(eye, dir, -6), side, 2.2 - 1.9 * tuck)]; end[3][2] -= 0.1;
+      const all = [...P, ...end], n = 12, R = spline(all, (all.length - 1) * n + 1), D = [0]; for (let k = 1; k < R.length; k++) D.push(D[k - 1] + far_(R[k], R[k - 1])); const sEye = D[P.length * n], total = D.at(-1), s0 = min(max(cut, trail ? sEye - trail : 0), sEye - 1), sb = under ? D[under[3] * n] : 1e9, sa = under?.[6] ? D[under[6] * n] : 1e9;
+      let i = 1; const raw = s => { if (D[i - 1] > s) i = 1; while (i < D.length - 1 && D[i] < s) i++; return m3(R[i - 1], R[i], clamp((s - D[i - 1]) / (D[i] - D[i - 1] || 1))); };
+      const at = s => { let p = raw(s); if (rest && s < sEye) { const h = dot(add(p, rest[0], -1), rest[1]); if (h > 0.35) p = add(p, rest[1], max(0.35, h * exp((s - sEye) / 9)) - h); } if (under && s > sb && s < sa) { const w = dot(add(p, under[0], -1), under[1]), g = min(w, under[2] - w); if (g > 0) p = add(p, rest?.[1] ?? under[4], -1.1 * min(1, g * 3)); } return p; };
+      lay(0, at, s0, total, D[min(zero, all.length - 1) * n]);
+      if (stub) { const Q = spline(stub.P, 40), a = stub.k; lay(1, s => { const u = s / 3.2 * 39, j = min(38, floor(u)); return m3(raw(s), m3(Q[j], Q[j + 1], u - j), a); }, 0, 3.2); } else Y.hide(1);
+      Y.comb(); const y = under ? [under[0][1], add(under[0], under[1], under[2])[1]].sort((p, q) => p - q) : null; for (const o of N.children) o.material.uniforms.uUnder.value.set(...(y ? [y[0] + under[5], y[1] + under[5]] : [1e6, 1e6]));
+    },
+    bare() { for (const o of N.children) o.material.uniforms.uUnder.value.set(1e6, 1e6); }, // the needle is out of the cloth, only its thread is still in
+    // on the way in. g 0 to 1: the needle comes from outside, point first; way: four points for the eye. Then P for the thread behind it
+    ride(way, g) { const u = 1 - (1 - g) ** 2.2, w = 0.01, eye = bez(way, u), dir = unit(add(bez(way, min(1, u + w)), bez(way, min(1, u + w) - 2 * w), -1)); return { eye, dir, P: Array.from({ length: 25 }, (_, k) => bez(way, u * k / 25)) }; },
+    // on the way out: slowly up from the cloth, then away in a bow, the hand turning the point to where it goes
+    off(way, g, dir) { const u = g ** 1.9, w = 0.01, eye = bez(way, u); return { eye, dir: unit(m3(dir, unit(add(bez(way, u + w), bez(way, u), -1)), smooth(0, 0.55, g))) }; } };
 }
 
 // ---------------------------------------------------------------- 5 the canvas is pad stitched to the lapel. The stitches are drawn on the canvas (PADS in jacket.js); here the hand makes the next few
 const PAD = { row: 4, from: -8, count: 4 }; // the row in work, its first stitch here, and how many of them the film shows
 function padding(c, coat) {
-  const scene = new THREE.Scene(), silk = linear(c.silk), tail = strand(silk, 260, 0.3), N = needle(17, 0.3), cm = n => (n + 0.5 - 0.5 * mod(PAD.row, 2)) * 0.95, din = (PAD.row + 0.5) * 0.75, loose = new THREE.Group(); loose.add(tail.group ?? tail, N); put(scene, loose);
-  const pin = (l, d, h = 0) => { const [p, n] = coat.pin(l, d); return add(p, n, h); }, A = [], B = []; for (let n = 0; n <= PAD.count + 1; n++) { const l = cm(PAD.from + n); A.push([pin(l - 0.318, din + 0.088, 0.16), pin(l - 0.318, din + 0.088, -0.5)]); B.push([pin(l + 0.318, din - 0.088, 0.16), pin(l + 0.318, din - 0.088, -0.5)]); }
-  const mid = pin(cm(PAD.from + PAD.count / 2), din), up = coat.pin(cm(PAD.from + 2), din)[1], centre = t => add(m3(A[0][0], A[PAD.count][0], t), [0, 0, 0]), row = pin(cm(PAD.from + 1) + 0.3, din + 0.3); let was = '';
-  const update = t => {
-    const at = clamp(t) * PAD.count - 1e-6 + 0.0001, k = min(PAD.count - 1, max(0, floor(at))), f = clamp(at - k), key = at.toFixed(4); if (key === was) return; was = key;
-    const a = A[k], b = B[k], a1 = A[k + 1], b1 = B[k + 1], go = unit(add(a1[0], b[0], -1)), out = add(add(go, up, 0.55), [0.42, 0, 0]), in_ = smooth(0, 0.36, f), pull = smooth(0.36, 0.74, f), home = smooth(0.74, 1, f), rest = q => add(add(q[0], go, -3.2), up, 1.3), go1 = unit(add(A[min(k + 2, PAD.count + 1)][0], b1[0], -1)), d0 = add(go, up, -0.16), d1 = add(go1, up, -0.16);
-    const low = smooth(0, 0.12, f), thru = add(add(a1[0], go, 7), up, 0.35), free = add(add(a1[0], go, 16), up, 0.5), far = add(add(add(a1[0], go, 21), up, 11), [7, 0, 0]); let tip, dir;
-    if (f < 0.36) { tip = m3(rest(b), m3(add(b[0], up, 0.25), thru, smooth(0.08, 0.36, f)), low); dir = m3(d0, add(go, up, 0.01), low); } else if (f < 0.74) { const lift = smooth(0.52, 0.74, f); tip = m3(m3(thru, free, smooth(0.36, 0.56, f)), far, lift); dir = m3(add(go, up, 0.01), out, lift); } else { tip = add(m3(far, rest(b1), home), up, 5 * sin(home * PI)); dir = m3(out, d1, home); }
-    const sewn = smooth(0.3, 0.46, f), snug = smooth(0.4, 0.72, f), y0 = min(b[0][1], a1[0][1]), y1 = max(b[0][1], a1[0][1]); // between two bites the needle is under the canvas
-    for (const o of N.children) o.material.uniforms.uUnder.value.set(...(f > 0.06 && f < 0.56 ? [y0 + AT[5][1], y1 + AT[5][1]] : [1e6, 1e6]));
-    thread(N, tail, eye => { const s0 = add(m3(a[0], eye, 0.3), up, 1.5), s1 = add(m3(a[0], eye, 0.7), up, 0.7), over = add(m3(a[0], b[0], 0.5), up, 0.22 + 2.6 * (1 - snug) * sewn); return [a[1], a[0], m3(s0, over, sewn), m3(s1, b[0], sewn), m3(m3(s1, eye, 0.25), b[1], sewn), m3(m3(s1, eye, 0.4), a1[1], sewn), m3(m3(s1, eye, 0.6), a1[0], sewn), m3(m3(s1, eye, 0.8), add(m3(a1[0], eye, 0.5), up, 1.2 * (1 - snug) + 1.6), sewn)]; }, tip, dir);
+  const scene = new THREE.Scene(), H = hand(linear(c.silk), 0.3), N = H.N, cm = n => (n + 0.5 - 0.5 * mod(PAD.row, 2)) * 0.95, din = (PAD.row + 0.5) * 0.75, LONG = 19; put(scene, H);
+  const pin = (l, d, h = 0) => { const [p, n] = coat.pin(l, d); return add(p, n, h); }, A = [], B = []; for (let n = -1; n <= PAD.count + 2; n++) { const l = cm(PAD.from + n); A[n + 1] = [pin(l - 0.318, din + 0.088, 0.16), pin(l - 0.318, din + 0.088, -0.5)]; B[n + 1] = pin(l + 0.318, din - 0.088, 0.16); }
+  const up = coat.pin(cm(PAD.from + 2), din)[1], centre = t => m3(A[1][0], A[PAD.count + 1][0], t), row = pin(cm(PAD.from + 1) + 0.3, din + 0.3), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; let was = '';
+  // T below 0: the needle comes in and takes its first bite where the row stopped; 0 to 1: the stitches of this chapter; above 1: one more, and away. -> [stitch, how far it is, on the way in or out]
+  const IN = 0.52, OUT = 0.4, when = T => { if (T < 0) return T < IN - 1 ? [-1, 0, (T + 1) / IN] : [-1, (T + 1 - IN) / (1 - IN), 1]; if (T > 1) return T < 1 + OUT ? [PAD.count, (T - 1) / OUT * TIGHT, 0] : [PAD.count, TIGHT, (T - 1 - OUT) / (1 - OUT)]; const at = T * PAD.count, k = min(PAD.count - 1, floor(at)); return [k, at - k, 0]; };
+  const update = T => {
+    const key = T.toFixed(4); if (key === was) return; was = key;
+    const [k, f, g] = when(T), a = A[k + 1], b = B[k + 1], a1 = A[k + 2], b1 = B[k + 2], go = unit(add(a1[0], b, -1)), gap = far_(a1[0], b), side = unit(cross(go, up)), sag = unit(add(side, go, -0.8)), flat = far_(a[0], b), reach = (LONG - gap - flat) / 1.02, out = unit(add(add(side, go, -0.5), up, 0.16));
+    const go1 = k > PAD.count - 0.5 ? go : unit(add(A[k + 3][0], b1, -1)), next = poised(H.len, b1, go1, up), hole = (i, j) => [b, go, gap, i, up, AT[5][1], j], q = { b, a: a1[0], go, up, out, reach }, start = [a1[1], a1[0]];
+    if (T > 1 && f === TIGHT) {                         // tight: the needle goes on out of the picture and the thread with it; once it has gone, the thread is cut and its end follows
+      const e = add(a1[0], out, reach), d = unit(add(out, go, 0.12)), to = (s, y, z) => add(add(add(e, side, s), go, y), up, z), pose = H.off([e, add(e, d, 18), to(60, -34, 14), to(300, -40, 34)], g, d), c = far_(a1[0], pose.eye), w = smooth(0, 0.3, g);
+      H.show(pose, [...start, ...bow_(a1[0], pose.eye, c * (1.02 + 0.012 * w), unit(m3(side, sag, w)), up)], { zero: 1, cut: g > 0.5 ? 3.2 + c * 1.02 * ((g - 0.5) / 0.46) ** 1.5 : 0, stub: g > 0.5 ? { P: [a1[1], a1[0], add(add(a1[0], go, 0.9), up, 0.12), add(add(add(a1[0], go, 1.7), side, 0.35), up, 0.1), add(add(add(a1[0], go, 2.4), side, 1), up, 0.05)], k: smooth(0.5, 0.66, g) } : null }); return;
+    }
+    if (k < 0 && g < 1) { const p = poised(H.len, b, go, up), e = p.eye, to = (s, y, z) => add(add(add(e, side, s), go, y), up, z), r = H.ride([to(250, -120, 40), to(70, -75, 26), add(e, p.dir, -26), e], g); H.show({ eye: r.eye, dir: g > 0.9 ? unit(m3(r.dir, p.dir, smooth(0.9, 1, g))) : r.dir }, r.P, { trail: 26, zero: 99, rest: [b, up] }); return; }
+    const pose = bite(H.len, f, q, next), { eye } = pose, w = f < THROUGH ? dot(add(eye, b, -1), go) : 1e3, tuck = smooth(0.2, 0.36, f) * (1 - smooth(TIGHT, 0.9, f));
+    if (f >= TIGHT) { H.show(pose, [...start, ...bow_(a1[0], eye, mix(max(LONG - gap - flat, far_(a1[0], eye)), LONG, smooth(TIGHT, 1, f)), side, up)], { zero: 1, tuck }); return; }
+    const lead = k < 0 ? H.ride([[250, -120, 40], [70, -75, 26]].map(([s, y, z]) => add(add(add(poised(H.len, b, go, up).eye, side, s), go, y), up, z)).concat([add(poised(H.len, b, go, up).eye, poised(H.len, b, go, up).dir, -26), poised(H.len, b, go, up).eye]), 1).P : [a[1], a[0]], from = a[0], c = far_(a1[0], eye), o = { zero: k < 0 ? 99 : 1, tuck, trail: k < 0 ? mix(26, reach + gap, smooth(0.3, 0.72, f)) : 0, rest: k < 0 ? [b, up] : null };
+    if (w < 0) H.show(pose, k < 0 ? lead : [...lead, ...bow_(from, eye, LONG, side, up)], f > 0.06 ? { ...o, under: hole(99) } : o);
+    else { const past = w > gap, left = past ? max(flat, LONG - gap - c * 1.02) : LONG - w, P = k < 0 ? [...lead, b] : [...lead, ...bow_(from, b, left, side, up), b], i = P.length - 1; H.show(pose, past ? [...P, a1[0], ...bow_(a1[0], eye, LONG - gap - left, side, up)] : P, f < 0.56 || past ? { ...o, under: hole(i, past && i + 1) } : o); if (f >= 0.56) H.bare(); }
   };
-  return { scene, S: 34, update, leave: away(loose), done: t => (11 - PAD.row) * 40 + PAD.from + floor(clamp(t) * PAD.count - 1e-6 + 0.0001) + 20, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from + 3), din + 0.75)], ['hair', row]],
+  return { scene, S: 34, update, done: T => { const [k, f] = when(T); return (11 - PAD.row) * 40 + PAD.from + 20 + (k < 0 ? 0 : k + (f >= TIGHT ? 1 : 0)); }, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from + 3), din + 0.75)], ['hair', row]],
     pose: t => { const p = add(centre(t * 0.8 + 0.1), LITE ? [9, 0, 0] : [16, 0, 0]); return { at: p, yaw: mix(24, 14, t), tilt: 38, size: LITE ? 52 : 45, focus: p, ap: 0.03, ex: 1.25 }; } };
 }
 const out_ = N => new THREE.Vector3(1, 0, 0).applyQuaternion(N.quaternion).toArray();
@@ -203,26 +240,37 @@ function slit(x0, eye, rad, gap, y0) {
 const along = (L, s) => { let i = 1; while (i < L.length - 1 && L[i][4] < s) i++; const a = L[i - 1], b = L[i], t = clamp((s - a[4]) / (b[4] - a[4] || 1)); return a.map((x, q) => mix(x, b[q], t)); };
 // one buttonhole stitch as points: out of the cloth, flat over the cord, a tight purl at the slit. Nothing of it stands higher than a millimetre
 export const purl = ([x, y, nx, ny], wide) => { const tx = -ny, ty = nx; return [[wide, -0.5, 0], [wide - 0.05, 0.02, 0], [wide - 0.35, 0.24, 0], [wide * 0.55, 0.36, 0], [0.5, 0.44, -0.02], [0.08, 0.26, -0.12], [-0.1, -0.06, 0], [0.04, 0.04, 0.22], [0.3, 0.52, 0.3], [0.2, 0.74, 0.24], [-0.06, 0.52, 0.2], [-0.16, 0.12, 0.3]].map(([o, h, t]) => [x + nx * o + tx * t, y + ny * o + ty * t, h]); };
-// a needle and its thread come from outside the picture and go back there. u 0: at work, 1: away
-const away = o => u => { o.visible = u < 1; o.position.set(260 * u, -165 * u, 14 * sin(u * PI)); };
 function buttonhole(c, coat) {
   const scene = new THREE.Scene(), Y0 = 0.5, X0 = -13, EYE = 4.15, silk = linear(c.silk), L = slit(X0, EYE, 1.3, 0.2, Y0), total = L.at(-1)[4], n = floor(total / 0.55), R0 = 0.265;
-  const S = new Yarns(n + 5, 40, { plies: 3, sides: 8, fine: 13, sing: 0.5, fuzz: 1200, stray: 0.4, loft: 0.3, fr: 0.009, long: 1.5, segs: 7 }), gimp = new Yarns(1, 300, { plies: 3, sides: 10, fine: 9, sing: 0.4 }), tail = strand(silk, 260, 0.25), N = needle(17, 0.3), loose = new THREE.Group(); loose.add(tail.group, N); put(scene, S, gimp, loose);
+  const S = new Yarns(n + 5, 40, { plies: 3, sides: 8, fine: 13, sing: 0.5, fuzz: 1200, stray: 0.4, loft: 0.3, fr: 0.009, long: 1.5, segs: 7 }), gimp = new Yarns(1, 300, { plies: 3, sides: 10, fine: 9, sing: 0.4 }), H = hand(silk, 0.25); put(scene, S, gimp, H);
   const Q = []; for (let k = 0; k < n; k++) { const q = along(L, (k + 0.5) * total / n); Q.push(q); S.look(k, shade(silk, 0.92 + 0.16 * hash(k, 8)), 1, [-q[3], q[2], 0]); } for (let k = 0; k < 5; k++) S.look(n + k, silk, 1, [1, 0, 0]); gimp.look(0, shade(silk, 0.8), 1, [0, 0, 1]);
-  let was = '';
-  const update = t => {
-    const key = t.toFixed(4); if (key === was) return; was = key;
-    const cord = smooth(0, 0.12, t), at = clamp((t - 0.06) / 0.74) * n, bar = clamp((t - 0.8) / 0.05) * 5, lie = smooth(0.85, 1, t);
+  let was = '', sewn = '';
+  const sew = t => {
+    const key = t.toFixed(4); if (key === sewn) return; sewn = key;
+    const cord = smooth(0, 0.12, t), at = clamp((t - 0.06) / 0.74) * n, bar = clamp((t - 0.8) / 0.05) * 5;
     gimp.lay(0, (k, u) => { const q = along(L, u * total * cord); return [q[0] + q[2] * 0.75, q[1] + q[3] * 0.75, 0.16, 0.26, 0.6]; }, -1.7);
     for (let k = 0; k < n; k++) { const f = clamp(at - k); if (f <= 0) { S.hide(k); continue; } const slack = 1 - smooth(0.2, 1, f), R = spline(purl(Q[k], 2.35 + 0.14 * (hash(k, 9) - 0.5)), 40); S.lay(k, j => { const p = R[j], h = sin(j / 39 * PI); return [p[0] + Q[k][2] * slack * h, p[1] + Q[k][3] * slack * h, p[2] + slack * h * 1.6, R0, 0.6]; }, -2.8, k); }
     for (let k = 0; k < 5; k++) { if (bar <= k) { S.hide(n + k); continue; } const x = X0 - 0.9 + k * 0.46, R = spline([[x, Y0 - 2.4, -0.5], [x, Y0 - 2.3, 0.1], [x, Y0 - 1.2, 0.74], [x, Y0 + 1.2, 0.74], [x, Y0 + 2.3, 0.1], [x, Y0 + 2.4, -0.5]], 40); S.lay(n + k, j => [...R[j], R0, 0.6], -2.8, k); }
-    // the needle rises and falls once for every stitch, then it is laid down on the cloth
-    const i = clamp(floor(at), 0, n - 1), q = m3(Q[i], Q[min(i + 1, n - 1)], at % 1), end = [X0 + 0.9, Y0 + 2.3, 0.1], go = 0.5 - 0.5 * cos(at * TAU / 2), from = m3([q[0], q[1], 0.4], end, smooth(0.8, 0.85, t));
-    const tip = m3([q[0] + 5 + go * 2.5, q[1] - 5 - go * 2, 3.4 + go * 3], [6.5, -10.5, 0.42], lie), dir = m3([0.62, -0.72, 0.3], [0.97, -0.2, 0], lie); tip[2] += 3 * sin(lie * PI); 
-    thread(N, tail, eye => { const w = 1.4 * (1 - lie); return [add(from, [0, 0, -0.7]), from, add(m3(m3(from, eye, 0.33), [X0 - 4.5, Y0 - 1, 0.3], lie), [0, -w, w]), add(m3(m3(from, eye, 0.66), [X0 - 3.4, Y0 - 6.4, 0.3], lie), [0, -w, w * 0.6])]; }, tip, dir);
     if (!S.combed) { S.len.fill(5); S.comb(); S.combed = true; }
   };
-  return { scene, S: 36, update, leave: away(loose), keep(k) { for (const o of [S, gimp]) o.own.uKeep.value.x = k; scene.visible = k > 0; }, marks: () => [['silk', [-4, Y0 + 1.6, 0.4]], ['pricking', coat.pin(...coat.edge)[0]]], hero: { at: [2.5, 0.5, 0], yaw: 3, tilt: 36, size: 44, focus: [2.5, 0.5, 0.3], ap: 0.03, ex: 1.2 },
+  // T below 0: the needle comes in and brings up its thread at the end of the slit; 0 to 1: it works its way round and is laid down; above 1: it is taken up again and goes. Nothing that is sewn moves with it
+  const UP = [0, 0, 1], END = [X0 + 0.9, Y0 + 2.3, 0.1], IN = 0.55;
+  const work = t => { // the needle rises and falls once for every stitch, then it is laid down on the cloth
+    const at = clamp((t - 0.06) / 0.74) * n, lie = smooth(0.85, 1, t), i = clamp(floor(at), 0, n - 1), q = m3(Q[i], Q[min(i + 1, n - 1)], at % 1), go = 0.5 - 0.5 * cos(at * TAU / 2), from = m3([q[0], q[1], 0.4], END, smooth(0.8, 0.85, t));
+    const tip = m3([q[0] + 5 + go * 2.5, q[1] - 5 - go * 2, 3.4 + go * 3], [6.5, -10.5, 0.42], lie), dir = unit(m3([0.62, -0.72, 0.18], [0.97, -0.2, 0], lie)); tip[2] += 3 * sin(lie * PI); return { eye: add(tip, dir, -H.len), dir, from, lie };
+  };
+  const update = T => {
+    sew(clamp(T)); const key = T.toFixed(4); if (key === was) return; was = key; H.group.visible = T > -1 && T < 2; if (!H.group.visible) return;
+    const w = work(clamp(T)), LONG = 13, side = unit(m3([-0.8, 0.5, 0.5], [-0.93, -0.36, 0], w.lie));
+    if (T > 1) { const g = T - 1, e = w.eye, pose = H.off([e, add(add(e, w.dir, 20), UP, 7), [62, 2, 30], [215, 120, 40]], g, w.dir), c = far_(END, pose.eye), k = smooth(0.05, 0.45, g), long = max(17.5, c * 1.03); H.show(pose, [add(END, UP, -0.7), END, ...bow_(END, pose.eye, long, unit(m3(side, [0.35, -0.93, 0.1], k)), UP)], { zero: 1, cut: g > 0.62 ? c * 1.03 * ((g - 0.62) / 0.38) ** 1.4 + 0.6 : 0 }); return; }
+    if (T >= 0) { H.show(w, [add(w.from, UP, -0.7), w.from, ...bow_(w.from, w.eye, mix(LONG, 17.5, w.lie), side, UP)], { zero: 1 }); return; }
+    const a = w.from, b = add(a, [-0.35, 2.7, 0]), go = unit(add(a, b, -1)), gap = far_(a, b), p = poised(H.len, b, go, UP), way = [add(p.eye, [150, 200, 44]), add(p.eye, [38, 70, 26]), add(p.eye, p.dir, -24), p.eye], e = T + 1, reach = 9.5;
+    if (e < IN) { const g = e / IN, r = H.ride(way, g); H.show({ eye: r.eye, dir: unit(m3(r.dir, p.dir, smooth(0.9, 1, g))) }, r.P, { trail: 26, zero: 99, rest: [b, UP] }); return; }
+    const f = (e - IN) / (1 - IN), pose = bite(H.len, f, { b, a, go, up: UP, out: unit([0.45, -0.75, 0.5]), reach }, w), y = f < THROUGH ? dot(add(pose.eye, b, -1), go) : 1e3, tuck = smooth(0.2, 0.36, f) * (1 - smooth(TIGHT, 0.9, f));
+    if (f >= TIGHT) { H.show(pose, [add(a, UP, -0.7), a, ...bow_(a, pose.eye, mix(max(reach * 1.02, far_(a, pose.eye)), LONG, smooth(TIGHT, 1, f)), side, UP)], { zero: 1, tuck }); return; }
+    const P = H.ride(way, 1).P, o = { zero: 99, tuck, trail: mix(26, reach + gap, smooth(0.3, 0.72, f)), rest: [b, UP] }; if (y >= 0) P.push(b); if (y > gap) P.push(a, ...bow_(a, pose.eye, far_(a, pose.eye) * 1.02, side, UP)); H.show(pose, P, f > 0.06 ? { ...o, under: [b, go, gap, y >= 0 ? 25 : 99, UP, AT[6][1], y > gap && 26] } : o); if (f >= 0.56) H.bare();
+  };
+  return { scene, S: 36, update, keep(k) { for (const o of [S, gimp]) o.own.uKeep.value.x = k; scene.visible = k > 0; }, marks: () => [['silk', [-4, Y0 + 1.6, 0.4]], ['pricking', coat.pin(...coat.edge)[0]]], hero: { at: [2.5, 0.5, 0], yaw: 3, tilt: 36, size: 44, focus: [2.5, 0.5, 0.3], ap: 0.03, ex: 1.2 },
     pose: t => lerpPose({ at: [0, -0.5, 0], yaw: -8, tilt: 38, size: 42, focus: [0, -0.5, 0.3], ap: 0.03, ex: 1.2 }, { at: [2.5, -1, 0], yaw: 3, tilt: 34, size: 45, focus: [2.5, -1, 0.3], ap: 0.03, ex: 1.2 }, smooth(0.05, 1, t)) };
 }
 
@@ -314,9 +362,9 @@ export class Cloth {
     const asp = W / H, run = (k, u) => { const s = this.#set(k); if (s.last !== u) { s.update(u); s.last = u; } return k; }, S = smooth, on = new Set(), near = (n, t) => { on.add(run(n, t)); return this.#stand(n, t); };
     const coat = (name, o = AT[7]) => { const s = this.#set(7); s.scene.position.set(...o); on.add(7); return s.view(name, asp); }, table = name => { const v = this.#set(9).view(name, asp); on.add(9); return { ...v, ...look(v), at: v.at.map((x, i) => x + AT[9][i]), focus: v.focus.map((x, i) => x + AT[9][i]) }; };
     const between = (a, b, k, pair) => { const q = this.#fly(a, b, k); q.size *= 1 + RISE * sin(k * PI); q.pair = pair; return q; };
-    let q, over = false, worn = {}, laid = {}, gone = 1, dim = 0;
-    if (p < 0.32) { const b = this.#stand(6, 1, this.#set(6).hero, HANG); on.add(run(6, 1)); q = this.#fly(coat('coat', HANG), b, S(0, 0.32, p) * 0.7 + p / 0.32 * 0.3); over = true; dim = S(0.04, 0.24, p); }
-    else if (p < 0.64) { const u = (p - 0.32) / 0.32, t = clamp((p - 0.46) / 0.22), w = 1 - (1 - u) ** 1.35, d = this.#dive(t, S(0, 1, w) * 0.6 + w * 0.4, asp); q = d.q; over = d.over; on.add(run(1, t)); this.#set(1).glow(d.glow); if (over) { on.add(run(6, 1)); coat('coat', HANG); } }
+    let q, over = false, worn = {}, laid = {}, dim = 0;
+    if (p < 0.32) { const b = this.#stand(6, 1, this.#set(6).hero, HANG); on.add(run(6, 2)); q = this.#fly(coat('coat', HANG), b, S(0, 0.32, p) * 0.7 + p / 0.32 * 0.3); over = true; dim = S(0.04, 0.24, p); }
+    else if (p < 0.64) { const u = (p - 0.32) / 0.32, t = clamp((p - 0.46) / 0.22), w = 1 - (1 - u) ** 1.35, d = this.#dive(t, S(0, 1, w) * 0.6 + w * 0.4, asp); q = d.q; over = d.over; on.add(run(1, t)); this.#set(1).glow(d.glow); if (over) { on.add(run(6, 2)); coat('coat', HANG); } }
     else if (p < 1) { const t = clamp((p - 0.46) / 0.22), k = S(0.66, 0.9, p); this.#set(1).glow(1); q = between(near(1, t), near(2, clamp((p - 0.72) / 0.26)), k, k > 0 && k < 1 ? [1, 2] : null); if (k >= 1) on.delete(1); }
     else if (p < 2) {
       const f = p - 1, t = clamp((f - 0.16) / 0.46);
@@ -334,14 +382,14 @@ export class Cloth {
       if (f > 0.22 && f <= 0.86) { on.add(run(4, t)); laid.shear = ORIGIN[0] + (this.#set(4).at(t) + 5) / SCALE; laid.gape = 1 - S(0.77, 0.86, f); }
     }
     else if (p < 5) { const f = p - 4; laid = { lay: 1, chalk: 1, lift: 1, cut: true, part: 1 }; const k = S(0.24, 0.74, f); q = this.#fly(this.#fly(table('apart'), table('leave'), S(0.02, 0.42, f)), coat('layers'), k); q.size *= 1 + 0.22 * sin(k * PI); if (f > 0.93) on.delete(9); if (f < 0.12) on.delete(7); worn = { layers: S(0.44, 0.84, f) }; }
-    else if (p < 6) { const f = p - 5, t = clamp((f - 0.5) / 0.46); worn = { layers: 1 - S(0.03, 0.34, f), pads: this.#set(5).done(t) }; q = this.#fly(coat('layers'), this.#stand(5, t), S(0.24, 0.56, f)); if (f > 0.34) { on.add(run(5, t)); this.#set(5).leave(1 - S(0.41, 0.54, f)); } }
-    else if (p < 7) { const f = p - 6; worn = { make: 0, pieces: clamp((f - 0.24) / 0.74), pads: this.#set(5).done(1) + 400 * S(0.08, 0.5, f) }; q = this.#fly(this.#stand(5, 1), coat('baste'), S(0.03, 0.5, f)); if (f < 0.3) { on.add(run(5, 1)); this.#set(5).leave(S(0.01, 0.3, f)); } }
-    else if (p < 8) { const f = p - 7, t = clamp((f - 0.62) / 0.35); worn = { make: clamp((f - 0.02) / 0.46), slit: S(0.44, 0.52, f), pricked: mix(30, -99, S(0.42, 0.62, f)) }; q = this.#fly(this.#fly(coat('baste'), coat('making'), S(0.02, 0.3, f)), this.#stand(6, t), S(0.42, 0.7, f)); gone = 1 - S(0.55, 0.67, f); if (f > 0.55) on.add(run(6, t)); }
-    else { const f = p - 8; q = this.#fly(this.#stand(6, 1), coat('house'), S(0.02, 0.96, f) * 0.6 + clamp((f - 0.02) / 0.94) * 0.4); gone = S(0, 0.42, f); if (q.size < 170) on.add(run(6, 1)); }
+    else if (p < 6) { const f = p - 5, t = f < 0.58 ? min(0, (f - 0.58) / 0.18) : clamp((f - 0.58) / 0.39); worn = { layers: 1 - S(0.03, 0.34, f), pads: this.#set(5).done(t) }; q = this.#fly(coat('layers'), this.#stand(5, max(0, t)), S(0.24, 0.56, f)); if (f > 0.4) on.add(run(5, t)); }
+    else if (p < 7) { const f = p - 6, t = 1 + clamp((f - 0.01) / 0.33); worn = { make: 0, pieces: clamp((f - 0.24) / 0.74), pads: this.#set(5).done(t) + 400 * S(0.34, 0.58, f) }; q = this.#fly(this.#stand(5, 1), coat('baste'), S(0.1, 0.54, f)); if (f < 0.345) on.add(run(5, t)); }
+    else if (p < 8) { const f = p - 7, t = f < 0.68 ? max(-1, (f - 0.68) / 0.16) : clamp((f - 0.68) / 0.29); worn = { make: clamp((f - 0.02) / 0.46), slit: S(0.44, 0.52, f), pricked: mix(30, -99, S(0.42, 0.62, f)) }; q = this.#fly(this.#fly(coat('baste'), coat('making'), S(0.02, 0.3, f)), this.#stand(6, max(0, t)), S(0.42, 0.67, f)); if (f > 0.52) on.add(run(6, t)); }
+    else { const f = p - 8; q = this.#fly(this.#stand(6, 1), coat('house'), S(0.02, 0.96, f) * 0.6 + clamp((f - 0.02) / 0.94) * 0.4); if (q.size < 170) on.add(run(6, 1 + clamp((f - 0.01) / 0.37))); }
     if (p < 0.32 && q.size > 170) on.delete(6);
     const size = q.size;
     const sewn = on.has(6) ? 1 - S(90, 165, size) : 0, through = over && p >= 0.44; // far away the stitches are drawn on the coat, close by they are thread: of each point one of the two
-    if (on.has(6)) { const h = this.#set(6); h.scene.position.set(...(over ? HANG : AT[6])); h.keep(sewn); h.leave(gone); }
+    if (on.has(6)) { const h = this.#set(6); h.scene.position.set(...(over ? HANG : AT[6])); h.keep(sewn); }
     if (on.has(7)) { const c = this.#set(7); c.stage(worn.make === undefined ? { ...worn, sewn: 1 - sewn } : worn, { near: through, asp }); c.dim(dim); }
     laid.fine = p > 2.42; // the weave takes its true size while the whole length is in view and no yarn can be told
     if (on.has(9)) this.#set(9).stage(laid);
