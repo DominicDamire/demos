@@ -54,12 +54,14 @@ function ink() {
 }
 
 const VERT = 'uniform vec2 uAt; varying vec3 vP,vN; varying vec2 vC,vB; void main(){ vB=uv; vC=uv-uAt; vN=normalize(mat3(modelMatrix)*normal); vec4 p=modelMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }';
-const HEAD = /* glsl */`uniform sampler2D uD,uInk; uniform float uKind,uId,uChalk,uCut,uFront,uShear; const vec2 SIZE=vec2(${WIDE}.,${LONG}.); const float INLAY=${INLAY};
+const HEAD = /* glsl */`uniform sampler2D uD,uInk; uniform float uKind,uId,uChalk,uCut,uFront,uShear,uGape; const vec2 SIZE=vec2(${WIDE}.,${LONG}.); const float INLAY=${INLAY};
 // kind: 0 the cloth, 1 a piece cut from it, 2 paper, 3 the roll
 vec3 near_(vec2 b){ return texture2D(uD,b/SIZE).rgb; }
 // how much of the pixel is cloth: the edge is as soft as one pixel, never a staircase
-// uCut 1: the shears are on their way along the hem and have come to uShear. Behind them the cut stands open, its yarns uneven
-float trim(vec2 b){ if(uKind>1.5) return 1.; vec3 n=near_(b); float w=max(.012,length(fwidth(b))*.5), a=1., on=uCut>1.5?1.:step(b.x,uShear), end=uCut>1.5?0.:.05*fract(sin(floor(b.x*7.5+.5)*91.7)*437.5)+.03*sin(b.x*1.7); if(uKind<.5){ if(b.y>uFront) discard; if(uCut>.5&&on>.5) a=smoothstep(-w,w,n.x-INLAY-end-(uCut>1.5?0.:.3*smoothstep(0.,3.4,uShear-b.x))); } else { if(on<.5||abs(n.z-uId)>.4) discard; a=smoothstep(-w,w,INLAY-n.x-end); } if(a<.02) discard; return a; }`;
+// uCut 1: the shears are on their way along the hem and have come to uShear. Behind them the two edges part a little (gap_), and the table shows between them
+float frays(vec2 b){ return uCut>1.5?0.:.006*sin(b.x*61.+2.*sin(b.x*23.))+.012*sin(b.x*1.7); }
+float gap_(vec2 b){ return uGape*.21*smoothstep(0.,3.6,uShear-b.x)*(1.+.12*sin(b.x*.9+1.)); }
+float trim(vec2 b){ if(uKind>1.5) return 1.; vec3 n=near_(b); float w=max(.012,length(fwidth(b))*.5), a=1., on=uCut>1.5?1.:step(b.x,min(uShear,35.)), end=frays(b); if(uKind<.5){ if(b.y>uFront) discard; if(uCut>.5&&on>.5) a=smoothstep(-w,w,n.x-INLAY-end); } else { if(on<.5||abs(n.z-uId)>.4) discard; a=smoothstep(-w,w,INLAY-n.x-end); } if(a<.02) discard; return a; }`;
 const FRAG = /* glsl */`${LAMP}
 varying vec2 vB; ${YARN_} uniform float uYarn,uDown[9]; uniform vec2 uBand; ${HEAD}
 void main(){
@@ -70,9 +72,13 @@ void main(){
   ${WOOL('vec2(.5)')}
   if(uKind<1.5){
     if(uKind>.5) col*=.72+.28*smoothstep(0.,.25,INLAY-n.x);
+    float slot=0.; if(uCut>.5&&uCut<1.5&&vB.x<min(uShear,35.)&&n.x<INLAY+1.&&abs(n.x-INLAY)<1.){ // the cut: each edge rolls over a little, and between them lies the table in the shade of the upper one
+      float e=n.x-INLAY-frays(vB), o_=gap_(vB), w=max(.012,length(fwidth(vB))*.5), in_=uKind<.5?e-o_:-e; vec2 d=vec2(near_(vB+vec2(.2,0.)).x-near_(vB-vec2(.2,0.)).x,near_(vB+vec2(0.,.2)).x-near_(vB-vec2(0.,.2)).x); d/=max(length(d),.01);
+      if(uKind<.5) slot=1.-smoothstep(-w,w,in_); float roll=(1.-smoothstep(0.,.09,in_))*(1.-slot)*smoothstep(0.,.05,o_); N=normalize(N+vec3(d*(uKind<.5?-1.:1.)*roll*.9,0.)); col*=1.+.35*roll;
+      vec3 deal=vec3(.088,.058,.038)*(.7+.6*vn(vec2(vB.x*1.6,vB.y*22.)))*mix(.05,1.,smoothstep(.07,.17,e)); col=mix(col,deal,slot); g_*=1.-slot; ys=mix(ys,1.,slot); ao*=1.-.5*slot; }
     if(vB.x>SIZE.x-1.1) col=mix(col,vec3(.42,.41,.38),.5*mix(step(.5,fract(vB.x*2.2)),.4,smoothstep(.04,.16,px)));                                       // the selvedge
     float under=0.; if(uKind<.5){ vec3 s=near_(vB+vec2(-.75,.5)); int i=int(clamp(s.z+.5,0.,8.)), h=int(clamp(n.z+.5,0.,8.)); under=max(.72*uDown[i]*(1.-smoothstep(-.7,1.1,s.x)),.42*uDown[h]*(1.-smoothstep(-.2,1.5,n.x))); col*=1.-under; ao*=1.-.6*under; } // the shade a sheet of card throws on the cloth it lies on
-    if(uKind<.5&&uCut>.5&&uCut<1.5){ vec2 q=(vB-vec2(uShear-.667,3.4))*7.5; float up=.35+max(0.,q.x)*.1, d=abs(q.y)+max(0.,q.x-46.); under=.62*exp(-d/(1.4+up*.8))/(1.+.35*up)*smoothstep(-120.,-60.,q.x); col*=1.-under; ao*=1.-.7*under; } // and the shears, darkest where the edge meets the cloth
+    if(uKind<.5&&uCut>.5&&uCut<1.5){ vec2 q=(vB-vec2(uShear-.667,3.4))*7.5; float up=.35+max(0.,q.x)*.1, d=abs(q.y)+max(0.,q.x-46.); under=.62*exp(-d/(1.4+up*.8))/(1.+.35*up)*smoothstep(-50.,-8.,q.x); col*=1.-under; ao*=1.-.7*under; } // and the shears, darkest where the edge meets the cloth
     float o=smoothstep(.05,.2,px), w=.13+px*.62, g=.62+.4*vn(vB*vec2(5.,5.))-.3*vn(vB*31.)*(1.-smoothstep(.02,.1,px)), ch=(1.-smoothstep(w*.6,w,abs(n.x-o*(.1+px*.5))))*step(n.y,uChalk*1.02-.01)*step(-.5,n.z)*g; // from afar the line stands clear of the card
     ch*=mix(1.,(.62+.4*vn(vec2(vB.x*1.3+vB.y*.9,4.)))*smoothstep(-.1,.55,.6*vn(vB*vec2(9.,11.))+.4*vn(vB*vec2(23.,21.))),1.-smoothstep(.03,.13,px)); // from further off, a line pressed harder here than there
     if(near>0.){ float gn=.5*vn(vB*vec2(34.,41.))+.5*vn(vB*vec2(90.,83.)), r=abs(n.x)/w, body=1.-smoothstep(.3,1.3,r+.9*(vn(vB*6.)-.5)+.6*(vn(vB*23.)-.5)), press=.3+.7*smoothstep(.2,.7,vn(vec2(vB.x*1.3+vB.y*.9,4.))), dust=body*press*smoothstep(.5,.78,gn*.62+.42*smoothstep(.1,.8,hy)); dust=dust*.85+.13*body*gn+.4*smoothstep(.76,.88,vn(vB*62.))*(1.-smoothstep(.8,3.4,r)); ch=mix(ch,step(n.y,uChalk*1.02-.01)*step(-.5,n.z)*clamp(dust,0.,.9),near); } // close by it is dust, on the crowns of the yarns and thin in the hollows
@@ -112,8 +118,8 @@ function slab(x0, y0, x1, y1, z, thick) { // the top of the board, with its edge
 export const SCALE = 7.5, ORIGIN = [24, 5 - 5.6 / SCALE]; // the hem of the forepart runs through the close-up of the cutting: its chalk line lies 5.6 yarns up
 export function board(c) {
   const L = lie(), w = weave(c), scene = new THREE.Group(), all = new THREE.Group(); all.scale.setScalar(SCALE); all.position.set(-ORIGIN[0] * SCALE, -ORIGIN[1] * SCALE, 0.2); all.updateMatrix(); scene.add(all);
-  const share = { ...LIGHT, uM: { value: new THREE.Matrix3().set(1, 0, 0, 0, 0, 1, 0, 1, 0) }, uSilk: { value: new THREE.Vector3(...linear(c.silk)) }, ...w.own, uYarn: { value: 1 / SCALE }, uBand: { value: new THREE.Vector2(1e6, 2e6) }, uShear: { value: 0 }, uD: { value: L.map }, uInk: { value: L.ink }, uChalk: { value: 0 }, uCut: { value: 0 }, uFront: { value: LONG }, uDown: { value: new Array(9).fill(0) }, uAt: { value: new THREE.Vector2(...ORIGIN) } };
-  const make = (g, kind, id = -1, F = FRAG, cast = true) => { const uniforms = { ...share, uKind: { value: kind }, uId: { value: id } }, o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: F, side: THREE.DoubleSide, alphaToCoverage: F === FRAG })); o.frustumCulled = false; o.renderOrder = 5;
+  const share = { ...LIGHT, uM: { value: new THREE.Matrix3().set(1, 0, 0, 0, 0, 1, 0, 1, 0) }, uSilk: { value: new THREE.Vector3(...linear(c.silk)) }, ...w.own, uYarn: { value: 1 / SCALE }, uBand: { value: new THREE.Vector2(1e6, 2e6) }, uShear: { value: 0 }, uGape: { value: 1 }, uD: { value: L.map }, uInk: { value: L.ink }, uChalk: { value: 0 }, uCut: { value: 0 }, uFront: { value: LONG }, uDown: { value: new Array(9).fill(0) }, uAt: { value: new THREE.Vector2(...ORIGIN) } };
+  const make = (g, kind, id = -1, F = FRAG, cast = true) => { const uniforms = { ...share, uKind: { value: kind }, uId: { value: id } }, o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: F, side: THREE.DoubleSide, alphaToCoverage: F === FRAG })); o.name = `table ${kind}`; o.frustumCulled = false; o.renderOrder = 5;
     if (cast) o.userData.depth = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: F === FRAG ? `varying vec2 vB; ${HEAD} void main(){ trim(vB); gl_FragColor=vec4(1.); }` : 'void main(){ gl_FragColor=vec4(1.); }', side: THREE.DoubleSide }); all.add(o); return o; };
   const cloth = make(plane([0, 0, WIDE, LONG], 40, 90, ripple), 0), top = make(slab(-90, -60, 128, 222, -0.55, 5), 0, -1, WOOD, false); top.renderOrder = 6;
   const roll = (() => { const g = new THREE.CylinderGeometry(6.2, 6.2, WIDE + 1.6, 64, 1).rotateZ(PI / 2), U = g.attributes.uv, P = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < P.count; i++) U.setXY(i, ...(abs(n.getX(i)) > 0.5 ? [P.getY(i), P.getZ(i)] : [P.getX(i) + WIDE / 2, U.getX(i) * 39])); return make(g, 3); })();
@@ -129,9 +135,9 @@ export function board(c) {
   const apart = (i, k) => { const m = L.mid[i]; return [m[0] + (m[0] - 38) * 0.17 * k, m[1] + (m[1] - 82) * 0.1 * k, k * (4.5 + 3 * hash(i, 9))]; };
   return { scene, update() {}, dispose() { w.dispose(); },
     // open: how far the roll has gone; lay, lift: the paper comes down and goes away; chalk; cut: 1 once the shears are through; part: the pieces come away
-    stage({ open = 1, lay = 0, lift = 0, chalk = 0, cut: done = false, part = 0, shear = null, band = null, fine = true }) {
-      const f = mix(34, 176, open); share.uYarn.value = fine ? 1 / 16 : 1 / SCALE; share.uShear.value = shear ?? 0; share.uBand.value.set(...(band ?? [1e6, 2e6])); roll.visible = top.visible = !band; share.uFront.value = f; roll.position.set(WIDE / 2, f, 6.1); roll.rotation.x = -f / 6.2; share.uChalk.value = chalk; share.uCut.value = done ? 2 : shear !== null ? 1 : 0;
-      cut.forEach((o, i) => { o.visible = done || (shear !== null && !i); const k = smooth(0.06 * i / 8, 0.75 + 0.25 * i / 8, part), p = apart(i, k); o.position.set(...p); o.rotation.set(0.05 * turn[i] * k, 0.09 * turn[(i + 3) % 9] * k, 0.12 * turn[i] * k); });
+    stage({ open = 1, lay = 0, lift = 0, chalk = 0, cut: done = false, part = 0, shear = null, gape = 1, band = null, fine = true }) {
+      const f = mix(34, 176, open); share.uYarn.value = fine ? 1 / 16 : 1 / SCALE; share.uShear.value = shear ?? 0; share.uGape.value = gape; share.uBand.value.set(...(band ?? [1e6, 2e6])); roll.visible = top.visible = !band; share.uFront.value = f; roll.position.set(WIDE / 2, f, 6.1); roll.rotation.x = -f / 6.2; share.uChalk.value = chalk; share.uCut.value = done ? 2 : shear !== null ? 1 : 0;
+      cut.forEach((o, i) => { o.visible = done || shear !== null; const k = smooth(0.06 * i / 8, 0.75 + 0.25 * i / 8, part), p = apart(i, k); o.position.set(...p); o.rotation.set(0.05 * turn[i] * k, 0.09 * turn[(i + 3) % 9] * k, 0.12 * turn[i] * k); });
       paper.forEach((o, i) => { const a = smooth(i * 0.075, i * 0.075 + 0.4, lay), b = smooth(i * 0.05, i * 0.05 + 0.6, lift), m = L.mid[i], s = m[0] < 38 ? -1 : 1; o.visible = a > 0 && b < 1; share.uDown.value[i] = smooth(0.82, 1, a) * (1 - smooth(0, 0.12, b)); const up = 1 - a + b; o.position.set(m[0] + s * 170 * (1 - a) ** 1.5 + s * 200 * b, m[1] + 40 * (1 - a), 46 * sin(min(1, up) * PI / 2)); o.rotation.set(0.5 * up * turn[i], s * 0.55 * up, turn[i] * 1.4 * up); });
     },
     view(name, asp) { const [w, h, x, y, yaw, tilt] = (asp >= 1 ? { cloth: [172, 128, 42, 104, 58, 46], pattern: [166, 108, 38, 82, 87, 12], apart: [186, 119, 41.5, 85, 78, 24], leave: [128, 112, 44, 100, 21, 14] } : { cloth: [104, 178, 40, 92, 14, 40], pattern: [108, 170, 38.5, 82, 0, 8], apart: [108, 198, 38.5, 86, -10, 20], leave: [112, 178, 44, 96, 21, 14] })[name], size = max(h * min(1, asp), w / max(1, asp)) * SCALE, at = [(x - ORIGIN[0]) * SCALE, (y - ORIGIN[1]) * SCALE, 0]; return { at, focus: at, yaw, tilt, size, ap: name === 'pattern' ? 0.003 : 0.008, ex: 1.25, light: [-0.62, 0.42, 0.62] }; },

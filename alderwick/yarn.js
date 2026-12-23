@@ -84,7 +84,7 @@ void main(){ kept();
   float e=.02, n0=vn(vec2(q*f,s*.55))+.5*vn(vec2(q*f*2.3+7.,s*.9)), n1=vn(vec2((q+e)*f,s*.55))+.5*vn(vec2((q+e)*f*2.3+7.,s*.9));
   float fade=clamp(1.5-fwidth(q)*f*1.2,0.,1.), amp=(kind<.5?.055:kind<1.5?.022:.045)*fade; float g=(n1-n0)/e/f*4.;
   vec3 Tf=normalize(T+B*uSing*.9); N=normalize(N-B*g*amp*3.2);
-  vec3 alb=vC; if(kind<.5){ float m=smoothstep(uDye-2.5,uDye+2.5,vP.x+vn(vP.yz*1.7+vP.xx*.4)*4.); alb=mix(alb,uEcru,m); }
+  vec3 alb=vC; if(kind<.5) alb=mix(uEcru*(.86+.28*vn(vec2(q*3.,s*.3))),alb,smoothstep(uDye-9.,uDye+9.,vP.x+vn(vec2(q*2.6,s*.12))*9.-4.5)); // the dye has climbed along the fibres so far: raw wool on the left, dyed on the right
   alb*=mix(1.,.62+.5*n0,fade*(kind<1.5&&kind>.5?.35:.8));
   float ch=0.; if(vK.y>.01){                            // chalk is dust: it rubs off on the crowns of the yarns, in grains, and leaves the hollows dark
     float top=smoothstep(.15,.8,normalize(vN).z)*smoothstep(-.05,.5,vH), off=vC.b*917., gr=vn(vec2(s*2.1+off,q*4.))*.3+vn(vec2(s*17.+off,q*19.))*.35+vn(vec2(s*43.+off,q*47.))*.35, need=1.-vK.y*top*.6;
@@ -123,7 +123,7 @@ varying vec3 vN,vP,vT,vC; varying vec3 vS; varying vec2 vK; uniform float uDye; 
 ${KEEP}
 void main(){ kept();
   vec3 V=normalize(cameraPosition-vP),T=normalize(vT),B=normalize(cross(T,V)),N=normalize(vN+B*vS.x*.9); float a=vS.y*(1.-.35*vS.x*vS.x);
-  vec3 alb=vC; if(vK.x<.5) alb=mix(alb,uEcru*(.85+.3*fract(vC.r*99.)),smoothstep(uDye-2.5,uDye+2.5,vP.x+vn(vP.yz*1.7+vP.xx*.4)*4.));
+  vec3 alb=vC; if(vK.x<.5) alb=mix(uEcru*(.85+.3*fract(vC.r*99.)),alb,smoothstep(uDye-9.,uDye+9.,vP.x+fract(vC.r*77.)*9.-4.5));
   alb=mix(alb,vec3(.5,.52,.53),clamp(vK.y*.35,0.,.35));
   float sh=shadow(vP,vN), nl=dot(N,uL), d=max(0.,nl*.65+.35); vec3 H=normalize(uL+V); float th=dot(T,H),an=sqrt(max(0.,1.-th*th));
   vec3 col=alb*(uLc*d*mix(.25,1.,sh)+uLc2*max(0.,dot(N,uL2)*.6+.4)+mix(uGround,uSky,N.z*.5+.5)*mix(.4,1.,smoothstep(-.7,.4,vS.z)));
@@ -137,7 +137,7 @@ export class Yarns {
   constructor(n, m, { plies = 2, sides = 6, fuzz = 0, stray = 0.35, loft = 1.1, fr = 0.028, long = 5, sing = 0.2, fine = 9, seed = 1, segs = 18, shadowFuzz = false, step = 1 } = {}) {
     if (LITE) { fuzz = floor(fuzz * 0.4); segs = min(segs, 18); } this.n = n; this.m = m; this.data = new Float32Array(m * n * 3 * 4); this.long = long;
     this.tex = new THREE.DataTexture(this.data, m, n * 3, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
-    this.own = { uY: { value: this.tex }, uN: { value: m }, uPlies: { value: plies }, uFr: { value: fr }, uSing: { value: -sing }, uFine: { value: fine }, uDye: { value: 1e6 }, uCut: { value: 0 }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) }, uEcru: { value: new THREE.Vector3(0.72, 0.62, 0.46) } };
+    this.own = { uY: { value: this.tex }, uN: { value: m }, uPlies: { value: plies }, uFr: { value: fr }, uSing: { value: -sing }, uFine: { value: fine }, uDye: { value: -1e6 }, uCut: { value: 0 }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) }, uEcru: { value: new THREE.Vector3(0.72, 0.62, 0.46) } };
     const uniforms = { ...LIGHT, ...this.own }, mk = (v, f, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: v, fragmentShader: f, ...o });
     // tubes: every ply of every strand is one instance
     const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], M = floor((m - 1) / step) + 1;
@@ -197,18 +197,21 @@ export function fibres(count, { long = 34, r = 0.05, wide = 7, seed = 3, colour 
   const gauss = () => (R() + R() + R() - 1.5) / 1.5;
   for (let i = 0; i < count; i++) {
     const an = R() * TAU, ra = sqrt(R());
-    A.set([(R() - 0.5) * 74, cos(an) * ra * wide, sin(an) * ra * 2.3, R()], i * 4);           // its place in the sliver
+    A.set([i < count * 0.87 ? (R() - 0.5) * 74 : 35 + 26 * R() ** 1.4, cos(an) * ra * wide, sin(an) * ra * 2.3, R()], i * 4);           // its place in the sliver
     B.set([gauss() * 1.4, gauss() * 1.3, gauss() * 0.7, R()], i * 4);                          // which way it lay before
     C.set([gauss() * 9, gauss() * 5, R(), R()], i * 4);
   }
   h.setAttribute('aA', new THREE.InstancedBufferAttribute(A, 4)); h.setAttribute('aB', new THREE.InstancedBufferAttribute(B, 4)); h.setAttribute('aC', new THREE.InstancedBufferAttribute(C, 4)); h.instanceCount = count;
-  const own = { uX: { value: -40 }, uLen: { value: long }, uFr: { value: r }, uCol: { value: new THREE.Vector3(...colour) }, uGlow: { value: 1 } }, uniforms = { ...LIGHT, ...own };
+  const own = { uX: { value: -40 }, uLen: { value: long }, uFr: { value: r }, uCol: { value: new THREE.Vector3(...colour) }, uGlow: { value: 1 }, uDye: { value: 1e6 }, uDyed: { value: new THREE.Vector3() } }, uniforms = { ...LIGHT, ...own };
   const V = /* glsl */`
 attribute vec4 aA,aB,aC; uniform float uX,uLen,uFr,uPx; varying vec3 vP,vT; varying vec4 vS;
 vec3 at(float t){
   float u=(t-.5)*uLen*(.75+.5*aC.w), cr=1.6+aC.z*.5, ph=aC.w*40.;                             // crimp: merino is wavy even when combed
-  float thin=1.-.6*smoothstep(12.,38.,aA.x+u);                          // drawn thin at the end that goes to be spun
+  float X=aA.x+u, thin=1.-.2*smoothstep(4.,26.,X), sp=smoothstep(12.,42.,X), tw=.012*pow(max(0.,X-28.),2.);
   vec3 a=vec3(aA.x+u, aA.y*thin+.10*sin(u*cr+ph)+.35*sin(u*.13+ph), aA.z*thin+.10*cos(u*cr*1.03+ph)+.2*sin(u*.17+ph*2.));
+  // drawn out to the right it parts into two slivers, and each begins to turn: there the two singles of spinning() come up from inside it
+  vec2 o=vec2(abs(aA.y)/3.5-1.,aA.z/2.3); o/=max(1.,length(o)); o=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*o*(2.62+.12*aC.w+step(.95,aC.z)*2.4*(t-.5)*(t-.5)*4.);
+  a=mix(a,vec3(X,(aA.y<0.?-3.66:3.66)+o.x+.05*sin(u*cr+ph),o.y+.05*cos(u*cr*1.03+ph)),sp);
   float k=u*.55; vec3 d=normalize(vec3(.55+aB.x,aB.y,aB.z)); vec3 e=normalize(cross(d,vec3(.2,.3,1.)));
   vec3 b=vec3(aA.x,aA.y*1.45,aA.z*1.35)+d*u*.62+e*(2.6*sin(k*.62+ph)+1.1*sin(k*1.7+ph*3.))+vec3(0,0,1)*(1.1*sin(k*.9+ph*2.)+.5*cos(k*2.1+ph))+vec3(0.,aC.y*.5,0.)+vec3(.12*sin(u*2.4+ph),.12*cos(u*2.1+ph),.1*sin(u*2.6));
   float c=smoothstep(uX+3.+aC.x*.35,uX-5.+aC.x*.35,mix(b.x,a.x,.5)); return mix(b,a,c);
@@ -216,9 +219,9 @@ vec3 at(float t){
 void main(){ vec3 p=at(position.x),q=at(position.x+.01),t=normalize(q-p); p+=modelMatrix[3].xyz; vec3 v=normalize(cameraPosition-p),sd=normalize(cross(t,v)); float px=uPx*distance(cameraPosition,p),r=uFr*(.7+.6*aC.z),w=max(r,px*.6);
   p+=sd*position.y*w; vP=p; vT=t; vS=vec4(position.y,r/w,position.x*uLen,aA.w); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
   const F = /* glsl */`
-${LIT} varying vec3 vP,vT; varying vec4 vS; uniform vec3 uCol; uniform float uGlow;
+${LIT} varying vec3 vP,vT; varying vec4 vS; uniform vec3 uCol,uDyed; uniform float uGlow,uDye;
 void main(){ vec3 V=normalize(cameraPosition-vP),T=normalize(vT),B=normalize(cross(V,T)); float x=vS.x; vec3 N=normalize(V*sqrt(max(.02,1.-x*x))-B*x);
-  float sc=fract(vS.z*3.1+.35*sin(x*3.+vS.w*30.)+.2*x), fade=clamp(1.4-fwidth(vS.z*3.1)*3.,0.,1.); vec3 alb=uCol*(.72+.5*vS.w)*mix(1.,.8+.25*smoothstep(0.,.25,sc),fade);  // the scales of a wool fibre
+  float sc=fract(vS.z*3.1+.35*sin(x*3.+vS.w*30.)+.2*x), fade=clamp(1.4-fwidth(vS.z*3.1)*3.,0.,1.); vec3 alb=mix(uCol,uDyed,smoothstep(uDye-9.,uDye+9.,vP.x+fract(vS.w*77.)*9.-4.5))*(.72+.5*vS.w)*mix(1.,.8+.25*smoothstep(0.,.25,sc),fade);  // the scales of a wool fibre
   float sh=shadow(vP,N), d=max(0.,dot(N,uL)*.7+.3), z=smoothstep(-3.2,1.6,vP.z); vec3 H=normalize(uL+V); float th=dot(T,H),an=sqrt(max(0.,1.-th*th)), th2=dot(T,normalize(uL2+V));
   vec3 c=alb*(uLc*d*mix(.12,1.,sh)+uLc2*max(0.,dot(N,uL2)*.6+.4)*z+mix(uGround,uSky,N.z*.5+.5)*mix(.25,1.,z))+(alb*.6+.05)*uLc*sh*pow(an,70.)*.6+(alb+.05)*uLc2*pow(sqrt(max(0.,1.-th2*th2)),50.)*.7;
   gl_FragColor=vec4(c*uGlow,vS.y); }`;
@@ -247,7 +250,10 @@ vec3 ground(vec3 N,vec3 V,float sh){
   vec3 H=normalize(uL+V), T=uK>3.5?normalize(cross(up,vec3(0.,1.,0.))):vec3(1.,0.,0.); float th=dot(T,H); c=c*mix(.5,1.,sh)+uSky*.12+uLc*sh*.05*max(0.,dot(N,uL)+.3)+uLc*sh*pow(sqrt(max(0.,1.-th*th)),uK>3.5?60.:28.)*max(0.,dot(N,uL))*.4;
   return c*mix(uC,vec3(1.),pow(1.-max(dot(N,V),0.),5.))*ao*(.62+.76*s)*(.93+.14*vn(vO.xz*vec2(.12,.5))); }
 void main(){ kept(); vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float sh=shadow(vP,N); vec3 c;
-  if(uK>2.5) c=ground(N,V,sh);
+  if(uK>4.5){                                              // the handles: black japan, baked on in coats. Deep and smooth, it mirrors the window, the room and the cloth, more so where it turns away
+    vec3 W=normalize(N+.035*vec3(vn(vO.xz*.7)-.5,vn(vO.zx*.6+7.)-.5,0.)), R=reflect(-V,W), H=normalize(uL+V); float f=.075+.925*pow(1.-max(dot(W,V),0.),5.), nh=max(dot(W,H),0.);
+    c=uC*(uLc*max(0.,dot(N,uL))*sh+uSky)+f*mix(uBed*2.2+.03,studio(R,.16)*1.25,smoothstep(-.3,.25,R.z))*mix(.5,1.,sh)+uLc*sh*(pow(nh,240.)*.75+pow(nh,26.)*.045)+uLc2*(pow(max(dot(W,normalize(uL2+V)),0.),40.)*.28+pow(1.-max(dot(N,V),0.),3.)*max(0.,dot(N,uL2)+.2)*.4); }
+  else if(uK>2.5) c=ground(N,V,sh);
   else if(uK<.5){                                          // polished steel, with the faint lines the wheel leaves
     float l=vn(vec2(vO.x*.35,vO.y*38.+vO.z*38.))-.5; N=normalize(N+vec3(0.,.6,.8)*l*.045); vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.);
     c=mix(uC,vec3(1.),f)*min(studio(R,.12),vec3(1.3))*mix(.45,.8,sh)*mix(.22,1.,smoothstep(-.1,.95,dot(N,uL)))*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; }

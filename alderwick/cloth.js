@@ -47,7 +47,8 @@ const put = (scene, ...things) => things.forEach(o => scene.add(o.group ?? o));
 //   1 wool, 2 yarn (it runs on into) 3 the loom, down the cloth to 9 the cutting board, where 4 the shears go; beside the board stands 7 the coat on its dummy. 5 the pad stitching and 6 the buttonhole are only thread and needle: the cloth they lie on is the coat's own
 export const AT = [null, [-180, 4, 0], [-85, 4, 0], [0, 0, 0], [0, -60, 0.2], [1480, 1367, -14], [1480, 1367, -14], [1480, 1367, -14], null, [0, -60, 0]];
 // the room each set takes up, with some to spare: once this is out of the picture the set need not be drawn
-const ROOM = [null, [[-62, -14, -10], [62, 14, 10]], [[-40, -7, -7], [36, 7, 7]], [[-60, -38, -13], [90, 31, 13]]];
+const DYE = -122; // where along the way from set 1 to set 2 the raw wool has taken the dye
+const ROOM = [null, [[-62, -14, -10], [84, 14, 10]], [[-68, -8, -7], [36, 8, 7]], [[-60, -38, -13], [90, 31, 13]]];
 const inRoom = (n, cam) => { const o = new THREE.Vector3(...AT[n]), [a, b] = ROOM[n].map(v => new THREE.Vector3(...v).add(o)); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsBox(new THREE.Box3(a, b)); };
 const NEAR = { 1: 2, 6: 5, 8: 6 }; // the chapters whose named parts lie in a close-up, and in which set
 const HANG = [-185, 3, 48]; // for the first picture the finished buttonhole hangs here, above the wool
@@ -55,12 +56,12 @@ const lerpPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.is
 
 // ---------------------------------------------------------------- 1 wool: loose fibres, a comb, a sliver
 function combing() {
-  const scene = new THREE.Scene(), count = 3000, f = fibres(count, {}), dir = new THREE.Object3D();
+  const scene = new THREE.Scene(), count = 3450, f = fibres(count, {}), dir = new THREE.Object3D();
   const pins = solid(new THREE.CylinderGeometry(0.2, 0.05, 11, 14).rotateX(PI / 2).rotateX(PI), { count: 57 }), pts = [];
   for (let r = 0; r < 3; r++) for (let k = 0; k < 19; k++) pts.push([r * 2.1, (k - 9) * 1.05 + (r % 2) * 0.52]);
   const bar = solid(new THREE.BoxGeometry(6.6, 23, 1.5), { colour: [0.5, 0.51, 0.52] }); put(scene, f.mesh, pins, bar);
-  return { scene, S: 34, glow(k) { f.own.uGlow.value = k; }, update(t) {
-    const x = mix(-31, 44, smooth(0, 1, t) * 0.6 + t * 0.4), down = 30 * smooth(0.93, 1, t); f.own.uX.value = x; // once through, the comb drops out of the way
+  return { scene, S: 34, glow(k) { f.own.uGlow.value = k; }, dye(c) { f.own.uDye.value = DYE; f.own.uDyed.value.set(...shade(linear(c.weft[0]), 0.8)); }, update(t) {
+    const x = mix(-31, 44, smooth(0, 1, t) * 0.6 + t * 0.4) + 60 * smooth(0.76, 1, t), down = 40 * smooth(0.84, 1, t); f.own.uX.value = x; // once through, it goes on out of the picture
     pts.forEach(([a, b], i) => { dir.position.set(x + a, b, -1.3 - down); dir.updateMatrix(); pins.setMatrixAt(i, dir.matrix); }); pins.instanceMatrix.needsUpdate = true; bar.position.set(x + 2.1, 0, -7.4 - down); bar.visible = pins.visible = t < 1;
   }, pose: t => lerpPose({ at: [-2, 0.5, 0], yaw: -24, tilt: 48, size: 25, focus: [-4, -3, 1.6], ap: 0.13, light: [-0.86, 0.34, 0.27], ex: 0.8 }, { at: [1, 0, 0], yaw: -30, tilt: 40, size: 19, focus: [1, -2, 1.6], ap: 0.15, light: [-0.78, 0.4, 0.4], ex: 0.9 }, t) };
 }
@@ -68,20 +69,20 @@ function combing() {
 // ---------------------------------------------------------------- 2 yarn: two singles are drawn thin, twisted to the right, then wound round each other to the left
 const SPUN = { x1: 30, join: -9, turn: 0.8 }; // where the finished yarn leaves this set, and how it is twisted there
 function spinning(c) {
-  const scene = new THREE.Scene(), m = 420, Y = new Yarns(2, m, { plies: 1, sides: 22, fuzz: 9000, stray: 0.22, loft: 0.5, fr: 0.032, long: 9, sing: 0, fine: 5, segs: 32, shadowFuzz: true, seed: 8 });
-  [0, 1].forEach(k => Y.look(k, shade(linear(c.weft[0]), k ? 0.8 : 0.68), 0, [0, 0, 1])); Y.len.fill(64); Y.comb(); put(scene, Y);
-  const X0 = -34, X1 = SPUN.x1, R = 1.16, K = SPUN.turn;
+  const scene = new THREE.Scene(), m = 640, Y = new Yarns(2, m, { plies: 1, sides: 22, fuzz: 11500, stray: 0.22, loft: 0.5, fr: 0.032, long: 9, sing: 0, fine: 5, segs: 32, shadowFuzz: true, seed: 8 });
+  [0, 1].forEach(k => Y.look(k, shade(linear(c.weft[0]), k ? 0.8 : 0.68), 0, [0, 0, 1])); Y.len.fill(96); Y.comb(); put(scene, Y);
+  Y.own.uDye.value = DYE; const X0 = -66, X1 = SPUN.x1, R = 1.16, K = SPUN.turn;
   const update = t => {
-    const join = mix(36, SPUN.join, smooth(0.05, 1, t)), tw = mix(0.0, 1.25, smooth(0.02, 0.75, t)); Y.own.uDye.value = AT[2][0] + mix(-42, 60, smooth(0, 0.45, t));
+    const join = mix(36, SPUN.join, smooth(0.05, 1, t)), tw = mix(0.0, 1.25, smooth(0.02, 0.75, t));
     for (const k of [0, 1]) {
       const pts = []; let ph = 0, px = X1;                                               // twist runs in from the right, where the spindle is
       Y.lay(k, (n, u) => {
         const x = mix(X0, X1, u), a = join - x, q = max(0, a) * 0.085, soft = sqrt(q * q + 0.02) - 0.14, an = (x > join ? -(x - join) * K : 0) + k * PI, open = R + min(2.5, soft * 4.2 * (a > 0 ? smooth(0, 5, a) * 0.55 + 0.45 : 0));
         const thick = mix(2.6, 1.24, clamp(smooth(join - 24, join - 3, x) * 0.75 + smooth(0, 0.6, t) * 0.32)); // drawn out: thinner and thinner towards the twist
-        return [x, cos(an) * open, sin(an) * R * (a > 0 ? 1 - smooth(0, 9, a) : 1), thick * (1 + 0.06 * wave(x * 0.6, k * 3 + 1)) * (0.12 + 0.88 * smooth(0, 11, x - X0 - k * 2)), 0.6];
+        return [x, cos(an) * open, sin(an) * R * (a > 0 ? 1 - smooth(0, 9, a) : 1), thick * (1 + 0.06 * wave(x * 0.6, k * 3 + 1)) * (0.05 + 0.95 * smooth(0, 26, x - X0 - k * 3)), 0.6];
       });
       const D = Y.data, o = k * 3 * m * 4;                                                // the twist of a single is tight where it is thin, open where it is still sliver
-      for (let n = 0; n < m; n++) { const r = D[o + m * 4 + n * 4]; ph += tw * min(1.25, 1.35 / r) * (X1 - X0) / m; D[o + n * 4 + 3] = ph; }
+      for (let n = 0; n < m; n++) { const r = D[o + m * 4 + n * 4]; ph += tw * smooth(X0 + 14, X0 + 44, D[o + n * 4]) * min(1.25, 1.35 / r) * (X1 - X0) / m; D[o + n * 4 + 3] = ph; }
     }
   };
   return { scene, S: 34, update, marks: () => [['single', [0.88, 1.03, 0.6]], ['fold', [6.83, 1.72, 0]]], pose: t => lerpPose({ at: [-2, 0, 0], yaw: 8, tilt: 36, size: 24, focus: [0, 0, 1.5], ap: 0.12 }, { at: [2, 0, 0], yaw: -14, tilt: 30, size: 19, focus: [2, -0.6, 1.8], ap: 0.13 }, smooth(0, 1, t)) };
@@ -138,17 +139,28 @@ function weaving(c) {
 
 // ---------------------------------------------------------------- 4 the shears. The cloth, its chalk and the cut are the board's own
 export const LINE = 5.6, CUT = LINE - INLAY * SCALE; // the chalk line, and the cut outside it
-function blade(L, H, up, bed) {                            // the edge runs along x at z = 0 from the screw to the point, the back is a gentle curve, the arm rises to the hand
-  const s = new THREE.Shape(); s.moveTo(-6, 0); s.lineTo(L, 0.25); s.quadraticCurveTo(L * 0.6, H * 0.85, 0, H); s.quadraticCurveTo(-30, H * 1.2, -90, up ? 34 : H); s.lineTo(-330, up ? 120 : H); s.lineTo(-330, up ? 108 : 0); s.lineTo(-90, up ? 24 : 0); s.quadraticCurveTo(-34, up ? 1 : 0, -6, 0); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelOffset: -0.3, bevelSegments: 2, curveSegments: 24 }); g.rotateX(PI / 2); if (!up) g.scale(1, 1, -1); return solid(g, { kind: 3, bed });
+const BOW = [-66, 21, 43]; // the two rings for the hand: how far behind the screw, and how high the lower and the upper one stand
+// a bar forged along a curve, r thick at t: flat above and below, with well rounded edges
+function forged(way, n, r, closed = false) {
+  const M = 24, E = 2.7, g = new THREE.TubeGeometry(way, n, 1, M, closed), P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(), pw = (x, e) => sign(x) * abs(x) ** e;
+  for (let i = 0; i <= n; i++) { const t = i / n, c = way.getPointAt(t % 1 || (closed ? 0 : t)), a = r(t), b = a * 0.8; for (let j = 0; j <= M; j++) { const k = i * (M + 1) + j; v.fromBufferAttribute(N, k); const h = hypot(v.x, v.z) || 1e-6, u = pw(h, 2 / E) * a / h, m = pw(h, 2 - 2 / E) / a / h;
+    P.setXYZ(k, c.x + v.x * u, c.y + pw(v.y, 2 / E) * b, c.z + v.z * u); v.set(v.x * m, pw(v.y, 2 - 2 / E) / b, v.z * m).normalize(); N.setXYZ(k, v.x, v.y, v.z); } }
+  return g;
+}
+function blade(L, H, up, bed) {                            // the edge runs along x at z = 0 from the screw to the point, the back is a gentle curve. As in life the blades cross at the screw: the upper one ends in the lower ring
+  const g_ = new THREE.Group(), hi = BOW[up ? 1 : 2], s = new THREE.Shape(); s.moveTo(-6, 0); s.lineTo(L, 0.25); s.quadraticCurveTo(L * 0.6, H * 0.85, 0, H); if (up) { s.bezierCurveTo(-7, H * 1.02, -9, 6.2, -14, 6); s.lineTo(-20, 6.4); s.lineTo(-20, 3); s.quadraticCurveTo(-11, 2.2, -6, 0); } else { s.quadraticCurveTo(-7, H, -13, 0.2); s.lineTo(-17, -2); s.lineTo(-15.6, -4); s.quadraticCurveTo(-11, -1.2, -6, 0); } s.closePath(); // each narrows to a tang, and the tang goes into the handle
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelOffset: -0.3, bevelSegments: 2, curveSegments: 24 }); g.rotateX(PI / 2); if (!up) g.scale(1, 1, -1); g_.add(solid(g, { kind: 3, bed }));
+  const enamel = { kind: 5, colour: [0.012, 0.012, 0.014], bed }, [bx] = BOW, arm = new THREE.CatmullRomCurve3((up ? [[-13, 0, 4.2], [-22, 0, 5.2], [-36, 0, 10], [bx + 15.5, 0, hi - 2]] : [[-12, 0.4, 0.6], [-20, 1.3, 7], [-34, 0.8, 23], [bx + 15.5, 0, hi - 2]]).map(p => new THREE.Vector3(...p))), cap = arm.getPoint(0), ring = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(bx + 16 * cos(i / 24 * TAU), 0, hi + 8.6 * sin(i / 24 * TAU) + 1.6 * cos(i / 24 * TAU))), true);
+  g_.add(solid(forged(arm, 40, t => 2.05 - 0.3 * sin(t * PI)), enamel), solid(new THREE.SphereGeometry(2, 28, 20).scale(1.15, 0.8, 1).translate(cap.x, cap.y, cap.z), enamel), solid(forged(ring, 96, t => 2.1 + 0.35 * cos(t * TAU), true), enamel)); return g_;
 }
 function cutting(c) {
   const bed = linear(c.warp[0]).map((x, i) => (x + linear(c.weft[0])[i]) / 2), scene = new THREE.Scene(), top = blade(46, 8.5, true, bed), low = blade(45, 2.4, false, bed), shears = new THREE.Group();
   const screw = solid(new THREE.CylinderGeometry(1.7, 1.9, 0.7, 40), { kind: 4, bed }), slot = solid(new THREE.BoxGeometry(3, 0.1, 0.36), { kind: 1, colour: [0.02, 0.02, 0.022] }); screw.position.set(-3, -1.2, 4.6); slot.position.set(-3, -1.56, 4.6); slot.rotation.y = 0.5; top.add(screw, slot); shears.add(top, low); put(scene, shears);
-  const at = t => (t < 0.36 ? -75 : mix(-75, -4, smooth(0.36, 0.9, t) * 0.4 + clamp((t - 0.36) / 0.54) * 0.6) + 330 * smooth(0.9, 1.5, t)); // where the screw is: along the hem, and then on out of the picture
+  // where the screw is. They come in from the left with the points first, go along the hem, and leave by the right with the rings last. t -1 to 0: on their way, 0 to 1: through the picture, 1 to 2: gone. Never in the picture when they are taken away
+  const at = t => (t < 0 ? -112 - 420 * t * t : t > 1 ? 172 + 200 * (t - 1) + 700 * (t - 1) ** 2 : mix(-112, 172, t * 0.72 + smooth(0, 1, t) * 0.28));
   return { scene, S: 33, at, update(t) {
-    const x = at(t), a = mix(3, 9, 0.5 + 0.5 * cos((t - 0.36) / 0.54 * TAU * 4)) * RAD; shears.position.set(x, CUT, 0); top.position.set(0, -0.32, 0.35); top.rotation.y = -a; low.position.set(0, 0.32, -1.7); low.rotation.y = a * 0.12;
-  }, pose: t => lerpPose({ at: [-2, 3.5, 0], yaw: 14, tilt: 38, size: 56, focus: [-2, 3, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, { at: [1, 2.5, 0], yaw: 18, tilt: 36, size: 58, focus: [1, 2, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, smooth(0.3, 0.9, t)) };
+    const x = at(t), a = mix(3, 9, 0.5 + 0.5 * cos(clamp(t) * TAU * 3.5)) * RAD; shears.position.set(x, CUT, 0); top.position.set(0, -0.32, 0.35); top.rotation.y = -a; low.position.set(0, 0.32, -1.7); low.rotation.y = a * 0.12;
+  }, pose: t => lerpPose({ at: [-2, 3.5, 0], yaw: 14, tilt: 38, size: 56, focus: [-2, 3, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, { at: [1, 2.5, 0], yaw: 18, tilt: 36, size: 58, focus: [1, 2, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, smooth(0, 1, t)) };
 }
 
 // ---------------------------------------------------------------- the hand: one thread, from the last stitch to the eye of the needle
@@ -163,7 +175,7 @@ function thread(N, tail, P, tip, dir) {
 // ---------------------------------------------------------------- 5 the canvas is pad stitched to the lapel. The stitches are drawn on the canvas (PADS in jacket.js); here the hand makes the next few
 const PAD = { row: 4, from: -8, count: 4 }; // the row in work, its first stitch here, and how many of them the film shows
 function padding(c, coat) {
-  const scene = new THREE.Scene(), silk = linear(c.silk), tail = strand(silk, 260, 0.3), N = needle(17, 0.3), cm = n => (n + 0.5 - 0.5 * mod(PAD.row, 2)) * 0.95, din = (PAD.row + 0.5) * 0.75; put(scene, tail, N);
+  const scene = new THREE.Scene(), silk = linear(c.silk), tail = strand(silk, 260, 0.3), N = needle(17, 0.3), cm = n => (n + 0.5 - 0.5 * mod(PAD.row, 2)) * 0.95, din = (PAD.row + 0.5) * 0.75, loose = new THREE.Group(); loose.add(tail.group ?? tail, N); put(scene, loose);
   const pin = (l, d, h = 0) => { const [p, n] = coat.pin(l, d); return add(p, n, h); }, A = [], B = []; for (let n = 0; n <= PAD.count + 1; n++) { const l = cm(PAD.from + n); A.push([pin(l - 0.318, din + 0.088, 0.16), pin(l - 0.318, din + 0.088, -0.5)]); B.push([pin(l + 0.318, din - 0.088, 0.16), pin(l + 0.318, din - 0.088, -0.5)]); }
   const mid = pin(cm(PAD.from + PAD.count / 2), din), up = coat.pin(cm(PAD.from + 2), din)[1], centre = t => add(m3(A[0][0], A[PAD.count][0], t), [0, 0, 0]), row = pin(cm(PAD.from - 3), din + 1.5); let was = '';
   const update = t => {
@@ -175,7 +187,7 @@ function padding(c, coat) {
     for (const o of N.children) o.material.uniforms.uUnder.value.set(...(f > 0.06 && f < 0.56 ? [y0 + AT[5][1], y1 + AT[5][1]] : [1e6, 1e6]));
     thread(N, tail, eye => { const s0 = add(m3(a[0], eye, 0.3), up, 1.5), s1 = add(m3(a[0], eye, 0.7), up, 0.7), over = add(m3(a[0], b[0], 0.5), up, 0.22 + 2.6 * (1 - snug) * sewn); return [a[1], a[0], m3(s0, over, sewn), m3(s1, b[0], sewn), m3(m3(s1, eye, 0.25), b[1], sewn), m3(m3(s1, eye, 0.4), a1[1], sewn), m3(m3(s1, eye, 0.6), a1[0], sewn), m3(m3(s1, eye, 0.8), add(m3(a1[0], eye, 0.5), up, 1.2 * (1 - snug) + 1.6), sewn)]; }, tip, dir);
   };
-  return { scene, S: 34, update, done: t => (11 - PAD.row) * 40 + PAD.from + floor(clamp(t) * PAD.count - 1e-6 + 0.0001) + 20, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from - 1), din + 0.75)], ['hair', row]],
+  return { scene, S: 34, update, leave: away(loose), done: t => (11 - PAD.row) * 40 + PAD.from + floor(clamp(t) * PAD.count - 1e-6 + 0.0001) + 20, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from - 1), din + 0.75)], ['hair', row]],
     pose: t => { const p = add(centre(t * 0.8 + 0.1), LITE ? [9, 0, 0] : [16, 0, 0]); return { at: p, yaw: mix(24, 14, t), tilt: 38, size: LITE ? 52 : 45, focus: p, ap: 0.03, ex: 1.25 }; } };
 }
 const out_ = N => new THREE.Vector3(1, 0, 0).applyQuaternion(N.quaternion).toArray();
@@ -191,6 +203,8 @@ function slit(x0, eye, rad, gap, y0) {
 const along = (L, s) => { let i = 1; while (i < L.length - 1 && L[i][4] < s) i++; const a = L[i - 1], b = L[i], t = clamp((s - a[4]) / (b[4] - a[4] || 1)); return a.map((x, q) => mix(x, b[q], t)); };
 // one buttonhole stitch as points: out of the cloth, flat over the cord, a tight purl at the slit. Nothing of it stands higher than a millimetre
 export const purl = ([x, y, nx, ny], wide) => { const tx = -ny, ty = nx; return [[wide, -0.5, 0], [wide - 0.05, 0.02, 0], [wide - 0.35, 0.24, 0], [wide * 0.55, 0.36, 0], [0.5, 0.44, -0.02], [0.08, 0.26, -0.12], [-0.1, -0.06, 0], [0.04, 0.04, 0.22], [0.3, 0.52, 0.3], [0.2, 0.74, 0.24], [-0.06, 0.52, 0.2], [-0.16, 0.12, 0.3]].map(([o, h, t]) => [x + nx * o + tx * t, y + ny * o + ty * t, h]); };
+// a needle and its thread come from outside the picture and go back there. u 0: at work, 1: away
+const away = o => u => { o.visible = u < 1; o.position.set(260 * u, -165 * u, 14 * sin(u * PI)); };
 function buttonhole(c, coat) {
   const scene = new THREE.Scene(), Y0 = 0.5, X0 = -13, EYE = 4.15, silk = linear(c.silk), L = slit(X0, EYE, 1.3, 0.2, Y0), total = L.at(-1)[4], n = floor(total / 0.55), R0 = 0.265;
   const S = new Yarns(n + 5, 40, { plies: 3, sides: 8, fine: 13, sing: 0.5, fuzz: 1200, stray: 0.4, loft: 0.3, fr: 0.009, long: 1.5, segs: 7 }), gimp = new Yarns(1, 300, { plies: 3, sides: 10, fine: 9, sing: 0.4 }), tail = strand(silk, 260, 0.25), N = needle(17, 0.3), loose = new THREE.Group(); loose.add(tail.group, N); put(scene, S, gimp, loose);
@@ -204,13 +218,11 @@ function buttonhole(c, coat) {
     for (let k = 0; k < 5; k++) { if (bar <= k) { S.hide(n + k); continue; } const x = X0 - 0.9 + k * 0.46, R = spline([[x, Y0 - 2.4, -0.5], [x, Y0 - 2.3, 0.1], [x, Y0 - 1.2, 0.74], [x, Y0 + 1.2, 0.74], [x, Y0 + 2.3, 0.1], [x, Y0 + 2.4, -0.5]], 40); S.lay(n + k, j => [...R[j], R0, 0.6], -2.8, k); }
     // the needle rises and falls once for every stitch, then it is laid down on the cloth
     const i = clamp(floor(at), 0, n - 1), q = m3(Q[i], Q[min(i + 1, n - 1)], at % 1), end = [X0 + 0.9, Y0 + 2.3, 0.1], go = 0.5 - 0.5 * cos(at * TAU / 2), from = m3([q[0], q[1], 0.4], end, smooth(0.8, 0.85, t));
-    const tip = m3([q[0] + 5 + go * 2.5, q[1] - 5 - go * 2, 3.4 + go * 3], [6.5, -10.5, 0.42], lie), dir = m3([0.62, -0.72, 0.3], [0.97, -0.2, 0], lie); tip[2] += 3 * sin(lie * PI); N.visible = t > 0.05; if (t <= 0.05) { tail.hide(0); return; }
+    const tip = m3([q[0] + 5 + go * 2.5, q[1] - 5 - go * 2, 3.4 + go * 3], [6.5, -10.5, 0.42], lie), dir = m3([0.62, -0.72, 0.3], [0.97, -0.2, 0], lie); tip[2] += 3 * sin(lie * PI); 
     thread(N, tail, eye => { const w = 1.4 * (1 - lie); return [add(from, [0, 0, -0.7]), from, add(m3(m3(from, eye, 0.33), [X0 - 4.5, Y0 - 1, 0.3], lie), [0, -w, w]), add(m3(m3(from, eye, 0.66), [X0 - 3.4, Y0 - 6.4, 0.3], lie), [0, -w, w * 0.6])]; }, tip, dir);
     if (!S.combed) { S.len.fill(5); S.comb(); S.combed = true; }
   };
-  // when the camera draws back the thread is cut and the needle takes it out of the picture
-  const leave = u => { loose.visible = u < 1; loose.position.set(110 * u, -70 * u, 14 * sin(u * PI)); }; // u 0 to 1
-  return { scene, S: 36, update, leave, keep(k) { for (const o of [S, gimp]) o.own.uKeep.value.x = k; scene.visible = k > 0; }, marks: () => [['silk', [-4, Y0 + 1.6, 0.4]], ['pricking', coat.pin(...coat.edge)[0]]], hero: { at: [2.5, 0.5, 0], yaw: 3, tilt: 36, size: 44, focus: [2.5, 0.5, 0.3], ap: 0.03, ex: 1.2 },
+  return { scene, S: 36, update, leave: away(loose), keep(k) { for (const o of [S, gimp]) o.own.uKeep.value.x = k; scene.visible = k > 0; }, marks: () => [['silk', [-4, Y0 + 1.6, 0.4]], ['pricking', coat.pin(...coat.edge)[0]]], hero: { at: [2.5, 0.5, 0], yaw: 3, tilt: 36, size: 44, focus: [2.5, 0.5, 0.3], ap: 0.03, ex: 1.2 },
     pose: t => lerpPose({ at: [0, -0.5, 0], yaw: -8, tilt: 38, size: 42, focus: [0, -0.5, 0.3], ap: 0.03, ex: 1.2 }, { at: [2.5, -1, 0], yaw: 3, tilt: 34, size: 45, focus: [2.5, -1, 0.3], ap: 0.03, ex: 1.2 }, smooth(0.05, 1, t)) };
 }
 
@@ -239,7 +251,7 @@ void main(){
 export const LEGS = [
   [0, 0.32, 'coat to buttonhole'], [0.32, 0.64, 'through the buttonhole'], [0.64, 1, 'wool to yarn'],
   [1, 1.36, 'yarn to loom'], [1.36, 1.72, 'down the cloth'], [1.72, 2, 'back to the board'],
-  [2, 3, 'pattern'], [3, 3.36, 'down to the chalk'], [3.36, 3.7, 'shears'], [3.7, 4, 'pieces apart'],
+  [2, 3, 'pattern'], [3, 3.3, 'down to the chalk'], [3.3, 3.76, 'shears'], [3.76, 4, 'pieces apart'],
   [4, 5, 'to the dummy'], [5, 5.56, 'layers close, down to the lapel'], [5.56, 6, 'pad stitches'],
   [6, 7, 'back, the coat comes together'], [7, 7.42, 'sleeves and collar'], [7.42, 7.7, 'down to the buttonhole'], [7.7, 8, 'buttonhole'], [8, 9, 'back to the coat'],
 ];
@@ -248,8 +260,8 @@ const look = ({ yaw, tilt }) => { const y = yaw * RAD, t = tilt * RAD; return { 
 
 export class Cloth {
   #r; #c; #p = 0; #raf = 0; #run = 0; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
-  constructor(canvas, { quality = 'auto' } = {}) {
-    this.#c = canvas; this.#r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }); this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
+  constructor(canvas, { quality = 'auto', renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }) } = {}) { // another renderer only in the tests
+    this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
     const dpr = devicePixelRatio || 1; this.#cap = this.#ratio = quality === 'low' ? 1 : Math.min(dpr, quality === 'high' ? 2 : LITE ? 1.75 : 1.5); this.#fast = Math.min(this.#cap, LITE ? 1 : 0.9);
     this.cam = new THREE.PerspectiveCamera(24, 1, 2, 400); this.sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 140);
     const M = LITE ? 1024 : 1536; this.map = new THREE.WebGLRenderTarget(M, M, { depthTexture: new THREE.DepthTexture(M, M, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.world = new THREE.Scene();
@@ -263,7 +275,7 @@ export class Cloth {
   // the rest of the world is built and compiled while nobody waits for it
   #warm() { const run = ++this.#run; const at = [0.5, 0.8, 1.3, 1.6, 1.9, 2.5, 3.5, 4.6, 5.7, 6.6, 7.8]; let n = 0; const next = () => { if (this.#dead || run !== this.#run) return; if (n >= at.length) { this.#sweep(); return; } this.#shoot(at[n], 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1]); n++; setTimeout(() => (window.requestIdleCallback ?? setTimeout)(next), 60); }; (window.requestIdleCallback ?? setTimeout)(next); }
   #spec() { const { weave, colour, weight } = this.#cloth; return { over: WEAVES[weave], ...colour, r: 0.43 * (0.9 + (weight - 280) / 1200) }; }
-  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } return s; }
+  #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } if (n === 1) s.dye(this.#spec()); return s; }
   #drop() { this.map.shot = ''; for (const k in this.#s) { if (k === '1') continue; this.world.remove(this.#s[k].scene); this.#old.push(this.#s[k]); delete this.#s[k]; } }
   #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
   #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; this.#pace(t); this.draw(); }); }
@@ -311,23 +323,23 @@ export class Cloth {
     }
     else if (p < 3) { const f = p - 2; q = this.#fly(table('cloth'), table('pattern'), S(0.03, 0.42, f)); laid = { lay: clamp((f - 0.08) / 0.5), chalk: S(0.54, 0.92, f) }; }
     else if (p < 4) {
-      const f = p - 3, t = 0.36 + 0.54 * clamp((f - 0.34) / 0.36) + 0.7 * clamp((f - 0.7) / 0.16); laid = { lay: 1, chalk: 1, lift: S(0.02, 0.24, f), cut: f > 0.86, part: S(0.8, 1, f) };
-      if (f < 0.36) q = this.#fly(table('pattern'), this.#stand(4, t), S(0.08, 0.36, f)); else if (f < 0.7) { q = this.#stand(4, t); table('pattern'); } else q = this.#fly(this.#stand(4, 1), table('apart'), S(0.7, 0.97, f));
-      if (f > 0.3 && f <= 0.86) { on.add(run(4, t)); laid.shear = ORIGIN[0] + (this.#set(4).at(t) + 5) / SCALE; }
+      const f = p - 3, t = f < 0.3 ? max(-1, (f - 0.3) / 0.08) : f < 0.76 ? (f - 0.3) / 0.46 : 1 + (f - 0.76) / 0.1; laid = { lay: 1, chalk: 1, lift: S(0.02, 0.24, f), cut: f > 0.86, part: S(0.84, 1, f) };
+      if (f < 0.36) q = this.#fly(table('pattern'), this.#stand(4, 0), S(0.06, 0.3, f)); else if (f < 0.76) { q = this.#stand(4, t); table('pattern'); } else q = this.#fly(this.#stand(4, 1), table('apart'), S(0.76, 0.985, f));
+      if (f > 0.22 && f <= 0.86) { on.add(run(4, t)); laid.shear = ORIGIN[0] + (this.#set(4).at(t) + 5) / SCALE; laid.gape = 1 - S(0.77, 0.86, f); }
     }
     else if (p < 5) { const f = p - 4; laid = { lay: 1, chalk: 1, lift: 1, cut: true, part: 1 }; const k = S(0.24, 0.74, f); q = this.#fly(this.#fly(table('apart'), table('leave'), S(0.02, 0.42, f)), coat('layers'), k); q.size *= 1 + 0.22 * sin(k * PI); if (f > 0.93) on.delete(9); if (f < 0.12) on.delete(7); worn = { layers: S(0.44, 0.84, f) }; }
-    else if (p < 6) { const f = p - 5, t = clamp((f - 0.5) / 0.46); worn = { layers: 1 - S(0.03, 0.34, f), pads: this.#set(5).done(t) }; q = this.#fly(coat('layers'), this.#stand(5, t), S(0.24, 0.56, f)); if (f > 0.34) on.add(run(5, t)); }
-    else if (p < 7) { const f = p - 6; worn = { make: 0, pieces: clamp((f - 0.24) / 0.74), pads: this.#set(5).done(1) + 400 * S(0.08, 0.5, f) }; q = this.#fly(this.#stand(5, 1), coat('baste'), S(0.03, 0.5, f)); if (f < 0.06) on.add(run(5, 1)); }
-    else if (p < 8) { const f = p - 7, t = clamp((f - 0.62) / 0.35); worn = { make: clamp((f - 0.02) / 0.46), slit: S(0.44, 0.52, f), pricked: mix(30, -99, S(0.42, 0.62, f)) }; q = this.#fly(this.#fly(coat('baste'), coat('making'), S(0.02, 0.3, f)), this.#stand(6, t), S(0.42, 0.7, f)); gone = 0; if (f > 0.55) on.add(run(6, t)); }
+    else if (p < 6) { const f = p - 5, t = clamp((f - 0.5) / 0.46); worn = { layers: 1 - S(0.03, 0.34, f), pads: this.#set(5).done(t) }; q = this.#fly(coat('layers'), this.#stand(5, t), S(0.24, 0.56, f)); if (f > 0.34) { on.add(run(5, t)); this.#set(5).leave(1 - S(0.41, 0.54, f)); } }
+    else if (p < 7) { const f = p - 6; worn = { make: 0, pieces: clamp((f - 0.24) / 0.74), pads: this.#set(5).done(1) + 400 * S(0.08, 0.5, f) }; q = this.#fly(this.#stand(5, 1), coat('baste'), S(0.03, 0.5, f)); if (f < 0.3) { on.add(run(5, 1)); this.#set(5).leave(S(0.01, 0.3, f)); } }
+    else if (p < 8) { const f = p - 7, t = clamp((f - 0.62) / 0.35); worn = { make: clamp((f - 0.02) / 0.46), slit: S(0.44, 0.52, f), pricked: mix(30, -99, S(0.42, 0.62, f)) }; q = this.#fly(this.#fly(coat('baste'), coat('making'), S(0.02, 0.3, f)), this.#stand(6, t), S(0.42, 0.7, f)); gone = 1 - S(0.55, 0.67, f); if (f > 0.55) on.add(run(6, t)); }
     else { const f = p - 8; q = this.#fly(this.#stand(6, 1), coat('house'), S(0.02, 0.96, f) * 0.6 + clamp((f - 0.02) / 0.94) * 0.4); gone = S(0, 0.42, f); if (q.size < 170) on.add(run(6, 1)); }
     if (p < 0.32 && q.size > 170) on.delete(6);
     const size = q.size;
-    const sewn = on.has(6) ? 1 - S(90, 165, size) : 0, through = over && p >= 0.32; // far away the stitches are drawn on the coat, close by they are thread: of each point one of the two
+    const sewn = on.has(6) ? 1 - S(90, 165, size) : 0, through = over && p >= 0.44; // far away the stitches are drawn on the coat, close by they are thread: of each point one of the two
     if (on.has(6)) { const h = this.#set(6); h.scene.position.set(...(over ? HANG : AT[6])); h.keep(sewn); h.leave(gone); }
     if (on.has(7)) { const c = this.#set(7); c.stage(worn.make === undefined ? { ...worn, sewn: 1 - sewn } : worn, { near: through, asp }); c.dim(dim); }
     laid.fine = p > 2.42; // the weave takes its true size while the whole length is in view and no yarn can be told
     if (on.has(9)) this.#set(9).stage(laid);
-    q.S = 36 * max(1, size / min(1, asp) * max(1, asp * 0.9) / 69);
+    q.S = 36 * max(1, size / min(1, asp) * max(1, asp * 0.9) / 69 * (on.has(7) && !through ? 1 + 0.8 * smooth(400, 150, size) : 1)); // the shadows reach past the picture on every side: at the end of the map they would stop dead
     for (const k in this.#s) this.#s[k].scene.visible = on.has(+k);
     if (typeof this.#view === 'object') { const v = this.#view, o = AT[v.set ?? 7], put = k => (v[k] ? { [k]: v[k].map((x, i) => x + o[i]) } : {}); q = { ...q, ...v, ...('yaw' in v ? look(v) : {}), ...put('at'), ...put('focus') }; }
     this.#take(this.world, q, p, W, H, target, place);
@@ -356,7 +368,7 @@ export class Cloth {
   }
   set(part) { // { weave, colour, weight } in any mix, or the id of a cloth in data.mjs
     const c = typeof part === 'string' ? CLOTHS.find(x => x.id === part) : part; const { weave, colour, weight } = { ...this.#cloth, ...c }; if (JSON.stringify([weave, colour, weight]) === JSON.stringify([this.#cloth.weave, this.#cloth.colour, this.#cloth.weight])) return this;
-    this.#cloth = { weave, colour, weight }; this.#drop(); this.#ask(); this.#warm(); return this;
+    this.#cloth = { weave, colour, weight }; this.#s[1]?.dye(this.#spec()); this.#drop(); this.#ask(); this.#warm(); return this;
   }
   making(p) { p = clamp(+p || 0, 0, 9); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
   view(v = 'auto') { this.#view = v; this.#ask(); return this; }
