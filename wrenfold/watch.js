@@ -5,7 +5,7 @@ import { WATCH, FIRST } from './data.mjs';
 import { TAU, clamp, mix, smooth, disc, bar, join, cut, both, outline, ring, slab, turned, blade, mirror, teeth, windows, escape, TRAIN, MESH, angles, WINDING, MOTION, motion, CLUB, SWING, FORK, PIN, PINR, JEWELS, PHASE, escapement, untilRest, lug, BAR, flankAt } from './shapes.js';
 
 const { sin, cos, PI, abs, exp, floor, sign, pow, hypot, max, min } = Math;
-const STEEL = 0xc8c9c9, SILVER = 0xb3b1ab, BRASS = 0xd9a650, GOLD = 0xe6b566, BLUE = 0x14307f, RUBY = 0xb3062f, INK = 0xe6d3a6;
+const STEEL = 0xc8c9c9, SILVER = 0xb3b1ab, BRASS = 0xdcb060, GOLD = 0xe6b566, BLUE = 0x14307f, RUBY = 0xb3062f, INK = 0xe6d3a6;
 export const LOOKS = {
   dial: { silver: [0xcfd0ce, 0x141d38], midnight: [0x122457, 0xeef1f4], green: [0x0d3a2c, 0xeff1ea] }, // the dial, and what is printed on it
   hands: { blue: BLUE, steel: 0xe4e8ea }, metal: { steel: STEEL, gold: GOLD }, marks: { figures: 1, batons: 1 },
@@ -37,26 +37,38 @@ float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
 float hide(vec2 p){ return n2(p*3.2)*.6+n2(p*8.)*.4; }
 // scratches along g: the reflection spreads across them. s is the coordinate over the scratches, a how strong
-void brush(vec3 g, float s, float a, inout vec3 nrm, inout float ro){
+float brush(vec3 g, float s, float a, inout vec3 nrm, inout float ro){
   vec3 G=normalize(normalMatrix*g), V=normalize(vViewPosition), across=normalize(cross(G,nrm)); vec3 b=normalize(V-G*dot(V,G)); if(dot(b,nrm)<0.) b=-b;
   float w=fwidth(s), k=(n1(s)-.5)*clamp(1.-w*1.2,0.,1.)+(n1(s*.31)-.5)*clamp(1.-w*.4,0.,1.);
-  nrm=normalize(mix(nrm,b,a)+across*k*.07); ro=clamp(ro+k*.08,.05,1.);
+  nrm=normalize(mix(nrm,b,a)+across*k*.07); ro=clamp(ro+k*.12,.05,1.); return k;
 }`;
+// no metal is quite even: a cloth leaves soft clouds in a polish, and light spreads a little more there than beside them. Blue oxide turns violet when seen from the side
+const WEAR = `if(metalness>.95){ vec2 q=vP.xy+vP.z*vec2(.73,-.41); float a=n2(q*.9), b=n2(q*vec2(5.,6.)+3.);
+  roughnessFactor=clamp(roughnessFactor*(.8+.4*a)+.06*smoothstep(.45,.95,a*.6+b*.4),.04,1.); normal=normalize(normal+normalMatrix*vec3(a-.5,b-.5,0.)*.006);
+  float e=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); diffuseColor.r+=max(0.,diffuseColor.b-diffuseColor.r)*e*e*.5; }`;
 const WORK = {
   polished: '',
-  sunray: `if(abs(vN0.z)>.9){ vec2 d=vP.xy-uMid; brush(vec3(normalize(d+1e-4),0.),atan(d.y,d.x)*110.,.5,normal,roughnessFactor); }`,
+  sunray: `if(abs(vN0.z)>.9){ vec2 d=vP.xy-uMid; brush(vec3(normalize(d+1e-4),0.),atan(d.y,d.x)*150.,.5,normal,roughnessFactor); }`,
   stripes: `if(vN0.z>.9){ vec2 u=vec2(.83,.56); float t=dot(vP.xy,u)/2.1, f=fract(t)-.5; vec2 arc=vec2(-u.y,u.x); float s=dot(vP.xy,arc)+f*f*2.6;
     normal=normalize(normal+normalize(normalMatrix*vec3(u,0.))*(f*.2*smoothstep(.5,.4,abs(f))+(n1(s*16.)-.5)*.05*clamp(1.-fwidth(s)*14.,0.,1.))); diffuseColor.rgb*=mix(.7,1.06,f+.5); }`,
-  turned: `{ vec2 d=vP.xy-uMid; float r=length(d); brush(normalize(vec3(-d.y,d.x,1e-4)),abs(vN0.z)>.5?r*22.:vP.z*22.,.45,normal,roughnessFactor); }`,
+  turned: `{ vec2 d=vP.xy-uMid; float r=length(d); diffuseColor.rgb*=1.+.28*brush(normalize(vec3(-d.y,d.x,1e-4)),abs(vN0.z)>.5?r*22.:vP.z*22.,.45,normal,roughnessFactor); }`,
   perlage: `if(vN0.z>.9){ vec2 q=vP.xy/.8, best=vec2(0.); float top=-1.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 c=floor(q)+vec2(i,j); vec2 m=c+.5+vec2(mod(c.y,2.)*.5-.25,0.); vec2 d=q-m;
     float o=c.x+c.y*40.+4000.; if(length(d)<.74&&o>top){ top=o; best=d; } } float r=length(best); brush(vec3(normalize(vec2(-best.y,best.x)+1e-4),0.),r*14.,.13,normal,roughnessFactor); diffuseColor.rgb*=.74+.26*smoothstep(.76,.6,r); }`,
   frosted: `{ float w=clamp(1.-fwidth(vP.x)*7.,0.,1.); vec2 g=vec2(n2(vP.xy*9.)-.5,n2(vP.yx*9.+7.)-.5); normal=normalize(normal+normalMatrix*vec3(g*.09*w,0.)); }`,
+  // small steel parts are drawn over a stone in one direction
+  grain: `if(abs(vN0.z)>.9){ float s=vP.y*34.+n1(vP.x*.8)*1.2; diffuseColor.rgb*=1.+.2*brush(vec3(1.,0.,0.),s,.4,normal,roughnessFactor); }`,
+  // a ruby is lit from within: what enters at the top comes back from the sloping underside, redder the longer its way
+  ruby: `{ vec3 V=normalize(vViewPosition), T=refract(-V,normal,.568), up=normalize(normalMatrix*vec3(0.,0.,1.)), side=normalize(normalMatrix*vec3(vP.xy+1e-4,0.)), light=vec3(0.);
+    #ifdef ENVMAP_TYPE_CUBE_UV
+    for(int i=0;i<2;i++){ vec3 u=normalize(up+side*(i==0?-.34:.62)), o=reflect(T,u); light+=min(textureCubeUV(envMap,envMapRotation*inverseTransformDirection(normalize(o+normal*.35),viewMatrix),.16).rgb,vec3(1.7))*(i==0?.6:.4); }
+    #endif
+    float way=1.+1.3*(1.-abs(dot(T,up)))+.5*n2(vP.xy*2.3); totalEmissiveRadiance=(light*.62+.03)*pow(vec3(.8,.03,.085),vec3(way)); diffuseColor.rgb*=.4; }`,
   // brushed lengthways: the lugs
-  satin: `{ bool side=abs(vN0.x)>.8; brush(side?vec3(0.,1.,0.):normalize(cross(vN0,vec3(1.,0.,0.))+1e-4),side?vP.z*20.:vP.x*20.,.45,normal,roughnessFactor); }`,
+  satin: `{ bool side=abs(vN0.x)>.8; diffuseColor.rgb*=1.+.14*brush(side?vec3(0.,1.,0.):normalize(cross(vN0,vec3(1.,0.,0.))+1e-4),side?vP.z*20.:vP.x*20.,.45,normal,roughnessFactor); }`,
   // calf: darker towards the edge, pressed in along the stitches, a hole wherever the thread goes through, and the cut edge painted. vStrap: how far along in millimetres, and where the stitches end
   leather: `{ float x=abs(vP.x), h=mix(9.85,8.4,smoothstep(0.,54.4,vStrap.x)), e=x-h+1.25, k=exp(-pow(e/.27,2.)), q=(fract((vStrap.x-3.4)/1.55)-.5)*1.55, w=fwidth(x)+fwidth(vStrap.x);
     float hole=smoothstep(.24+w,.15,length(vec2(e,q*.8)))*step(2.6,vStrap.x)*step(vStrap.x,vStrap.y), paint=smoothstep(h-.34-w,h-.3,x);
-    diffuseColor.rgb*=mix(.6,1.,smoothstep(h-.3,h-1.1,x))*(1.-.38*k)*(1.-.9*hole); diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*.16,paint); roughnessFactor=mix(roughnessFactor*.8,.34,paint);
+    diffuseColor.rgb*=mix(.6,1.,smoothstep(h-.3,h-1.1,x))*(1.-.38*k)*(1.-.9*hole); diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*.16,paint); { float w2=clamp(1.-w*9.,0.,1.), po=n2(vec2(vP.x,vStrap.x)*9.)*n2(vec2(vP.x,vStrap.x)*17.+5.); diffuseColor.rgb*=mix(1.,.72+.75*po,w2); } diffuseColor.rgb*=.86+.28*n2(vec2(vP.x*.16,vStrap.x*.11)+3.); roughnessFactor=mix(roughnessFactor*(.66+.3*n2(vec2(vP.x,vStrap.x)*.5)),.34,paint);
     normal=normalize(mix(normal,normalize(vNormal)*faceDirection,paint)+normalMatrix*vec3(sign(vP.x)*(e*1.5*k-.5*exp(-pow((x-h+.36)/.07,2.))),0.,0.)); }`,
 };
 
@@ -77,19 +89,36 @@ const LATER = ['plate', 'barrel', 'centre', 'third', 'fourth', 'escape', 'trainB
 const points = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };
 
 // the lens: what is out of focus gets spread, by its distance from the plane of focus. One pass over the finished picture
-const LENS = `varying vec2 vU; uniform sampler2D tC; uniform sampler2D tD; uniform vec4 uK; uniform vec2 uPart; uniform vec2 uPx; uniform float uMost;
-float soft(vec2 u, out float z){ float d=texture2D(tD,u).x; z=uK.x*uK.y/(uK.y-d*(uK.y-uK.x)); return min(uMost,uK.w*abs(z-uK.z)/z); }
+// first, at half the size: how little light gets into a corner (red), what is bright enough to flare (green) and how blurred a point is (blue). Its mipmaps do the spreading
+const DEPTH = `varying vec2 vU; uniform sampler2D tC; uniform sampler2D tD; uniform vec4 uK; uniform vec2 uPart; uniform vec2 uPx; uniform float uMost;
+float deep(vec2 u){ return uK.x*uK.y/(uK.y-texture2D(tD,u).x*(uK.y-uK.x)); }
+float soft(vec2 u, out float z){ z=deep(u); return min(uMost,uK.w*abs(z-uK.z)/z); }`;
+const CORNERS = DEPTH + `uniform vec4 uTan; uniform float uReach;
+vec3 spot(vec2 u){ u=(floor(u/uPx)+.5)*uPx; float z=deep(u); return vec3((u/uPart*2.-1.-uTan.zw)*uTan.xy*z,-z); }
+void main(){ vec2 u=vU*uPart, edge=uPart-uPx; vec3 C=texture2D(tC,min(u,edge)).rgb; u=(floor(u/uPx+.25)+.5)*uPx; float z, c=soft(u,z); // here a point lies on the border of four pixels: take the middle of one, or its neighbours may turn out to be itself
+  float glint=smoothstep(.988,1.,max(C.r,max(C.g,C.b))); if(z>uK.y*.97){ gl_FragColor=vec4(1.,glint,0.,1.); return; }
+  vec3 P=spot(u), l=P-spot(u-vec2(uPx.x,0.)), r=spot(u+vec2(uPx.x,0.))-P, d=P-spot(u-vec2(0.,uPx.y)), t=spot(u+vec2(0.,uPx.y))-P, n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));
+  vec2 g=mod(floor(gl_FragCoord.xy),4.); float a=.3927*(g.x*4.+g.y), sum=0.; // sixteen turns in a square of four by four, and the lens takes the mean of just such a square
+  vec2 far=uReach/(2.*z*uTan.xy)*uPart;
+  for(int i=0;i<TAPS;i++){ a+=2.39996; vec3 v=spot(clamp(u+vec2(cos(a),sin(a))*far*(float(i)+.5)/float(TAPS),uPx,edge))-P; float q=dot(v,v), f=max(0.,1.-q/(uReach*uReach)); sum+=f*max(0.,dot(v,n)-.025*uReach)/sqrt(q+1e-5); }
+  gl_FragColor=vec4(max(0.,1.-3.1*sum/float(TAPS)),glint,c/uMost,1.); }`;
+// then the lens: what is out of focus gets spread, by its distance from the plane of focus, corners go darker and true glints bleed a little. The points to look at lie only as far out as the blur here reaches
+const LENS = DEPTH + `uniform sampler2D tA;
 vec4 lin(vec2 u){ vec4 c=texture2D(tC,u); c.rgb*=c.rgb; return c; }
-void main(){ vec2 u=vU*uPart, edge=uPart-uPx; if(uK.w<=0.){ gl_FragColor=texture2D(tC,min(u,edge)); return; }
-  float z, c=soft(u,z), a=2.4*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))); vec4 sum=lin(u); float n=1.;
-  for(int i=0;i<TAPS;i++){ float r=sqrt((float(i)+.5)/float(TAPS))*uMost, zs; a+=2.39996; vec2 v=clamp(u+vec2(cos(a),sin(a))*r*uPx,vec2(0.),edge); float s=soft(v,zs); if(zs>z) s=min(s,c*1.5); sum+=mix(sum/n,lin(v),smoothstep(r-1.,r+1.,s)); n+=1.; }
-  sum/=n; gl_FragColor=vec4(sqrt(sum.rgb),sum.a); }`;
+void main(){ vec2 u=vU*uPart, edge=uPart-uPx; float z, c=soft(u,z); vec4 sum=lin(min(u,edge)); float n=1.;
+  if(uK.w>0.){ float R=clamp(1.6*max(c,textureLod(tA,u,2.5).b*uMost),0.,uMost), a=2.4*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))));
+    if(R>.6) for(int i=0;i<TAPS;i++){ float r=sqrt((float(i)+.5)/float(TAPS))*R, zs; a+=2.39996; vec2 v=clamp(u+vec2(cos(a),sin(a))*r*uPx,vec2(0.),edge); float s=soft(v,zs); if(zs>z) s=min(s,c*1.5); sum+=mix(sum/n,lin(v),smoothstep(r-1.,r+1.,s)); n+=1.; } }
+  sum/=n; float dark=0., most=0.; for(int i=0;i<4;i++){ vec2 v=u+(vec2(i&1,i>>1)*2.-1.)*uPx*2.; float k=1./(.02+abs(deep(v)-z)); dark+=k*textureLod(tA,v,clamp(c*.25-.5,0.,2.)).r; most+=k; }
+  float top=max(sum.r,max(sum.g,sum.b)), ao=mix(dark/most,1.,smoothstep(.6,1.,top)*.7), glow=0.; vec2 w=uPx*7.; float wide=0.; for(int i=0;i<4;i++){ vec2 v=u+(vec2(i&1,i>>1)*2.-1.)*w; glow+=.07*textureLod(tA,v,1.5).g+.05*textureLod(tA,v,2.8).g; wide+=.25*textureLod(tA,u+(v-u)*4.,4.).g; }
+  glow*=1.-smoothstep(.03,.25,wide); // a point flares, a lit surface does not
+  sum.rgb*=mix(vec3(ao),vec3(1.),sum.rgb*(1.-ao)*.8); // light that bounces about in a corner takes the colour of the metal
+  gl_FragColor=vec4(sqrt(sum.rgb+glow*vec3(.3,.31,.33)),sum.a); }`;
 
 export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
-  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uShade: { value: 0.36 }, uCoil: { value: 0 } };
+  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uShade: { value: 0.4 }, uCoil: { value: 0 } };
   #p = 0; #look = { ...FIRST.look }; #from = null; #t0 = 0; #place = [0, 0, 1]; #pose = null; #poseTo = null; #turning = false; #swing = 0; #phase = 0; #sway = 0; #drag = false; #pull = [0, 0]; #held = null;
-  #beat = 0.5; #spin = 0; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #sun; #cap = 1; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #want = 0; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  #beat = 0.5; #spin = 0; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #sun; #cap = 1; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #want = 0; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas, { quality = 'auto' } = {}) {
     this.#canvas = canvas;
@@ -97,8 +126,10 @@ export class Watch {
     this.#cap = quality === 'low' ? 1 : phone ? 2 : 1.5; r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = r.localClippingEnabled = true;
     // the scene is drawn here first, smoothed and with its depth, and the lens puts it on the page. isXRRenderTarget: three writes finished colours, as it does on the canvas
     const t = this.#rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(4, 4) }); t.isXRRenderTarget = t.scissorTest = true; t.texture.internalFormat = 'RGBA8';
-    this.#lens = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ defines: { TAPS: phone ? 16 : 26 }, uniforms: { tC: { value: t.texture }, tD: { value: t.depthTexture }, uK: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2() }, uMost: { value: 1 } },
-      vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LENS, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })); this.#lens.frustumCulled = false;
+    const half = this.#half = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); half.scissorTest = true;
+    const uniforms = { tC: { value: t.texture }, tD: { value: t.depthTexture }, tA: { value: half.texture }, uK: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2() }, uMost: { value: 1 }, uTan: { value: new THREE.Vector4() }, uReach: { value: 1 } };
+    const over = (TAPS, fragmentShader) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ defines: { TAPS }, uniforms, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })); o.frustumCulled = false; return o; };
+    this.#corners = over(phone ? 8 : 14, CORNERS); this.#lens = over(phone ? 16 : 26, LENS);
     this.ready = this.#build(); this.full = this.ready.then(() => this.#rest()); this.full.catch(() => {}); // whoever needs the whole watch waits for `full`
   }
 
@@ -118,8 +149,8 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
           vWy=(modelMatrix*wq).y;`);
       s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n' + TOOLS)
         .replace('void main() {', 'void main() {\n if((vWy-uWipe.x)*uWipe.y>0.) discard;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WORK[finish])
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float sh=mix(uShade,1.,getShadowMask()); reflectedLight.indirectSpecular*=sh; reflectedLight.indirectDiffuse*=sh; }')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WORK[finish] + WEAR)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float sh=mix(uShade,1.,getShadowMask()); reflectedLight.indirectSpecular*=sh; reflectedLight.indirectDiffuse*=sh;' + (finish === 'leather' ? ' float e=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); reflectedLight.indirectDiffuse*=1.+1.6*e*e*e;' : '') + ' }')
         .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(.85,.66,.32),smoothstep(.22,0.,abs(vWy-uWipe.x)));\n#include <opaque_fragment>');
     };
     m.customProgramCacheKey = () => 'wrenfold-' + finish + (o.coil ? '-coil' : '');
@@ -136,7 +167,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     const photo = new THREE.TextureLoader().loadAsync(file('studio.webp')).then(t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }).catch(() => null), calf = this.#calf('_first');
     await document.fonts.load('500 40px "Ysabeau"', 'Wrenfold 0123456789').catch(() => null);
     const s = this.#scene, W = this.#w; s.add(W); W.add(this.#m, this.#later); this.#m.rotation.y = PI; this.#m.position.z = -3; // the top of the mainplate lies 3 behind the dial, which leaves 1 under the dial for the motion work
-    const l = new THREE.DirectionalLight(0xffffff, 0.45); l.position.set(-22, 46, 62); l.castShadow = true; l.layers.enable(1); l.shadow.mapSize.set(1024, 1024); l.shadow.radius = 1.6; l.shadow.bias = -0.0012; this.#sun = l;
+    const l = new THREE.DirectionalLight(0xffffff, 0.45); l.position.set(-22, 46, 62); l.castShadow = true; l.layers.enable(1); l.shadow.mapSize.set(1024, 1024); l.shadow.radius = 2.4; l.shadow.bias = -0.0012; this.#sun = l;
     Object.assign(l.shadow.camera, { near: 10, far: 150 }); s.add(l); this.#materials();
     for (const n of LATER) { const o = this.#g[n] = new THREE.Group(); o.userData.at = [0, 0, 0]; } // empty places, until the parts are made
     await this.#slices(this.#front()); await this.#slices(this.#casing()); await this.#slices(this.#weld([W]));
@@ -154,13 +185,13 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
   #materials() {
     const k = (...a) => this.#metal(...a), soft = { metalness: 0 };
     this.#mat = {
-      floor: k(SILVER, 0.3, 'perlage'), plate: k(SILVER, 0.44, 'frosted'), bridge: k(SILVER, 0.2, 'stripes'), edge: k(0xe2dfd8, 0.1), brass: k(BRASS, 0.22, 'turned'), brassEdge: k(0xeec06a, 0.14),
-      steel: k(STEEL, 0.12), ratchet: k(STEEL, 0.2, 'sunray'), blue: k(BLUE, 0.2, 'turned'), coil: k(0x2a55c8, 0.25, 'polished', { coil: true, side: THREE.DoubleSide }), gold: k(GOLD, 0.12),
-      ruby: k(RUBY, 0.06, 'polished', { more: { metalness: 0.1, emissive: 0x5a0014, emissiveIntensity: 0.5 } }), dark: k(0x0a0d16, 0.6, 'polished', { more: { metalness: 0.2 } }),
+      floor: k(SILVER, 0.3, 'perlage'), plate: k(SILVER, 0.44, 'frosted'), bridge: k(SILVER, 0.2, 'stripes'), edge: k(0xe2dfd8, 0.1), brass: k(BRASS, 0.22, 'turned'), brassEdge: k(0xefcb80, 0.14),
+      steel: k(STEEL, 0.12), grain: k(STEEL, 0.24, 'grain'), ratchet: k(STEEL, 0.2, 'sunray'), blue: k(BLUE, 0.2, 'turned'), coil: k(0x2a55c8, 0.25, 'polished', { coil: true, side: THREE.DoubleSide }), gold: k(GOLD, 0.12),
+      ruby: k(RUBY, 0.05, 'ruby', { more: { metalness: 0, emissive: 0x200006 } }), dark: k(0x0a0d16, 0.6, 'polished', { more: { metalness: 0.2 } }),
       dial: k(0xffffff, 0.34, 'sunray', { more: { metalness: 0.9 } }), sub: k(0xffffff, 0.3, 'turned', { mid: TRAIN.fourth.at, more: { metalness: 0.9 } }), hands: k(BLUE, 0.13), print: k(0xffffff, 0.42, 'polished', { more: { metalness: 0 } }), marks: k(STEEL, 0.1),
       caseTop: k(STEEL, 0.05), caseSide: k(STEEL, 0.24, 'turned'), satin: k(STEEL, 0.26, 'satin'), inner: k(STEEL, 0.3, 'turned'), leather: k(0xffffff, 0.95, 'leather', { side: THREE.DoubleSide, more: { ...soft, normalScale: new THREE.Vector2(0.8, 0.8) } }), keeper: k(0xffffff, 0.62, 'polished', { more: soft }), thread: k(0xffffff, 0.7, 'polished', { more: soft }),
       // sapphire adds its reflections and nothing else. It is coated against glare, as on a real watch, so they stay faint
-      crystal: new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.02, metalness: 0, ior: 1.77, specularIntensity: 0.18, specularColor: 0xdfe7ff, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4)] }),
+      crystal: new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.02, metalness: 0, ior: 1.77, specularIntensity: 0.24, specularColor: 0xdfe7ff, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4)] }),
     };
     // at its rim the light goes through the wall of the crystal and bends: seen from above there is a pale band, and a dark line where the bevel starts
     this.#mat.crystal.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=position;');
@@ -178,7 +209,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     for (const k of [0, PI]) this.#mesh(slab([half], z - 0.1, z + 0.14, 0.055), metal, parent, [x, y, 0]).rotation.z = turn + k;
   }
   *#movement() {
-    const M = this.#m, m = this.#mat, T = TRAIN, lines = this.#lines, grp = (n, at) => this.#group(n, M, at && [...at, 0]), both1 = [m.steel, m.steel], B = T.balance.at;
+    const M = this.#m, m = this.#mat, T = TRAIN, lines = this.#lines, grp = (n, at) => this.#group(n, M, at && [...at, 0]), both1 = [m.grain, m.steel], B = T.balance.at;
     // the mainplate: a grained floor, and a frosted top with the hollows cut out of it
     const V = WINDING, slot = bar(V.pinion.x, -1.55, V.pinion.x, 1.55, 0.42), plate = grp('plate'), land = join(0.2, cut(0.3, disc(0, 0, 15), disc(...T.barrel.at, 7.15), disc(...B, 5.35), disc(0, 0, 5.7), disc(...T.fourth.at, 4.5)), disc(...T.third.at, 1), disc(...T.escape.at, 1), bar(...T.escape.at, ...T.fork.at, 0.85)), hollow = outline(cut(0.02, land, slot), 15.4, 0.1), through = outline(slot, 11, 0.08)[0]; through.hole = true; yield;
     this.#mesh(slab([ring(14.98, 220), through], -1.6, -0.55, 0.12), [m.floor, m.edge], plate); this.#mesh(slab(hollow, -0.56, 0, 0.12), [m.plate, m.edge], plate);
@@ -255,7 +286,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
 
   // ---------------------------------------------------------------- the motion work: under the dial, from the centre arbor to the hands
   *#motion() {
-    const W = this.#later, m = this.#mat, M = MOTION, both = [m.steel, m.steel], tooth = (N, k, z0, z1, mats, parent, turn = 0) => { this.#mesh(slab([teeth(N, k)], z0, z1, 0.03, 0.6), mats, parent).rotation.z = turn; }, pipe = (r, z0, z1, parent) => this.#mesh(turned([[0, z0], [r, z0], [r, z1 - 0.06], [r - 0.06, z1], [0, z1]], 40), m.steel, parent);
+    const W = this.#later, m = this.#mat, M = MOTION, both = [m.grain, m.steel], tooth = (N, k, z0, z1, mats, parent, turn = 0) => { this.#mesh(slab([teeth(N, k)], z0, z1, 0.03, 0.6), mats, parent).rotation.z = turn; }, pipe = (r, z0, z1, parent) => this.#mesh(turned([[0, z0], [r, z0], [r, z1 - 0.06], [r - 0.06, z1], [0, z1]], 40), m.steel, parent);
     const wheel = (N, k, z0, z1, parent, turn) => { this.#mesh(slab([teeth(N, k), ...windows(4, 1.2, N * k / 2 - k * 1.2 - 0.45, 0.5)], z0, z1, 0.03), [m.brass, m.brassEdge], parent).rotation.z = turn; };
     const cannon = this.#group('cannon', W); tooth(12, M.m1, -1.36, -0.92, both, cannon); pipe(0.5, -1.36, 0.9, cannon);
     yield; const minute = this.#group('minuteWheel', W, [...M.at, 0]); wheel(36, M.m1, -1.32, -1.12, minute, M.minute.turn); tooth(10, M.m2, -1.12, -0.6, both, minute); pipe(0.3, -1.4, -0.5, minute);
@@ -431,7 +462,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     c.projectionMatrix.elements[8] = -x; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     // the light looks only at what the camera sees, so a small shadow map is sharp enough at any distance
     const e = min(34, half * max(1, c.aspect) * 1.25 + 3), l = this.#sun.shadow, k = l.camera; if (abs(k.right - e) > 1e-4) { k.right = k.top = e; k.left = k.bottom = -e; k.updateProjectionMatrix(); l.normalBias = e * 0.0022; }
-    this.#draw(q, z, pose[7]);
+    this.#draw(q, z, pose[7], half, x, y);
   }
   // in the close-ups the page shows only what is inside the ring: leave the rest out
   #cut(w, h) {
@@ -439,11 +470,12 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     const [W, H] = this.#size, edge = h * 0.0125 + 3, x = max(0, floor(b[0] / W * w - edge)), y = max(0, floor(b[1] / H * h - edge)); t.scissor.set(x, y, w - 2 * x, h - 2 * y); r.setScissor(b[0] - 2, b[1] - 2, W - 2 * b[0] + 4, H - 2 * b[1] + 4); r.setScissorTest(true);
   }
   // q: draw on a part of the buffer only and stretch it. A new buffer in the middle of a scroll would cost a hitch, this costs nothing
-  #draw(q, z, blur) {
+  #draw(q, z, blur, high, x, y) {
     const r = this.#r, t = this.#rt, u = this.#lens.material.uniforms, W = t.width, H = t.height, w = max(1, floor(W * q)), h = max(1, floor(H * q)), c = this.#cam; t.viewport.set(0, 0, w, h); this.#cut(w, h); r.setRenderTarget(t); r.render(this.#scene, c); r.setRenderTarget(null);
-    u.uK.value.set(c.near, c.far, z, blur * h * 0.075); u.uMost.value = h * 0.0125; u.uPart.value.set(w / W, h / H); u.uPx.value.set(1 / W, 1 / H); r.render(this.#lens, c);
+    u.uK.value.set(c.near, c.far, z, blur * h * 0.075); u.uMost.value = h * 0.0125; u.uPart.value.set(w / W, h / H); u.uPx.value.set(1 / W, 1 / H);
+    const g = this.#half, k = t.scissor, tan = Math.tan(c.fov * PI / 360); u.uTan.value.set(tan * c.aspect, tan, x, y); u.uReach.value = high * 0.17; g.viewport.set(0, 0, w / 2, h / 2); g.scissor.set(k.x / 2, k.y / 2, k.z / 2, k.w / 2); r.setRenderTarget(g); r.render(this.#corners, c); r.setRenderTarget(null); r.render(this.#lens, c);
   }
-  #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(REST / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); }
+  #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(REST / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); this.#half.setSize(max(1, this.#rt.width >> 1), max(1, this.#rt.height >> 1)); }
   #fit() { const c = this.#canvas; this.#size = [c.clientWidth || 1, c.clientHeight || 1]; this.#scale(...this.#size); }
   #ask() { if (!this.#raf && !this.#dead && this.#size) this.#raf = requestAnimationFrame(t => this.#frame(t)); }
   #frame(t) {
@@ -495,6 +527,6 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
   }
   dispose() {
     this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#timer); this.#off.forEach(f => f());
-    this.#scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose(); } }); this.#scene.environment?.dispose(); this.#rt.depthTexture.dispose(); this.#rt.dispose(); this.#lens.geometry.dispose(); this.#lens.material.dispose(); this.#r.dispose();
+    this.#scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose(); } }); this.#scene.environment?.dispose(); this.#rt.depthTexture.dispose(); this.#rt.dispose(); this.#half.dispose(); for (const o of [this.#lens, this.#corners]) { o.geometry.dispose(); o.material.dispose(); } this.#r.dispose();
   }
 }
