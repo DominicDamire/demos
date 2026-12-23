@@ -207,17 +207,17 @@ const V_HEAD = `attribute vec4 aIn; attribute float aBase; attribute vec2 aDir; 
 const V_MOVE = `{ float a = clamp((uP - aIn.x) / aIn.y, 0., 1.), b = clamp((uP - aIn.z) / .05, 0., 1.), e = 1. - pow(1. - a, 3.);
   if (aIn.w < .5) transformed.y += (1. - e) * 7. + b * b * 9.; else if (aIn.w < 1.5) transformed.y = aBase + (transformed.y - aBase) * min(e, 1. - b); else transformed.xz += aDir * (1. - e) * 8.;
   if (uP < aIn.x || b >= 1.) transformed = vec3(0., -400., 0.); } vAt = transformed;`;
-function patch(m, U, { tint = '', kit = true, far = true, surf = false, glow = '' } = {}) {
+function patch(m, U, { tint = '', kit = true, far = true, surf = false, face = false, glow = '' } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${kit ? V_HEAD : 'varying vec3 vAt;'}${surf ? 'attribute vec2 aSurf; varying vec2 vSurf;' : ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${kit ? V_MOVE : 'vAt = position;'}\nvWorld = (modelMatrix * vec4(transformed, 1.)).xyz;${surf ? 'vSurf = aSurf;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vAt; uniform float uP;\n${G_SKY}\n${surf ? 'varying vec2 vSurf;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${kit ? V_HEAD : 'varying vec3 vAt;'}${surf ? 'attribute vec2 aSurf; varying vec2 vSurf;' : ''}${face ? 'attribute float aTop; varying vec3 vFace; varying float vTop;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${kit ? V_MOVE : 'vAt = position;'}\nvWorld = (modelMatrix * vec4(transformed, 1.)).xyz;${surf ? 'vSurf = aSurf;' : ''}${face ? 'vFace = normal; vTop = aTop;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWorld, vAt; uniform float uP;\n${G_SKY}\n${surf ? 'varying vec2 vSurf;' : ''}${face ? 'varying vec3 vFace; varying float vTop;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${kit ? 'if (vAt.y > uWipe) discard;' : ''}\n${tint}`)
       .replace('#include <roughnessmap_fragment>', surf ? 'float roughnessFactor = vSurf.x;' : '#include <roughnessmap_fragment>').replace('#include <metalnessmap_fragment>', surf ? 'float metalnessFactor = vSurf.y;' : '#include <metalnessmap_fragment>')
       .replace('#include <opaque_fragment>', `${glow}\n#include <opaque_fragment>\n${far ? 'gl_FragColor.rgb = haze(gl_FragColor.rgb, vWorld);' : ''}`);
   };
-  m.customProgramCacheKey = () => tint + glow + kit + far + surf; return m;
+  m.customProgramCacheKey = () => tint + glow + kit + far + surf + face; return m;
 }
 
 // the curtain wall. Behind every pane is a real little room, worked out per pixel, and in front of it the sky and the city from halfway up the tower
@@ -254,9 +254,10 @@ const glassOf = (U, extra) => new THREE.ShaderMaterial({
       float side = min(vUv.x, vUv.z - vUv.x), joint = 1. - smoothstep(.028, .028 + fx * 1.2, side); joint = max(joint * min(1., .045 / fx + .25), (1. - smoothstep(.035, .035 + fy * 1.2, min(vUv.y, abs(vUv.y - (H - .62))))) * min(1., .05 / fy + .3));
       // each panel hangs a hair out of true, so the sky breaks up from pane to pane as it does on a real front
       vec2 j = vec2(h1(vec3(vCell.x + id, storey, 5.)), h1(vec3(vCell.x + id, storey, 11.))) - .5; vec3 n = normalize(N + T * (j.x * .022 + (vUv.x / vUv.z - .5) * .012) + vec3(0., j.y * .016, 0.)), R = reflect(V, n);
-      vec3 env = mix(textureCube(uCubeDay, vec3(-R.x, R.yz)).rgb, textureCube(uCubeDusk, vec3(-R.x, R.yz)).rgb, uNight); float c = max(0., -dot(V, n)), F = (.3 + .7 * pow(1. - c, 5.)) * (1. - .72 * own * (1. - uHalo));
+      float soft = 1.6 * h1(vec3(vCell.x + id, storey, 23.)); vec3 env = mix(textureCube(uCubeDay, vec3(-R.x, R.yz), soft).rgb, textureCube(uCubeDusk, vec3(-R.x, R.yz), soft).rgb, uNight); /* some panes a little less clear, none quite the same tint */ env *= vec3(1.) + (vec3(j.x, j.y, r1 - .5)) * .09; float c = max(0., -dot(V, n)), F = (.3 + .7 * pow(1. - c, 5.)) * (1. - .72 * own * (1. - uHalo));
       vec3 body = mix(inside * vec3(.8, .93, .9), mix(vec3(.2, .27, .28), vec3(.012, .017, .024), uNight), clamp(sp, 0., 1.)); vec3 col = body * (1. - F) + min(env, vec3(5.)) * F * mix(vec3(.8, .97, 1.07), vec3(.95, 1., 1.02), uNight);
       col = mix(col, mix(vec3(.3, .31, .3), vec3(.03, .032, .036), uNight) + env * .12, joint * .8);
+      { vec3 b = normalize(N + T * (vUv.x < vUv.z * .5 ? .8 : -.8)), S = vec3(${(sin(AZ_DAY) * .74).toFixed(3)}, .67, ${(cos(AZ_DAY) * .74).toFixed(3)}); col += joint * vec3(1., .94, .84) * (.16 * max(0., dot(b, S)) + .9 * pow(max(0., dot(reflect(V, b), S)), 20.)) * (1. - uNight) * (1. - uPaper); } // the caps over the joints have a bevel, and it catches the sun
       col += band * vec3(1., .6, .26) * .03 + picked * sp * vec3(1., .72, .42) * .9; { float off = max(0., abs(vAt.y - (uPick.x + uPick.y) * .5) - 1.65); col += vec3(1., .6, .26) * uPick.z * uHalo * (picked * 1.1 + max(0., 1. - picked) * .75 * exp(-off * .42)); }
       gl_FragColor = vec4(col, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>
       // the real flat, laid on the walls of its own room and seen from here. At the end of the flight the camera is where the pictures were taken, so they are the first frame of walk.html, pixel for pixel
@@ -318,6 +319,22 @@ const VIEWS = {
 const TALL = 0.62, REST = 2.5e6, MOVING = 1.5e6;                                       // the tower's least share of the canvas height; the most pixels drawn when still and while things move
 const STEPS = ['hero', 'drawing', 'ground', 'core', 'floors', 'glass', 'dusk', 'pick'];
 
+// lamps bleed a little into the evening. Taken from the finished picture, so it costs the day and the anti-aliasing nothing: what is bright, a quarter the size, and its own mip levels as the blur
+class Bleed {
+  constructor(r) {
+    this.r = r; this.size = new THREE.Vector2(); this.cam = new THREE.Camera(); this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const pass = (fragmentShader, uniforms, more) => { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, ...more, fragmentShader: 'varying vec2 u; ' + fragmentShader, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }' })); m.frustumCulled = false; s.add(m); return [s, uniforms]; };
+    this.pick = pass('uniform sampler2D t; uniform vec2 px; void main() { vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { vec3 c = pow(texture2D(t, u + px * vec2(i & 1, i >> 1) * 2. - px).rgb, vec3(2.2)); s += c * smoothstep(.45, .8, c.r); } gl_FragColor = vec4(s * .25, 1.); }', { t: { value: null }, px: { value: new THREE.Vector2() } });
+    this.lay = pass('uniform sampler2D t; uniform float k; uniform vec2 px; vec3 at(float l) { vec2 o = px * exp2(l) * .5; return (textureLod(t, u + o, l) + textureLod(t, u - o, l) + textureLod(t, u + vec2(o.x, -o.y), l) + textureLod(t, u + vec2(-o.x, o.y), l)).rgb * .25; } void main() { gl_FragColor = vec4((at(1.) * .35 + at(2.) * .35 + at(3.) * .3 + at(4.) * .25) * k, 1.); }', { t: { value: this.rt.texture }, k: { value: 0 }, px: { value: new THREE.Vector2() } }, { transparent: true, blending: THREE.AdditiveBlending });
+  }
+  draw(k) {
+    const { r, rt, size: s } = this; r.getDrawingBufferSize(s); if (this.w !== s.x || this.h !== s.y) { this.w = s.x; this.h = s.y; this.shot?.dispose(); this.shot = new THREE.FramebufferTexture(s.x, s.y); this.shot.minFilter = this.shot.magFilter = THREE.LinearFilter; rt.setSize(max(1, s.x >> 2), max(1, s.y >> 2)); }
+    r.copyFramebufferToTexture(this.shot); this.pick[1].t.value = this.shot; this.pick[1].px.value.set(1 / s.x, 1 / s.y); this.lay[1].px.value.set(1 / rt.width, 1 / rt.height); this.lay[1].k.value = k;
+    r.setRenderTarget(rt); r.render(this.pick[0], this.cam); r.setRenderTarget(null); r.autoClear = false; r.render(this.lay[0], this.cam); r.autoClear = true;
+  }
+  dispose() { this.shot?.dispose(); this.rt.dispose(); for (const [s] of [this.pick, this.lay]) { s.children[0].geometry.dispose(); s.children[0].material.dispose(); } }
+}
+
 export class Tower {
   constructor(canvas) {
     this.canvas = canvas; this.p = 0; this.box = null; this.seenNow = true; this.pick = { n: 0, k: 0 }; this.yaw = 0; this.alive = true; this.moves = new Map();
@@ -339,14 +356,23 @@ export class Tower {
       fragmentShader: `varying vec3 v; ${G_SKY} void main() { vec3 d = normalize(v); gl_FragColor = vec4(d.y < 0. ? air(d) : sky(d), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += (h1(gl_FragCoord.xyx) - .5) / 128.; }` })); dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
     const TONE = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .765, .765), uPaper * .85);`;
     const CALM = `outgoingLight = mix(outgoingLight, mix(vec3(.4, .5, .55), vec3(.018, .026, .045), uNight), .5 * (1. - uPaper) * smoothstep(35., 80., length(vWorld.xz)));`;
-    const blocks = new THREE.Mesh(cityOf(city.buildings), patch(new THREE.MeshLambertMaterial({ color: '#8b999f' }), U, { kit: false, tint: `diffuseColor.rgb *= mix(.62, 1., smoothstep(0., 26., vWorld.y)); ${TONE}`, glow: CALM })); blocks.castShadow = blocks.receiveShadow = true;
+    // fronts for the city: storeys and windows worked out per pixel, no two of a tone, gone to their average before they are too small to draw. High buildings have more glass, and it takes the sky at a slant
+    const FRONT = `vec2 pane = vec2(0.); float shine = 0., lampOn = 0.; { float tall = step(45., vTop), own = h1(vec3(vTop * 3.1, 7., 3.)); diffuseColor.rgb *= .9 + .2 * own;
+        if (abs(vFace.y) < .5) { vec2 c = vec2(dot(vWorld.xz, vec2(vFace.z, -vFace.x)) / mix(3.1, 1.7, tall), vWorld.y / 3.4), w = fwidth(c) + 1e-4, f = abs(fract(c) - .5), h = mix(vec2(.27 + .08 * own, .27), vec2(.455, .37), tall), k = clamp((h - f) / w + .5, 0., 1.);
+          float near = 1. - smoothstep(.3, .8, max(w.x, w.y)), win = mix(4. * h.x * h.y, k.x * k.y, near), r = mix(.5, h1(vec3(floor(c), vTop)), near); win *= step(vWorld.y, vTop - 1.2) * smoothstep(.4, 1.2, vWorld.y); shine = win * (.35 + .65 * tall);
+          diffuseColor.rgb *= mix(vec3(1.), mix(mix(vec3(.26, .32, .38), vec3(.42, .48, .53), tall), vec3(.72, .78, .8), r), win) * (.95 + .1 * n2(vec2(c.x * 2., c.y * .15))); lampOn = win * mix(.03, step(.95, r) * (.25 + .9 * fract(r * 731.)), near); }
+        else diffuseColor.rgb *= .9 + .2 * n2(vWorld.xz * .22); }`;
+    const LIVE = `if (shine > 0.) { vec3 V = normalize(vWorld - cameraPosition), R = reflect(V, vFace); float F = .1 + .9 * pow(1. - abs(dot(V, vFace)), 4.); outgoingLight = mix(outgoingLight, skyAt(R, 5.) * mix(.8, .5, uNight), shine * F * .55 * (1. - uPaper)); } outgoingLight += vec3(1., .56, .24) * lampOn * uNight * .16;`;
+    const blocks = new THREE.Mesh(cityOf(city.buildings), patch(new THREE.MeshLambertMaterial({ color: '#8b999f' }), U, { kit: false, face: true, tint: `${FRONT} diffuseColor.rgb *= mix(.55, 1., smoothstep(0., 26., vWorld.y)); ${TONE}`, glow: CALM + LIVE })); blocks.castShadow = blocks.receiveShadow = true;
     const ct = cos(city.tower.rotY).toFixed(5), st = sin(city.tower.rotY).toFixed(5), pit = `abs(q.x) < ${PIT.x}. && abs(q.y) < ${PIT.z}.`;
     const land = patch(new THREE.MeshLambertMaterial({ map: ground, color: '#fff' }), U, { kit: false, tint: `{ vec3 g = texture2D(map, clamp(vWorld.xz / 1800. + .5, .001, .999)).rgb; vec2 q = vec2(vWorld.x * ${ct} - vWorld.z * ${st}, vWorld.x * ${st} + vWorld.z * ${ct});
         float open = step(1.2, uP) * step(uP, 2.24); if (open > .5 && ${pit} && q.x < mix(-21., 21., clamp((uP - 1.2) / .16, 0., 1.))) discard;
         diffuseColor.rgb = mix(vec3(.47, .51, .525), vec3(.33, .365, .385), g.g * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .29, .335), g.b); 
         vec2 e = min(q - vec2(${SITE.x0}., ${SITE.z0}.), vec2(${SITE.x1}., ${SITE.z1}.) - q); float plot = smoothstep(0., .4, min(e.x, e.y)); vec2 f = abs(fract(q / vec2(1.2, .8)) - .5); vec3 flag = vec3(.7, .69, .66) * (1. - .16 * step(.485, max(f.x, f.y))), mud = vec3(.36, .31, .27) * (.86 + .28 * h1(floor(vec3(q * 1.3, 2.))));
-        float lawn = step(length((q - vec2(-6., -30.)) / vec2(20., 8.)), 1.); flag = mix(flag, vec3(.2, .29, .13), lawn); diffuseColor.rgb = mix(diffuseColor.rgb, mix(flag, mud, step(1.02, uP) * step(uP, 5.42)), plot * (1. - uPaper)); diffuseColor.rgb *= mix(1., g.r, .85); ${TONE} }`,
-      glow: CALM + `{ vec3 g = texture2D(map, clamp(vWorld.xz / 1800. + .5, .001, .999)).rgb; outgoingLight += vec3(1., .6, .28) * smoothstep(.55, .95, g.g) * uNight * .07; }` });
+        float lawn = step(length((q - vec2(-6., -30.)) / vec2(20., 8.)), 1.); flag = mix(flag, vec3(.2, .29, .13), lawn); diffuseColor.rgb = mix(diffuseColor.rgb, mix(flag, mud, step(1.02, uP) * step(uP, 5.42)), plot * (1. - uPaper)); diffuseColor.rgb *= mix(1., g.r, .85) * (.93 + .1 * n2(vWorld.xz * .09) + .04 * n2(vWorld.xz * 1.1));
+        ${BLADES.map(b => `{ vec2 a = max(abs(q - vec2(${(b.x0 + b.x1) / 2}., ${(b.z0 + b.z1) / 2}.)) - vec2(${(b.x1 - b.x0) / 2}., ${(b.z1 - b.z0) / 2}.), 0.); diffuseColor.rgb *= 1. - .42 * exp(-length(a) / 5.) * step(3.6, uP) * (1. - uPaper); }`).join(' ')} /* the sky the tower hides from the ground at its foot */ ${TONE} }`,
+      glow: CALM + `{ vec3 g = texture2D(map, clamp(vWorld.xz / 1800. + .5, .001, .999)).rgb; outgoingLight += vec3(1., .6, .28) * smoothstep(.55, .95, g.g) * uNight * .07;
+        if (g.b > .3) { vec3 V = normalize(vWorld - cameraPosition), n = normalize(vec3((n2(vWorld.xz * .7) - .5) * .05, 1., (n2(vWorld.xz * .7 + 40.) - .5) * .05)); outgoingLight = mix(outgoingLight, skyAt(reflect(V, n), 4.) * mix(.9, .38, uNight), g.b * (.04 + .8 * pow(1. - max(0., -dot(V, n)), 4.)) * (1. - uPaper)); } }` }); /* the rivers and canals of the map mirror the sky */
     const plane = new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-PI / 2), floorMesh = new THREE.Mesh(plane, land); floorMesh.receiveShadow = true; this.town = new THREE.Group(); this.town.add(blocks, floorMesh); scene.add(this.town);
 
     // light: a sun with one large shadow map, the sky for fill, warm lamps in the lobby
@@ -434,8 +460,8 @@ export class Tower {
     this.rigs.forEach((m, i) => { m.visible = p > 1.36 && p < 1.9; const t = clamp((p - 1.42) / 0.0085 / 6 / 1, 0, 7.9), n = floor(t), k = smooth(0.7, 1, t - n); m.position.set(-17.5 + (n + k) * 5, PIT.y, i ? 2.5 : -7.5); });
     this.form.visible = q > 2.33 && q < 4.6; this.form.position.y = step(coreTop(q) / FH) * FH; this.nets.forEach((m, i) => { const t = (q - 2.72) / 0.039 + 1, top = BLADES[i].top + 1; m.visible = q < 4.7 && t > 4 && t < top + 1; m.position.y = level(min(top, step(t))) - 7; });
     const key = q.toFixed(4) + this.world.visible + (this.crane.visible && this.jib.rotation.y.toFixed(3)); /* only what moves a shadow */ if (key !== this.shade) { this.shade = key; this.r.shadowMap.needsUpdate = true; }
-    let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 17, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); this.after?.();
+    let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 17, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); { const k = night * (1 - paper) * (1 - this.L.uShown.value) * 0.5; if (k > 0.01 && !this.small) (this.bleed ||= new Bleed(this.r)).draw(k); } this.after?.();
   }
   async still(w, h, cx = 0.5) { await this.ready; const r = this.r, was = this.box; r.setPixelRatio(1); r.setSize(w, h, false); this.box = [w * cx - h, h * 0.07, w * cx + h, h * 0.93]; this.draw(w, h); const b = await new Promise(ok => this.canvas.toBlob(ok, 'image/webp', 0.86)); this.box = was; this.size(); return b; } // cx: how far across the picture the tower stands
-  dispose() { this.alive = false; cancelAnimationFrame(this.frame); clearTimeout(this.calm); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.r.dispose(); }
+  dispose() { this.alive = false; cancelAnimationFrame(this.frame); clearTimeout(this.calm); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.bleed?.dispose(); this.r.dispose(); }
 }

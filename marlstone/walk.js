@@ -91,7 +91,7 @@ async function start() {
   Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 45 }); sun.shadow.mapSize.setScalar(low ? 2048 : 4096); sun.shadow.normalBias = 0.012; sun.shadow.bias = -0.0002; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
 
   // ---- materials ----
-  const rooms = Object.fromEntries(flat.rooms.map((r) => [r.id, { r, mats: [], colour: new Set(), relief: new Set(), ready: false, u: { uP: { value: new THREE.Vector3((r.x0 + r.x1) / 2, 1.35, (r.z0 + r.z1) / 2) }, uA: { value: new THREE.Vector3(r.x0 - (r.out ? 60 : 0.02), r.out ? -80 : -0.02, r.z0 - (r.out ? 60 : 0.02)) }, uB: { value: new THREE.Vector3(r.x1 + (r.out ? 0 : 0.02), r.out ? 200 : HEIGHT + 0.02, r.z1 + (r.out ? 60 : 0.02)) }, uRef: { value: 1 } } }]));
+  const rooms = Object.fromEntries(flat.rooms.map((r) => [r.id, { r, mats: [], colour: new Set(), relief: new Set(), ready: false, u: { uP: { value: new THREE.Vector3((r.x0 + r.x1) / 2, 1.35, (r.z0 + r.z1) / 2) }, uA: { value: new THREE.Vector3(r.x0 - (r.out ? 60 : 0.02), r.out ? -80 : -0.02, r.z0 - (r.out ? 60 : 0.02)) }, uB: { value: new THREE.Vector3(r.x1 + (r.out ? 0 : 0.02), r.out ? 200 : HEIGHT + 0.02, r.z1 + (r.out ? 60 : 0.02)) }, uRef: { value: 1 }, uFull: { value: 0.4 } /* the light an open floor gets here: more where there is a window */ } }]));
   rooms.out = rooms[flat.rooms.find((r) => r.out)?.id] || rooms[flat.rooms[0].id];
   const envPars = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );', `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
     vec3 bq = max((uB - vWp) / reflectVec, (uA - vWp) / reflectVec); reflectVec = vWp + reflectVec * max(min(min(bq.x, bq.y), bq.z), 0.0) - uP;`);
@@ -106,16 +106,29 @@ async function start() {
     #endif`;
   // glass: only its reflection is drawn, stronger at a slant
   const PANE = 'float fr = 0.04 + 0.96 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 5.0); gl_FragColor = vec4(totalSpecular * 0.9, 0.03 + 0.5 * fr);';
-  const patch = (m, kind, u, how) => {
+  // cloth has a pale edge where its fibres stand up; a lamp is brightest where the bulb is. A number each (x cloth, y shade, z globe), so it is still one shader
+  const FUZZ = /velvet|linen|poplin|wool|terry|Fabric|Carpet/;
+  // nothing made by hand is one even tone: a slow drift in shine and a slighter one in colour, by place in the room
+  const DRIFT = `float dn(vec3 p) { vec3 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f); vec4 h = vec4(0.0, 57.0, 113.0, 170.0) + dot(i, vec3(1.0, 57.0, 113.0)), a = fract(sin(mod(h, 6283.1)) * 4375.5), b = fract(sin(mod(h + 1.0, 6283.1)) * 4375.5); vec4 m = mix(a, b, f.x); vec2 n = mix(m.xz, m.yw, f.y); return mix(n.x, n.y, f.z); }`;
+  const patch = (m, kind, u, how, soft = [0, 0, 0]) => {
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, shared, u);
+      Object.assign(s.uniforms, shared, u, { uSoft: { value: new THREE.Vector3(...soft) } });
       if (how === 'cloth') { s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `worldPosition.xyz += vec3(${SUN.toArray().map((v) => (v * 0.11).toFixed(4))});\n#include <shadowmap_vertex>`); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', CLOTH); }
       if (how === 'pane' || how === 'sheet') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', how === 'pane' ? PANE : PANE.replace('* 0.9', '* 0.35')).replace('#include <premultiplied_alpha_fragment>', '');
+      else s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>${low ? '' : `
+        { float d = dn(vWp * 1.7) * 0.6 + dn(vWp * 6.3) * 0.4; roughnessFactor = clamp(roughnessFactor * (0.78 + 0.44 * d), 0.04, 1.0); diffuseColor.rgb *= 0.965 + 0.07 * dn(vWp * 2.3 + 9.0); }`}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_NORMALMAP
+        { float nv = abs(dot(normal, normalize(vViewPosition))), y = (vNormalMapUv.y - 0.42) / 0.34; totalEmissiveRadiance *= mix(vec3(1.0), vec3(1.0, 0.93, 0.84) * (0.45 + 0.85 * exp(-y * y)), uSoft.y) * mix(vec3(1.0), mix(vec3(0.42, 0.29, 0.17), vec3(1.0), nv), uSoft.z); }
+        #endif`).replace('#include <opaque_fragment>', `
+        outgoingLight += diffuseColor.rgb * bE * uSoft.x * 0.22 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+        { float l = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) * ${LIGHT.expo.toFixed(3)}, a = 0.8 + uSoft.y + uSoft.z; if (l > a) outgoingLight *= (a + (l - a) / (1.0 + (l - a) / 0.9)) / l; } // white cloth in the sun keeps its folds: the brightest part is eased down before the tone curve
+        #include <opaque_fragment>`);
       const V = kind === 'vx';
       s.vertexShader = `varying vec3 vWp; ${V ? 'attribute vec4 bk; varying vec3 vBk; uniform float uV;' : 'attribute vec2 uvb; varying vec2 vUvb;'}\n` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; ${V ? 'vBk = bk.rgb * bk.a * bk.a * uV;' : 'vUvb = uvb;'}`);
-      s.fragmentShader = `varying vec3 vWp; uniform vec3 uP, uA, uB; uniform float uRef; ${V ? 'varying vec3 vBk;' : 'varying vec2 vUvb; uniform sampler2D uMap; uniform float uLo, uSpan;'}\n` + s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', envPars).replace('#include <lights_fragment_maps>', `
+      s.fragmentShader = `varying vec3 vWp; uniform vec3 uP, uA, uB, uSoft; uniform float uRef, uFull; ${low ? '' : DRIFT} ${V ? 'varying vec3 vBk;' : 'varying vec2 vUvb; uniform sampler2D uMap; uniform float uLo, uSpan;'}\n` + s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', envPars).replace('#include <lights_fragment_maps>', `
         vec3 bE = ${V ? 'vBk' : 'exp2(texture2D(uMap, vUvb).rgb * uSpan + uLo)'};
         float bL = dot(bE, vec3(0.3, 0.59, 0.11));
+        ${V ? '' : 'if (dot(geometryNormal, viewMatrix[1].xyz) > 0.9) bE *= clamp(pow(bL / uFull, 0.5), 0.4, 1.0);'} // what stands on a floor shades it: a little deeper than the bake
         ${low ? '' : `#if defined(USE_NORMALMAP_TANGENTSPACE)
         bE *= clamp(1.0 + 0.8 * dot(geometryNormal - nonPerturbedNormal, (viewMatrix * vec4(0.0, 0.45, -0.9, 0.0)).xyz), 0.6, 1.5); // light mostly comes from the window side, so the weave catches it
         #endif`}
@@ -145,7 +158,7 @@ async function start() {
       if (map) m.map = modelTex(room, map, true); if (normalMap) { m.normalMap = modelTex(room, normalMap); m.normalScale.fromArray(normalScale); } if (roughnessMap) m.roughnessMap = m.metalnessMap = modelTex(room, roughnessMap);
       if (m.transparent && m.opacity === 1 && m.map) { m.transparent = false; m.alphaTest = 0.5; }
     }
-    m.dithering = true; m.envMap = room.env; const how = ['curtain', 'blind'].includes(p.mat) ? 'cloth' : p.mat === 'glass' ? 'pane' : p.mat === 'glassSheet' ? 'sheet' : ''; if (how === 'pane' || how === 'sheet') m.premultipliedAlpha = true; else if (!how && !m.normalMap && !m.roughnessMap) { m.normalMap = flush; m.roughnessMap = rough1; } /* exactly flat: the same picture from one shader less to make */ patch(m, kind, room.u, how); room.mats.push(m); m.userData.see = !!m.transparent; cache.set(key, m); return m;
+    m.dithering = true; m.envMap = room.env; const how = ['curtain', 'blind'].includes(p.mat) ? 'cloth' : p.mat === 'glass' ? 'pane' : p.mat === 'glassSheet' ? 'sheet' : ''; if (how === 'pane' || how === 'sheet') m.premultipliedAlpha = true; else if (!how && !m.normalMap && !m.roughnessMap) { m.normalMap = flush; m.roughnessMap = rough1; } /* exactly flat: the same picture from one shader less to make */ patch(m, kind, room.u, how, [+FUZZ.test(p.mat ? d.tex || d.nr || '' : d.map || ''), +(p.mat === 'shade'), +(p.mat === 'globe')]); room.mats.push(m); m.userData.see = !!m.transparent; cache.set(key, m); return m;
   };
 
   // ---- meshes ----
@@ -153,15 +166,19 @@ async function start() {
   // shaders are made by the card beside everything else, for the screen and for the reflections, before anything is drawn with them: a first use would hold up the page
   const shaders = async (meshes, screen = true) => { const wait = [], make = (l) => { const g = new THREE.Group(); g.children = l; if (screen) wait.push(renderer.compileAsync(g, camera, scene)); renderer.setRenderTarget(rt); wait.push(renderer.compileAsync(g, camera, scene)); renderer.setRenderTarget(null); }, side = (l, v) => l.forEach((o) => { o.material.side = v; o.material.needsUpdate = true; });
     for (let i = 0; i < meshes.length; i += 4) await run(() => { const some = meshes.slice(i, i + 4), thick = some.filter((o) => o.material.transmission > 0 && o.material.side === THREE.DoubleSide); make(some); if (thick.length) { side(thick, THREE.BackSide); make(thick); side(thick, THREE.DoubleSide); } /* three.js draws the far side of clear glass on its own */ }); await Promise.all(wait); };
-  const dress = async (n) => { const had = cache.size; await run(() => { for (const p of list.rooms[n].parts) material(own(n, p), p.lm ? 'lm' : 'vx'); }); await shaders([...cache.values()].slice(had).map((m) => new THREE.Mesh(stand, m))); };
+  const dress = async (n) => { const had = cache.size; await run(() => { for (const p of list.rooms[n].parts) material(own(n, p), p.lm ? 'lm' : 'vx'); }); await shaders([...cache.values()].slice(had).map((m) => new THREE.Mesh(stand, m)).concat(new THREE.Sprite(glow))); };
+  // the air round a lit lamp: one soft disc for each shade, where its points are
+  const glow = new THREE.SpriteMaterial({ map: canvasTex((c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(1 - i / 8) ** 2.4})`); c.setTransform(1, 0, 0, h / w, 0, 0); c.translate(0, (w - h) / 2); c.fillStyle = g; c.fillRect(0, 0, w, h); }), color: '#ffc27a', opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halo = (m) => { const v = new THREE.Vector3(), P = m.geometry.attributes.position, each = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrix); let b = each.find((b) => b.distanceToPoint(v) < 0.12); if (!b) each.push(b = new THREE.Box3()); b.expandByPoint(v); }
+    return each.map((b) => { const s = new THREE.Sprite(glow); b.getCenter(s.position); s.scale.setScalar(b.getSize(v).length() * 1.7); s.raycast = () => {}; s.renderOrder = 6; s.userData.room = m.userData.room; return s; }); };
   const build = async (n) => {
     const R = list.rooms[n], { geos, light } = await slices(unpack(R, await bin(n))); delete bins[n]; const A = (a, k, norm) => a && new THREE.BufferAttribute(a, k, norm);
     const G = geos.map((g, i) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', A(g.position, 3)); b.setAttribute('normal', A(g.normal, 4, true)); b.setAttribute('uv', A(g.uv, 2)); if (g.uv1) b.setAttribute('uvb', A(g.uv1, 2)); b.setIndex(A(g.index, 1)); return b; });
-    return R.parts.map((q, i) => {
+    const halos = [], made = R.parts.map((q, i) => {
       const p = own(n, q); let g = G[p.g]; if (!p.lm) { const b = new THREE.BufferGeometry(); for (const k in g.attributes) b.setAttribute(k, g.attributes[k]); b.setIndex(g.index); b.setAttribute('bk', A(light[i], 4, true)); g = b; }
       const m = new THREE.Mesh(g, material(p, p.lm ? 'lm' : 'vx')); if (p.M) m.matrix.fromArray(p.M); m.matrixAutoUpdate = false; m.matrixWorld.copy(m.matrix);
-      m.castShadow = !m.material.userData.see && !['shade', 'globe', 'glow'].includes(p.mat); m.receiveShadow = true; if (m.material.userData.see) m.renderOrder = 5; m.userData.room = p.room; if (p.lm) shell.push(m); return m;
-    });
+      m.castShadow = !m.material.userData.see && !['shade', 'globe', 'glow'].includes(p.mat); m.receiveShadow = true; if (m.material.userData.see) m.renderOrder = 5; m.userData.room = p.room; if (p.lm) shell.push(m); if (p.mat === 'shade' || p.mat === 'globe') halos.push(...halo(m)); return m;
+    }); return made.concat(halos);
   };
   // first use of a mesh: its points go to the card and its shader is tied to them. A few at a time, on a few pixels, before the room is shown
   const warm = async (meshes) => { for (let i = 0; i < meshes.length; i += 16) await run(() => { const was = scene.children, some = meshes.slice(i, i + 16), v = renderer.getViewport(new THREE.Vector4()), px = renderer.getPixelRatio(); renderer.shadowMap.needsUpdate = !sun.shadow.map; scene.children = [sun, sun.target, ...some]; for (const m of some) { m.frustumCulled = false; m.visible = true; } renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setViewport(0, 0, 4 / px, 4 / px); renderer.render(scene, camera); renderer.setViewport(v); for (const m of some) m.frustumCulled = true; scene.children = was; dirty = true; }); };
@@ -178,7 +195,7 @@ async function start() {
   const roomAt = (x, z) => flat.rooms.find((r) => x > r.x0 - 0.06 && x < r.x1 + 0.06 && z > r.z0 - 0.06 && z < r.z1 + 0.06), openAir = flat.rooms.some((r) => r.out);
   for (const o of flat.openings) {
     const [a, b] = o.at, side = (v) => (o.axis === 'z' ? roomAt(o.c, v) : roomAt(v, o.c)), A = side(a - 0.1), B = side(b + 0.1), m = (a + b) / 2;
-    if (o.glaze) { if (A) glazed.add(A.id); if (B) glazed.add(B.id); } else if (A && B && !o.entry) doors.push({ A: A.id, B: B.id, p: [-1, 1].map((q) => { const e = o.c + q * (o.w / 2 + 0.08); return o.axis === 'z' ? [e, m] : [m, e]; }) });
+    if (o.glaze) { for (const r of [A, B]) if (r) rooms[r.id].u.uFull.value = 1.2; if (A) glazed.add(A.id); if (B) glazed.add(B.id); } else if (A && B && !o.entry) doors.push({ A: A.id, B: B.id, p: [-1, 1].map((q) => { const e = o.c + q * (o.w / 2 + 0.08); return o.axis === 'z' ? [e, m] : [m, e]; }) });
   }
   const arc = (x, z, [p, q]) => { const a = Math.atan2(p[0] - x, p[1] - z), h = wrap(Math.atan2(q[0] - x, q[1] - z) - a) / 2; return [a + h, Math.abs(h) + 0.01]; };
   const look = (seen, id, x, z, mid, half, from) => {
