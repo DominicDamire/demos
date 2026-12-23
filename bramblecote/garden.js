@@ -3,7 +3,7 @@
 // Every piece carries its own time in an attribute, the shaders do the rest: making(p) only sets one number.
 import * as THREE from 'three';
 import { FIRST, PAVING, PLANTING, LAYOUTS, PLOT } from './data.mjs';
-import { FIRST_SEEN, picture } from './pictures.mjs';
+import { FIRST_SEEN, SMALL, picture } from './pictures.mjs';
 import { clamp, mix, smooth, fit, beside } from './fit.mjs';
 
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, sqrt, hypot, floor, PI } = Math;
@@ -98,8 +98,8 @@ function patch(mat, kind, surf = '', uni, o = {}) {
     } else if (o.vert) s.vertexShader = o.vert(s.vertexShader);
     if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${o.cut}`).replace('#include <map_fragment>', FRONT);
     if (!surf) return;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${NOISE}\n${HOLLOW}\n${MAPS.replace('*faceDirectionOf', '')}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n float hgt=0., rgh=roughness; vec3 tan3=vec3(.5,.5,1.); vec2 tuv=vec2(0.); float tStr=0.; vec3 c=diffuseColor.rgb; ${surf} diffuseColor.rgb=c;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${CLOSE}\n${NOISE}\n${HOLLOW}\n${MAPS.replace('*faceDirectionOf', '')}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n float hgt=0., rgh=roughness; vec3 tan3=vec3(.5,.5,1.); vec2 tuv=vec2(0.); float tStr=0.; vec3 c=diffuseColor.rgb; ${surf.replace(/texture2D\((t[A-Z]\w*),([^()]*)\)\.rgb/g, 'close($1,$2)')} diffuseColor.rgb=c;`)
       .replace('#include <lights_fragment_begin>', o.soft ? THROUGH : LAMPS).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rgh,.05,1.);')
       .replace('#include <aomap_fragment>', o.soft || o.key === 'pad' ? '' : 'float dim=hollow(cameraPosition-vViewPosition*mat3(viewMatrix),nonPerturbedNormal*mat3(viewMatrix)); reflectedLight.indirectDiffuse*=dim; reflectedLight.indirectSpecular*=dim; reflectedLight.directDiffuse*=mix(1.,dim,.55); reflectedLight.directSpecular*=dim;')
       .replace('#include <opaque_fragment>', o.key === 'pad' ? '#include <opaque_fragment>' : 'outgoingLight=mix(outgoingLight,uHaze.rgb,uHaze.a*smoothstep(-3.,9.,vViewPosition.z-uFar));\n#include <opaque_fragment>')
@@ -110,6 +110,8 @@ function patch(mat, kind, surf = '', uni, o = {}) {
   mat.customProgramCacheKey = () => [o.key, kind, surf.length, surf.slice(-60)].join();
   return mat;
 }
+// A visitor who comes nearer than a surface's picture is fine would see it stretched and soft. There the picture's own grain is laid over it once more, 3.7 times smaller and only its fine part (the picture over its own blur): sharp at any distance, and no larger pictures to fetch. Further off (m: the picture's points to one of the screen's) nothing changes
+const CLOSE = `vec3 close(sampler2D t,vec2 uv){ vec3 a=texture2D(t,uv).rgb; vec2 w=fwidth(uv)*float(textureSize(t,0).x); float m=max(w.x,w.y); if(m<.8){ vec2 q=uv*3.7+.31; float l=max(log2(m*3.7),0.); a*=mix(vec3(1.),textureLod(t,q,l).rgb/max(textureLod(t,q,l+3.).rgb,vec3(.02)),.85*smoothstep(.8,.4,m)); } return a; }`;
 const FRONT = `float q=(uAxis<.5?(vL.x+.5):(vL.z+.5)); q+=.07*(noise(vW*5.)-.5)+.03*(noise(vW*17.)-.5); if(uP<1.?uP>mix(uTime.x,uTime.x+.16,1.-q):uP<mix(uTime.y,uTime.z,q)||q>uLay*1.2) discard;`;
 const SURF = {
   stone: `vec3 an=abs(vNl); vec2 fc=an.y>.6?vL.zx:an.x>.6?vL.zy:vL.xy; tuv=fc*.55*(vSeed>.5?1.:-1.)+vec2(vSeed*7.3,vSeed*3.9); vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv*2.).xyz; tStr=.16;
@@ -329,7 +331,7 @@ const VIEWS = { hero: ROAD[0], plan: { yaw: 0.0, pitch: 1.45, size: 11, look: [-
 const SOLID = [[-8.1, 6.1, -2, LOW, -4.05, 4.05, 0], [-8.1, EDGE, -2, 0, -4.05, 4.05, 0], [-8.0, -5.95, -0.2, 3.1, -4.05, 4.05, 0], [-6, 6, LOW, 1.45, -4.02, -3.88, 3.5], [2.3, 5.9, DECK + 2.1, DECK + 2.5, -3.95, -0.65, 3.9], [2.9, 5.3, DECK, DECK + 0.75, -3.6, -2.8, 5.2], [-5, -3, 0, 0.85, 0.9, 2.9, 5.1], [-5.65, -2.7, 0, 0.8, -3.85, -3.0, 4.6], [EDGE + 0.42, 2.3, LOW, 0.2, -3.85, -2.5, 4.6], [EDGE + 0.42, 5, LOW, -0.1, 3.15, 3.9, 4.6], [5.55, 5.95, LOW, 0.15, -0.6, 3.9, 4.6], [-1.7, -0.1, 0.9, 2.8, -3.8, -2.4, 4.6]]
   .map(([a, b, c, d, e, f, from]) => ({ box: new THREE.Box3(V(a, c, e), V(b, d, f)), from }));
 export const QUIET = p => (p > 0.6 && p <= 1.1 ? 1 : p < 0.02 || p > 6.62 ? 2 : p > 5.76 && p <= 6.1 ? 3 : 0); // stretches where only the camera moves: the shadows are still good
-const REST = 2.5e6, MOVE = 1.15e6;                     // the most pixels in one picture, standing still and moving: a big window costs no more than a small one
+const REST = 8.3e6, MOVE = 1.8e6, HAND = [3.2e6, 0.63e6]; // the most pixels in one picture, standing still and moving; HAND: the same on phones and in narrow windows. Standing still, every pixel of the screen is drawn (up to two a point): fewer, stretched over the screen, is what looks soft
 const FURTHEST = -0.5, NEAREST = 2.2, // explore mode: out to 60% of the opening size, in to 2.2 m from the thing looked at
   rested = () => ({ yaw: 0, pitch: 0, zoom: 0, x: 0, y: 0, z: 0 });
 const DAY = { sun: rgb('#fff0d8'), power: 4.1, sky: rgb('#cfdff0'), earth: rgb('#7d7052'), fill: 0.80, env: 0.34, back: 1.7, haze: [0.46, 0.53, 0.60, 0.09] }, DUSK = { sun: rgb('#6f93d6'), power: 1.15, sky: rgb('#6f8fc4'), earth: rgb('#2c3440'), fill: 1.55, env: 0.26, back: 0.25, haze: [0.02, 0.05, 0.13, 0.28] };
@@ -340,12 +342,12 @@ const pause = () => globalThis.scheduler?.yield?.() ?? new Promise(ok => setTime
 
 export class Garden {
   #c; #r; #scene; #cam; #u; #p = 0; #choice = { ...FIRST }; #place = [0, 0, 1]; #fixed = null; #glide = null; #raf = 0; #off = []; #dead = false; #seen = true; #dirty = true; #moved = false; #stale = true; #last = 0; #slow = 0;
-  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #up = false; #shown = false; #soft = false; #rest = 0;
+  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #up = false; #shown = false; #soft = false; #rest = 0; #told = 0; #was = 0; #slack = 0; #heavy = 0;
   // the visitor's hand on top of the chapter's camera: #want is where it asks to be, #hand follows softly. zoom is a logarithm. x y z: in parts of the stage's height on the page, in metres in explore mode
   #free = false; #hand = rested(); #want = rested(); #back = false; #letGo = 0; #touch = new Map(); #pan = false; #now = null; #whence = null;
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(canvas, { quality = 'auto' } = {}) {
-    this.#c = canvas; this.#low = quality === 'low' || quality === 'auto' && (matchMedia('(pointer: coarse)').matches || innerWidth < 700);
+    this.#c = canvas; this.#low = quality === 'low' || quality === 'auto' && SMALL;
     this.ready = this.#start();
   }
   async #start() {
@@ -355,14 +357,15 @@ export class Garden {
     this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] }, uFlat: { value: 1 }, uRays: { value: this.#low ? 4 : 8 }, uHaze: { value: new THREE.Vector4() }, uFar: { value: 33 }, tTop: { value: null } };
     this.#overhead();
     // Nothing is drawn before every shader it needs is ready: a draw that meets an unfinished one stops the page until the driver is done. Shaders do not depend on what is in the pictures, so they are made while those are on the way
-    const pictures = this.#pictures(FIRST_SEEN); pictures.catch(() => {}); this.skyPic = await this.#picture('sky.jpg', true); if (this.#dead) return; this.#lights(); this.#materials(); const wait = [];
-    await this.#bits(this.#base()); if (this.#dead) return; await this.#shaders(this.#still, wait);
+    const pictures = this.#pictures(FIRST_SEEN); pictures.catch(() => {}); this.skyPic = await this.#picture('sky.jpg', true); if (this.#dead) return; this.#tell(); this.#lights(); this.#materials(); const wait = [];
+    await this.#bits(this.#base()); if (this.#dead) return; this.#tell(); await this.#shaders(this.#still, wait);
     for (let built; built !== this.#choice;) { built = this.#choice; await this.#bits(this.#build()); if (this.#dead) return; } // a choice made meanwhile counts
-    await this.#shaders(this.#parts, wait); await Promise.all([pictures, ...wait]); if (this.#dead) return;
+    this.#tell(); await this.#shaders(this.#parts, wait); await Promise.all([pictures, ...wait]); if (this.#dead) return; this.#tell();
     this.#shoot(0, 64, 40, 1, [0, 0, 1]); const gl = r.getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); // drawn once in advance: the driver finishes its own part of the shaders here, unseen
     do await new Promise(ok => setTimeout(ok, 8)); while (!this.#dead && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED);
-    if (this.#dead) return; this.#stale = this.#up = true; this.#listen(); this.#ask(); this.extra = this.#later().catch(e => console.warn('Some surfaces stay plain.', e));
+    if (this.#dead) return; this.loading?.(1); this.#stale = this.#up = true; this.#listen(); this.#ask(); this.extra = this.#later().catch(e => console.warn('Some surfaces stay plain.', e));
   }
+  #tell() { this.loading?.(++this.#told / 17); }      // how far the start is, for the page's line: the 12 first pictures and 4 steps of the building, the last one is `ready`
   // runs a job that stops at every `yield`, and lets the page breathe about once a frame
   async #bits(job) { for (let t = performance.now(); !job.next().done;) if (performance.now() - t > 10) { await pause(); if (this.#dead) return; t = performance.now(); } }
   // asks for the shaders of everything in `group`, those of the shadows too, a few at a time. wait: the promises that they are ready
@@ -382,17 +385,17 @@ export class Garden {
     await this.#pictures(Object.keys(MEAN).filter(k => !FIRST_SEEN.includes(k)));
   }
 
-  // photographed surfaces, tex/ (README: credits). Until one is there its average colour stands in. tex/far is as fine as the whole garden in the picture can show; tex/ is for a visitor who comes near
+  // photographed surfaces, tex/ (README: credits). Until one is there its average colour stands in. tex/far is as fine as the whole garden in the picture can show, tex/small the same on a phone; tex/ is for a visitor who comes near
   async #pictures(names, near) {
     this.tex ??= Object.fromEntries(Object.entries(MEAN).map(([k, m]) => { const plain = (v, space) => { const t = new THREE.DataTexture(new Uint8Array([...v, 255]), 1, 1); t.colorSpace = space; t.needsUpdate = true; return { value: t }; }; return [k, { tC: plain(tint.setRGB(...m).convertLinearToSRGB().toArray().map(x => x * 255), THREE.SRGBColorSpace), tN: plain([128, 128, 255], ''), tMean: { value: V(...m) } }]; }));
     await Promise.all(names.flatMap(k => ['tC', 'tN'].map(async slot => {
-      const t = await this.#picture(`${near ? '' : 'far/'}${k}${slot === 'tN' ? '-n' : ''}.webp`, slot === 'tC'); if (this.#shown) await idle(); if (this.#dead) return;
-      this.#r.initTexture(t); this.tex[k][slot].value.dispose(); this.tex[k][slot].value = t; if (this.#shown) { this.#moved = true; this.#ask(); } // on the card before anything is drawn with it
+      const t = await this.#picture(`${near ? '' : SMALL ? 'small/' : 'far/'}${k}${slot === 'tN' ? '-n' : ''}.webp`, slot === 'tC'); if (this.#shown) await idle(); if (this.#dead) return;
+      this.#r.initTexture(t); this.tex[k][slot].value.dispose(); this.tex[k][slot].value = t; if (!this.#up) this.#tell(); if (this.#shown) { this.#moved = true; this.#ask(); } // on the card before anything is drawn with it
     })));
   }
   async #picture(file, colour) {
     const t = new THREE.Texture(await picture(file));
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 16; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
   }
 
   // ---- the map of heights behind `hollow`
@@ -577,16 +580,14 @@ export class Garden {
     const m = n => n.toFixed(1) + ' m'; dim(-6, -4, EDGE, -4, 0, -0.6, 0.62, m(PLOT.patio)); dim(EDGE, -4, 6, -4, 0, -0.6, 0.70, m(PLOT.long - PLOT.patio)); dim(6, -4, 6, 4, 1.1, 0, 0.76, m(PLOT.wide));
     const name = (x, z, text, t) => words.push([x, up(x, z), z, text, t, 0]); name((-6 + EDGE) / 2, 0, 'Terrace', 0.6); name((DECKED[0] + DECKED[1]) / 2, (DECKED[2] + DECKED[3]) / 2, 'Deck', 0.7);
     lawn?.disc ? name(lawn.disc[0], lawn.disc[1], 'Lawn', 0.7) : lawn ? name((lawn.rect[0] + lawn.rect[1]) / 2, (DECKED[3] + lawn.rect[3]) / 2, 'Lawn', 0.7) : name((EDGE + 0.42 + 6) / 2, (DECKED[3] + 4) / 2, 'Gravel', 0.7);
-    const uni = this.ink ??= { uDraw: { value: 0 }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2() }, uPx: { value: 1 }, uInk: { value: new THREE.Color('#1d3b8f') }, tW: { value: null } }, flat = { transparent: true, depthWrite: false, uniforms: uni };
+    const uni = this.ink ??= { uDraw: { value: 0 }, uFade: { value: 1 }, uRes: { value: new THREE.Vector2() }, uPx: { value: 1 }, uInk: { value: new THREE.Color('#1d3b8f') } }, flat = { transparent: true, depthWrite: false, uniforms: uni };
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); for (const [k, v] of [['aA', A], ['aB', B], ['aK', K]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), 3)); g.instanceCount = A.length / 3;
     const lines = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...flat, side: THREE.DoubleSide, vertexShader: `attribute vec3 aA,aB,aK; uniform vec2 uRes; uniform float uDraw,uPx; varying float vS,vWd;
       void main(){ float t=clamp((uDraw-aK.x)/max(aK.y-aK.x,.001),0.,1.); vec4 a=projectionMatrix*viewMatrix*vec4(aA,1.), b=projectionMatrix*viewMatrix*vec4(mix(aA,aB,t),1.); vec2 d=(b.xy/b.w-a.xy/a.w)*uRes; d=length(d)>1e-4?normalize(d):vec2(1,0); vWd=aK.z*uPx; float w=t<=0.?0.:vWd*.75+1.; vec4 q=mix(a,b,position.x); q.xy+=vec2(-d.y,d.x)*position.y*w*2./uRes*q.w*.5; vS=position.y*w; q.z-=.0012*q.w; gl_Position=q; }`, fragmentShader: 'varying float vS,vWd; uniform vec3 uInk; uniform float uFade; void main(){ float a=clamp(vWd*.75+.5-abs(vS),0.,1.)*uFade; if(a<.01) discard; gl_FragColor=vec4(uInk,a);\n#include <colorspace_fragment>\n }' }));
-    const c = document.createElement('canvas'), x = c.getContext('2d'), row = 64; c.width = 320; c.height = row * words.length; const draw = () => { x.clearRect(0, 0, c.width, c.height); x.font = '400 34px "DM Mono", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; words.forEach(([, , , t, , paper], i) => { const w = x.measureText(t).width + 26; x.fillStyle = paper ? '#dcdeda' : 'rgba(220,222,218,.92)'; x.fillRect(160 - w / 2, i * row + 6, w, row - 12); x.fillStyle = '#1d3b8f'; x.fillText(t, 160, (i + 0.54) * row); }); }; draw();
-    const tex = new THREE.CanvasTexture(c); document.fonts?.load('400 34px "DM Mono"').then(() => { draw(); tex.needsUpdate = true; this.#ask(); }, () => {});
-    const P = [], O = [], U = [], T = [], ix = []; words.forEach(([a, y, z, , t], i) => { for (const [e, f] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { P.push(a, y, z); O.push((e - 0.5) * 160, (f - 0.5) * 32); U.push(e, 1 - (i + 1 - f) / words.length); T.push(t); } const o = i * 4; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); });
-    const wg = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['aO', O, 2], ['uv', U, 2], ['aT', T, 1]]) wg.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); wg.setIndex(ix); uni.tW.value?.dispose(); uni.tW.value = tex;
-    const label = new THREE.Mesh(wg, new THREE.ShaderMaterial({ ...flat, depthTest: false, vertexShader: 'attribute vec2 aO; attribute float aT; uniform vec2 uRes; uniform float uPx,uDraw; varying vec2 vU; varying float vA; void main(){ vU=uv; vA=smoothstep(aT,aT+.1,uDraw); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_Position.xy+=aO*uPx*2./uRes*gl_Position.w; }', fragmentShader: 'uniform sampler2D tW; uniform float uFade; varying vec2 vU; varying float vA; void main(){ vec4 t=texture2D(tW,vU); t.a*=vA*uFade; if(t.a<.01) discard; gl_FragColor=t; }' }));
-    for (const m of [lines, label]) { m.frustumCulled = false; m.renderOrder = 9; G.add(m); } label.renderOrder = 10; this.plan = [lines, label];
+    // the words are the page's own letters, set on the points they name (#name): sharp on every screen and at any size, which a picture of letters is not
+    const sign = this.words ??= this.#c.parentNode.insertBefore(Object.assign(document.createElement('div'), { className: 'words', hidden: true }), this.#c.nextSibling); sign.setAttribute('aria-hidden', 'true');
+    sign.replaceChildren(...words.map(([, , , text, , paper]) => Object.assign(document.createElement('span'), { textContent: text, className: paper ? 'on' : '' }))); this.named = words;
+    lines.frustumCulled = false; lines.renderOrder = 9; G.add(lines); this.plan = [lines];
   }
 
   // ---- what the choices change: paving, lawn or gravel, planting
@@ -652,7 +653,10 @@ export class Garden {
     if (this.#lay) { const k = clamp((t - this.#lay.t0) / 2400); for (const n of this.#lay.names) this.lays[n].uLay.value = k; this.#dirty = true; if (k < 1) live = true; else this.#lay = null; }
     if (this.#glide) { if (t - this.#glide.t0 < this.#glide.ms) live = true; else this.#glide = null; }
     const k = this.#calm.matches ? 1 : 1 - Math.exp(-dt * (this.#back ? 3.2 : 13)); let far = 0; for (const n in this.#want) { const d = this.#want[n] - this.#hand[n]; far = max(far, abs(d)); this.#hand[n] += d * k; } if (far > 0.0008 && k < 1) live = true; else Object.assign(this.#hand, this.#want);
-    const moving = live || this.#dirty || this.#moved || !!this.#touch.size; clearTimeout(this.#rest); this.#soft = moving && this.#shown; if (this.#soft) this.#rest = setTimeout(() => this.#ask(), 160); // fewer pixels while it moves, all of them when it stops
+    const moving = live || this.#dirty || this.#moved || !!this.#touch.size; clearTimeout(this.#rest);
+    // fewer pixels while it moves, all of them when it stops. Where the machine keeps up (not on phones), already when it has slowed to a crawl: a glide takes a second to come to rest, too long to look at a soft picture
+    const fast = this.#low || this.#heavy > 5 || !!this.#touch.size || !!this.#lay || !!this.#glide || this.#dirty || far * k > 0.036 * dt || abs(this.#p - this.#was) > 0.3 * dt; this.#was = this.#p; this.#slack = fast ? 0 : this.#slack + 1;
+    this.#soft = moving && this.#shown && this.#slack < 2; if (this.#soft) this.#rest = setTimeout(() => this.#ask(), 120); else if (moving && this.#slack > 3 && gap > 24 && gap < 200) this.#heavy++; // too slow at full size: not again
     this.#shown = true; this.#stale ||= this.#dirty; this.#dirty = this.#moved = false; this.draw(t); this.drawn?.();
     if (this.#soft && gap > 24 && gap < 200) this.#slow++; else this.#slow = max(0, this.#slow - 0.5);          // too slow for a while: fewer still
     if (this.#slow > 16 && this.#ease > 0.3) { this.#ease *= 0.75; this.#slow = 0; }
@@ -726,8 +730,13 @@ export class Garden {
   #shoot(t, W, H, px, place) { this.#prepare(); this.#camera(t, W, H, place); const q = this.#hand; if (!this.#free && !this.#glide && !(q.yaw || q.pitch || q.zoom || q.x || q.y)) { this.#u.uPV.value.multiplyMatrices(this.#cam.projectionMatrix, this.#cam.matrixWorldInverse); place.tall ? this.#u.uWay.value.set(0, 1, 0) : this.#u.uWay.value.set(1, 0, 3.2); } // the ways in belong to the chapter's own camera, not to the visitor's hand
      this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 * min(1, H / px / 560) : 1); this.#r.render(this.#scene, this.#cam); }
   draw(t = performance.now()) {
-    const c = this.#c, w = c.clientWidth || c.width, h = c.clientHeight || c.height, most = (this.#soft ? MOVE * this.#ease : REST) * (this.#low ? 0.55 : 1), px = min(devicePixelRatio || 1, 2, sqrt(most / (w * h))), W = Math.round(w * px), H = Math.round(h * px); if (!W || !H) return;
-    if (c.width !== W || c.height !== H) this.#r.setSize(W, H, false); this.#shoot(t, W, H, px, this.#place);
+    const c = this.#c, w = c.clientWidth || c.width, h = c.clientHeight || c.height, [rest, move] = this.#low ? HAND : [REST, MOVE], most = this.#soft ? move * this.#ease : rest, px = min(devicePixelRatio || 1, 2, sqrt(most / (w * h))), W = Math.round(w * px), H = Math.round(h * px); if (!W || !H) return;
+    if (c.width !== W || c.height !== H) this.#r.setSize(W, H, false); this.#shoot(t, W, H, px, this.#place); this.#name(px);
+  }
+  #name(px) {                                        // the plan's words, each on its point
+    const box = this.words, on = !!this.plan?.[0].visible; if (!box || !on && box.hidden) return; box.hidden = !on; if (!on) return;
+    const d = this.ink.uDraw.value, f = this.ink.uFade.value; box.style.setProperty('--s', (this.ink.uPx.value / px).toFixed(3));
+    [...box.children].forEach((el, i) => { const [x, y, z, , t] = this.named[i], [a, b] = this.spot(x, y, z), o = smooth(t, t + 0.1, d) * f; el.style.opacity = o.toFixed(3); if (o) el.style.transform = `translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-50%)`; });
   }
 
   // ---------------------------------------------------------------- for the pages
@@ -771,6 +780,6 @@ export class Garden {
     this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); out.getContext('2d').drawImage(this.#c, 0, 0); this.draw();
     return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error('No picture')))));
   }
-  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.ink?.tW.value.dispose(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.top?.dispose(); this.#r?.dispose(); }
+  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.words?.remove(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.top?.dispose(); this.#r?.dispose(); }
 }
 const noise2 = (x, z) => clamp(0.5 + 0.6 * wave(x * 0.9, z * 0.9));

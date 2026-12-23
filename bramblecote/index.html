@@ -11,6 +11,7 @@
 <link rel="icon" href="img/icon.svg">
 <link rel="preload" href="fonts/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home.css">
+<style>.poster{background:url(data:image/webp;base64,UklGRswBAABXRUJQVlA4WAoAAAAQAAAAJwAAGwAAQUxQSAQBAAARb6CgbRs2VADdvxERYNz3VPb2BuDWtq3GeX8q0PtqgPPhBnhizsl2AeyY7ZxTtlOGlL860G+G3mi5goj+M3DbNo5s52i7PQT+WU7AMqS2Es8Fu9eiwxAZhT9+SeVmudZwqVsd+XF6fFIlmveUSiUh3tqcW0P+R5oSG/1BmZvlW9p+u1uvMoMvSSh538gZfEpS567BQwYcPwvoX6Qkhy6Cg/7WK+nzCJmit/MiCA4iRLXU+tPrP/tXSyHqtVgq9o7+UoP7ZqBQRr/Y3TZ+kWyUOTIwjEFt+0X5vaV3ILx8I5KDMrcA0C5Ort9God5p91YrxmvSfrEUcsU8BwEiA9qmAGjbAFZQOCCiAAAAsAYAnQEqKAAcAD7dXqlNqKUkIjAVWqkQG4lAGH0FwYXhIII+iEGCalL/mrJabXpf+EYVvwJlC8X0/bqkPgAA/cwiUOpSHxd/uBC7nVr21oNfxIefz1btuEN5IyfG7T0dwfnIoIsbVx0OoPpfi/5Hi77Z7chO4Nw0o4S1Gi3jhZ4RGPKCIsA8nDwR/QqZbDRonp33JK/iwqh9yPZebf8/EgAA) 0 0/100% 100% no-repeat}@media (max-aspect-ratio:1/1){.poster{background-image:url(data:image/webp;base64,UklGRgQCAABXRUJQVlA4WAoAAAAQAAAAHQAAJgAAQUxQSCIBAAARb6CgbRsWF8LdiYgAnT3/slkCjrZ/apQZTrC/ZA/AZLWNYOW6dLjUDq1L6dI61A61069kDrAyp5HkgRNE9H8CyP+MABZVgVlufnx+w1T0zq4fXj9/N3+SiuEv3+8KIXha1RFKPqTIhGqrRJVKdkuz0kMIgV3XnJmERJDVvSUoARtta34HKIGz2tHwaYMitxZgO07Z2HpbI+4S1B5ba+jO4tTOBzIpc2brursoBRsN8JsIwQcANloLUAFY9kMnVgyw7HuAXTPEXTTEbwJw7gPwlNQNUAkhZgDn/A+qIXgFcPaDlAFnr6Py/ZcS4Kx2hOD+z8vN8YIHWKtN//v5enNjfsKzAGv26mhjfqKQ91zLAKzceCHveq5rWQYA5rgxSzYAAFZQOCC8AAAAkAYAnQEqHgAnAD7dZqhQKKWjoqVsyRAbiUAYOYaFjnh2SiLooCh8/EbpxWg54CmxQtsY+inusLCrdnsGAAD+2Tzx5cnGWeL0Vzj4A33Lz2b3edbGxstVPEZIx3VM6b1+8LZf3H/aIdNHm59G3uTbxClD+dpjMaUcY5VFdqSzlxSoXy6o8YLDHl9GasLZHArXSKqyRuyr1z+Ux41NtbIYXPY6tcAuCHmB1mM0CMzZWOEvPIsiDEluSgwNAAA=)}}</style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
@@ -23,6 +24,7 @@
 <a class="skip" href="#gardens">Skip the 3D story</a>
 <main>
 <section id="making" aria-label="A back garden being built">
+  <i class="load" aria-hidden="true"></i>
   <header class="top"><a class="name" href="#making">Bramblecote</a>
     <nav class="line" aria-label="Steps of the job"><i></i><ol><li><button type="button" data-go="1">Measure</button></li><li><button type="button" data-go="2">Dig</button></li><li><button type="button" data-go="3">Stone</button></li><li><button type="button" data-go="4">Timber</button></li><li><button type="button" data-go="5">Turf</button></li><li><button type="button" data-go="6">Lights</button></li><li><button type="button" data-go="7">Yours</button></li></ol></nav>
     <button type="button" class="menu" popovertarget="menu">Menu</button><nav id="menu" popover aria-label="Main"><a href="#gardens">Gardens</a><a href="#job">How a job runs</a><a href="#visit">Book a visit</a></nav></header>

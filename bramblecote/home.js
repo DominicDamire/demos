@@ -99,8 +99,8 @@ addEventListener('keydown', e => {
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', room); document.fonts.ready.then(() => garden && p >= 0 && room()); calm.addEventListener('change', ask);
 
 room();
-try {
-  const { Garden } = await import('./garden.js'), g = new Garden(canvas); g.set(choice); await g.ready; garden = g.set(choice); // chosen meanwhile
+try { // `load` moves the thin line at the top: the code has arrived, then the garden's own steps
+  const load = f => making.style.setProperty('--load', f.toFixed(3)), { Garden } = await import('./garden.js'), g = new Garden(canvas); load(0.3); g.loading = f => load(0.3 + 0.7 * f); g.set(choice); await g.ready; garden = g.set(choice); // chosen meanwhile
   p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live');
 } catch (e) {
   console.warn('No 3D here, showing the picture instead.', e);
