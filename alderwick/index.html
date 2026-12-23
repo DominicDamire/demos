@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alderwick, bespoke tailors, Savile Row</title>
 <meta name="description" content="Bespoke suits, cut and sewn by hand in London. See how a coat is made, from the wool to the last stitch.">
-<meta name="theme-color" content="#f0e7cf">
+<meta name="theme-color" content="#0b0f17">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0e7cf'/%3E%3Cpath d='M7 25 25 7' stroke='%23a3231b' stroke-width='3' stroke-dasharray='6 4'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/baskerville.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0f17'/%3E%3Cpath d='M7 25 25 7' stroke='%23c8a565' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/caslon.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="img/hero.webp" as="image">
 <link rel="stylesheet" href="home.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -17,157 +17,180 @@
 <body>
 <a class="skip" href="#cloths">Skip the film</a>
 <header class="top">
-  <a class="mark" href="#making">Alderwick</a><span class="line">Bespoke tailors, Savile Row, London</span>
-  <nav aria-label="Main"><a href="#cloths">Cloths</a><a href="#how">How it works</a><a href="#visit">Visit</a></nav>
+  <a class="mark" href="#making">Alderwick<small>Bespoke tailors, Savile Row, London</small></a>
+  <nav aria-label="Main"><a href="#materials">Materials</a><a href="#craft">Craft</a><a href="#cloths">Cloths</a><a class="btn" href="#visit">Book a fitting</a></nav>
 </header>
 
 <main>
   <section id="making" class="still" aria-label="How a suit is made"><script>document.currentScript.parentNode.classList.remove('still')</script>
     <div class="stage">
-      <div class="window"><div class="ticks" aria-hidden="true"></div><div class="plate"><img src="img/hero.webp" width="1400" height="1400" alt="A navy coat with one button and a notch lapel, on a tailor's dummy"><canvas id="cloth" aria-hidden="true"></canvas><div class="marks" aria-hidden="true"><svg></svg><div data-marks="1"><span data-n="1" data-id="single">One yarn, twisted right</span><span data-n="2" data-id="fold">Two together, twisted left</span></div><div data-marks="2"><span data-n="1" data-id="roll">The roll of cloth</span><span data-n="2" data-id="selvedge">Selvedge: the woven edge</span></div><div data-marks="3"><span data-n="1" data-id="forepart">Forepart</span><span data-n="2" data-id="back">Back</span><span data-n="3" data-id="top">Top sleeve</span><span data-n="4" data-id="side">Side body</span><span data-n="5" data-id="facing">Facing</span><span data-n="6" data-id="under">Under sleeve</span><span data-n="7" data-id="collar">Collar</span><span data-n="8" data-id="flap">Pocket flap</span><span data-n="9" data-id="welt">Breast welt</span></div><div data-marks="4"><span data-n="1" data-id="inlay">Inlay</span><span data-n="2" data-id="chalk">Chalk line<i>: the seam</i></span></div><div data-marks="5"><span data-n="1" data-id="cloth">Cloth</span><span data-n="2" data-id="canvas">Canvas</span><span data-n="3" data-id="chest">Chest piece</span><span data-n="4" data-id="felt">Felt</span><span data-n="5" data-id="pad">Shoulder pad</span><span data-n="6" data-id="lining">Lining</span></div><div data-marks="6"><span data-n="1" data-id="stitch">Pad stitch</span><span data-n="2" data-id="hair">Canvas</span><span data-n="3" data-id="needle">Needle</span></div><div data-marks="7"><span data-n="1" data-id="thread">Basting thread</span><span data-n="2" data-id="armhole">Open armhole</span><span data-n="3" data-id="canvas">Bare canvas</span><span data-n="4" data-id="mark">Chalk for the button</span><span data-n="5" data-id="inlay">Side body seam</span></div><div data-marks="8"><span data-n="1" data-id="silk">Silk over a cord</span><span data-n="2" data-id="pricking">Pricked edge</span></div><div data-marks="9"><span data-n="1" data-id="shoulder">Soft shoulder</span><span data-n="2" data-id="lapel">Notch lapel, hand rolled</span><span data-n="3" data-id="button">One button, at the waist</span><span data-n="4" data-id="pocket">Straight flap pocket</span><span data-n="5" data-id="front">Fronts cut away</span><span data-n="6" data-id="sleeve">Sleeve head with a rise</span><span data-n="7" data-id="welt">Breast welt</span></div></div></div><div class="seam" aria-hidden="true"></div></div>
-      <div class="ledger">
-        <div class="colhead" aria-hidden="true"><span>Stage</span><span>The work</span><span>Particulars</span></div>
+      <div class="plate"><img src="img/hero.webp" width="1800" height="1125" alt="A navy coat with one button and a notch lapel, on a tailor's dummy"><canvas id="cloth" aria-hidden="true"></canvas></div>
+      <div class="marks" aria-hidden="true"><svg></svg><div data-marks="1"><span data-n="1" data-id="single">One yarn, twisted right</span><span data-n="2" data-id="fold">Two together, twisted left</span></div><div data-marks="2"><span data-n="1" data-id="roll">The roll of cloth</span><span data-n="2" data-id="selvedge">Selvedge: the woven edge</span></div><div data-marks="3"><span data-n="1" data-id="forepart">Forepart</span><span data-n="2" data-id="back">Back</span><span data-n="3" data-id="top">Top sleeve</span><span data-n="4" data-id="side">Side body</span><span data-n="5" data-id="facing">Facing</span><span data-n="6" data-id="under">Under sleeve</span><span data-n="7" data-id="collar">Collar</span><span data-n="8" data-id="flap">Pocket flap</span><span data-n="9" data-id="welt">Breast welt</span></div><div data-marks="4"><span data-n="1" data-id="inlay">Inlay</span><span data-n="2" data-id="chalk">Chalk line<i>: the seam</i></span></div><div data-marks="5"><span data-n="1" data-id="cloth">Cloth</span><span data-n="2" data-id="canvas">Canvas</span><span data-n="3" data-id="chest">Chest piece</span><span data-n="4" data-id="felt">Felt</span><span data-n="5" data-id="pad">Shoulder pad</span><span data-n="6" data-id="lining">Lining</span></div><div data-marks="6"><span data-n="1" data-id="stitch">Pad stitch</span><span data-n="2" data-id="hair">Canvas</span><span data-n="3" data-id="needle">Needle</span></div><div data-marks="7"><span data-n="1" data-id="thread">Basting thread</span><span data-n="2" data-id="armhole">Open armhole</span><span data-n="3" data-id="canvas">Bare canvas</span><span data-n="4" data-id="mark">Chalk for the button</span><span data-n="5" data-id="inlay">Side body seam</span></div><div data-marks="8"><span data-n="1" data-id="silk">Silk over a cord</span><span data-n="2" data-id="pricking">Pricked edge</span></div><div data-marks="9"><span data-n="1" data-id="shoulder">Soft shoulder</span><span data-n="2" data-id="lapel">Notch lapel, hand rolled</span><span data-n="3" data-id="button">One button, at the waist</span><span data-n="4" data-id="pocket">Straight flap pocket</span><span data-n="5" data-id="front">Fronts cut away</span><span data-n="6" data-id="sleeve">Sleeve head with a rise</span><span data-n="7" data-id="welt">Breast welt</span></div></div>
+      <div class="words">
         <div class="step">
-          <div class="entry"><span class="no">I</span><span class="nm">The order</span><h1>A coat cut for one person</h1></div>
-          <p>Alderwick makes bespoke suits on Savile Row. Soft in the shoulder, shaped at the waist, one button. Scroll and see how one is made, from the wool to the last stitch.</p>
-          <dl><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Suit from</dt><dd><span data-price>£6,400</span></dd></div><div><dt>Fittings</dt><dd>Usually three</dd></div><div><dt>Handwork</dt><dd>At least fifty hours</dd></div><div><dt>Ready</dt><dd>In about three months</dd></div></dl>
+          <div><span class="lab"><b>I</b>The order</span><h1>A coat cut for one person</h1></div>
+          <div><p>Alderwick makes bespoke suits on Savile Row. Soft in the shoulder, shaped at the waist, one button. Scroll to see one made, from the wool to the last stitch.</p>
+          <dl><div><dt>Suit from</dt><dd><span data-price>£6,400</span></dd></div><div><dt>Handwork</dt><dd>At least fifty hours</dd></div><div><dt>Ready</dt><dd>In about three months</dd></div></dl></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">II</span><span class="nm">The wool</span><h2>It starts with merino wool</h2></div>
-          <p>Merino sheep grow a fine, soft wool, much of it in Australia. The long fibres are combed straight and twisted to the right into a smooth yarn, called worsted. Then two are twisted together to the left, and that makes them stronger.</p>
-          <dl><div><dt>Fibre</dt><dd>Merino</dd></div><div><dt>Yarn</dt><dd>Worsted, two-fold</dd></div><div><dt>Twist</dt><dd>Right, then left</dd></div><div><dt>Spun</dt><dd>West Yorkshire</dd></div></dl>
-          <ol class="key"><li>One yarn, twisted right</li><li>Two together, twisted left</li></ol>
+          <div><span class="lab"><b>II</b>The wool</span><h2>It starts with merino wool</h2></div>
+          <div><p>The long fibres are combed straight and twisted to the right into a smooth yarn, called worsted. Two are then twisted together to the left, and that makes them stronger.</p>
+          <dl><div><dt>Fibre</dt><dd>Merino</dd></div><div><dt>Yarn</dt><dd>Worsted, two-fold</dd></div><div><dt>Spun in</dt><dd>West Yorkshire</dd></div></dl>
+          <ol class="key"><li>One yarn, twisted right</li><li>Two together, twisted left</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">III</span><span class="nm">The cloth</span><h2>The yarn becomes your cloth</h2></div>
-          <p data-woven>Each crossing yarn goes over two and under two, and every row moves one step along. Those steps are the diagonal you see in a twill.</p>
-          <dl><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Wool</dt><dd>Merino, spun and woven in West Yorkshire</dd></div><div><dt>Weave</dt><dd><span data-kind>2/2 twill, worsted</span></dd></div><div><dt>Weight</dt><dd><span data-weight>340 g a metre</span></dd></div><div><dt>Good for</dt><dd><span data-good>Business, most of the year</span></dd></div></dl>
-          <ol class="key"><li>The roll of cloth</li><li>Selvedge: the woven edge</li></ol>
+          <div><span class="lab"><b>III</b>The cloth</span><h2>The yarn becomes your cloth</h2></div>
+          <div><p data-woven>Each crossing yarn goes over two and under two, and every row moves one step along. Those steps are the diagonal you see in a twill.</p>
+          <dl><div><dt>Cloth</dt><dd><a href="#cloths" data-name title="Choose another cloth">Harbour twill</a></dd></div><div><dt>Weave</dt><dd><span data-kind>2/2 twill, worsted</span></dd></div><div><dt>Weight</dt><dd><span data-weight>340 g a metre</span></dd></div></dl>
+          <ol class="key"><li>The roll of cloth</li><li>Selvedge: the woven edge</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">IV</span><span class="nm">The pattern</span><h2>A coat is flat pieces first</h2></div>
-          <p>The cutter drafts your pattern on paper from your measurements, lays it on the cloth and chalks round every piece. The cloth is folded, so left and right are cut together.</p>
-          <dl><div><dt>Pieces</dt><dd>Nine</dd></div><div><dt>Drafted</dt><dd>For you alone</dd></div><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Laid</dt><dd>On folded cloth</dd></div><div><dt>Kept</dt><dd>For your next suit</dd></div></dl>
-          <ol class="key"><li>Forepart</li><li>Back</li><li>Top sleeve</li><li>Side body</li><li>Facing</li><li>Under sleeve</li><li>Collar</li><li>Pocket flap</li><li>Breast welt</li></ol>
+          <div><span class="lab"><b>IV</b>The pattern</span><h2>A coat is flat pieces first</h2></div>
+          <div><p>The cutter drafts your pattern on paper, lays it on the cloth and chalks round every piece. The cloth is folded, so left and right are cut together.</p>
+          <dl><div><dt>Pieces</dt><dd>Nine</dd></div><div><dt>Drafted</dt><dd>For you alone</dd></div><div><dt>Kept</dt><dd>For your next suit</dd></div></dl>
+          <ol class="key"><li>Forepart</li><li>Back</li><li>Top sleeve</li><li>Side body</li><li>Facing</li><li>Under sleeve</li><li>Collar</li><li>Pocket flap</li><li>Breast welt</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">V</span><span class="nm">The shears</span><h2>The shears leave a little more</h2></div>
-          <p>The cutter cuts outside the line. That spare cloth, the inlay, stays hidden in the seams, so the coat can be let out if you change.</p>
-          <dl><div><dt>Cut</dt><dd>By hand</dd></div><div><dt>Where</dt><dd>Outside the chalk</dd></div><div><dt>Spare</dt><dd>The inlay, in the seams</dd></div><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Weight</dt><dd><span data-weight>340 g a metre</span></dd></div></dl>
-          <ol class="key"><li>Inlay</li><li>Chalk line<i>: the seam</i></li></ol>
+          <div><span class="lab"><b>V</b>The shears</span><h2>The shears leave a little more</h2></div>
+          <div><p>The cutter cuts outside the line. That spare cloth, the inlay, stays hidden in the seams, so the coat can be let out if you change.</p>
+          <dl><div><dt>Cut</dt><dd>By hand</dd></div><div><dt>Where</dt><dd>Outside the chalk</dd></div><div><dt>Spare</dt><dd>The inlay, in the seams</dd></div></dl>
+          <ol class="key"><li>Inlay</li><li>Chalk line<i>: the seam</i></li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">VI</span><span class="nm">The layers</span><h2>The shape is on the inside</h2></div>
-          <p>Behind the cloth lies a canvas of wool and horsehair, then a firmer chest piece, soft felt, a thin shoulder pad and the lining. They are sewn in, never glued, so the front bends with you.</p>
-          <dl><div><dt>Layers</dt><dd>Six</dd></div><div><dt>Canvas</dt><dd>Wool and horsehair</dd></div><div><dt>Fixed</dt><dd>Sewn, never glued</dd></div><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Weight</dt><dd><span data-weight>340 g a metre</span></dd></div></dl>
-          <ol class="key"><li>Cloth</li><li>Canvas</li><li>Chest piece</li><li>Felt</li><li>Shoulder pad</li><li>Lining</li></ol>
+          <div><span class="lab"><b>VI</b>The layers</span><h2>The shape is on the inside</h2></div>
+          <div><p>Behind the cloth lie a canvas, a firmer chest piece, soft felt, a thin shoulder pad and the lining. They are sewn in, never glued, so the front bends with you.</p>
+          <dl><div><dt>Layers</dt><dd>Six</dd></div><div><dt>Canvas</dt><dd>Wool and horsehair</dd></div><div><dt>Fixed</dt><dd>Sewn, never glued</dd></div></dl>
+          <ol class="key"><li>Cloth</li><li>Canvas</li><li>Chest piece</li><li>Felt</li><li>Shoulder pad</li><li>Lining</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">VII</span><span class="nm">The lapel</span><h2>Small stitches make the lapel roll</h2></div>
-          <p>The tailor bends the lapel over one hand and sews the canvas to it with hundreds of slanting pad stitches. The lapel keeps that curve. An iron alone could not give it.</p>
-          <dl><div><dt>Stitch</dt><dd>Pad stitch, slanting</dd></div><div><dt>Thread</dt><dd>Silk</dd></div><div><dt>Count</dt><dd>Hundreds in a lapel</dd></div><div><dt>Into</dt><dd>Wool and horsehair</dd></div></dl>
-          <ol class="key"><li>Pad stitch</li><li>Canvas</li><li>Needle</li></ol>
+          <div><span class="lab"><b>VII</b>The lapel</span><h2>Small stitches make the lapel roll</h2></div>
+          <div><p>The tailor bends the lapel over one hand and sews the canvas to it with hundreds of slanting stitches. The lapel keeps that curve. An iron alone could not give it.</p>
+          <dl><div><dt>Stitch</dt><dd>Pad stitch, slanting</dd></div><div><dt>Thread</dt><dd>Silk</dd></div><div><dt>Count</dt><dd>Hundreds in a lapel</dd></div></dl>
+          <ol class="key"><li>Pad stitch</li><li>Canvas</li><li>Needle</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">VIII</span><span class="nm">The baste</span><h2>You try it on half made</h2></div>
-          <p>At the first fitting, the baste, the coat is held by long white stitches and one sleeve is still off. The cutter reads how you stand, marks the shoulder, waist and length in chalk, and the coat is taken apart and cut again.</p>
-          <dl><div><dt>Fitting</dt><dd>The first</dd></div><div><dt>Thread</dt><dd>White, sewn long</dd></div><div><dt>Chalked</dt><dd>Shoulder, waist, length</dd></div><div><dt>Next</dt><dd>Taken apart, cut again</dd></div><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div></dl>
-          <ol class="key"><li>Basting thread</li><li>Open armhole</li><li>Bare canvas</li><li>Chalk for the button</li><li>Side body seam</li></ol>
+          <div><span class="lab"><b>VIII</b>The baste</span><h2>You try it on half made</h2></div>
+          <div><p>At the first fitting long white stitches hold the coat and one sleeve is still off. The cutter chalks shoulder, waist and length, then it is taken apart and cut again.</p>
+          <dl><div><dt>Fitting</dt><dd>The first</dd></div><div><dt>Thread</dt><dd>White, sewn long</dd></div><div><dt>Next</dt><dd>Taken apart, cut again</dd></div></dl>
+          <ol class="key"><li>Basting thread</li><li>Open armhole</li><li>Bare canvas</li><li>Chalk for the button</li><li>Side body seam</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">IX</span><span class="nm">The sewing</span><h2>Then it is sewn for good</h2></div>
-          <p>Pockets go in, the collar goes on, and the sleeves are set into the armholes by hand. Last come the buttonhole, silk worked over a cord with a knot at every stitch, and the fine pricking that keeps the edge flat.</p>
-          <dl><div><dt>Sleeves</dt><dd>Set in by hand</dd></div><div><dt>Buttonhole</dt><dd>Silk over a cord</dd></div><div><dt>Edge</dt><dd>Pricked by hand</dd></div><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div></dl>
-          <ol class="key"><li>Silk over a cord</li><li>Pricked edge</li></ol>
+          <div><span class="lab"><b>IX</b>The sewing</span><h2>Then it is sewn for good</h2></div>
+          <div><p>The collar goes on and the sleeves are set in by hand. Last come the buttonhole, with a knot at every stitch, and the fine pricking that keeps the edge flat.</p>
+          <dl><div><dt>Buttonhole</dt><dd>Silk over a cord</dd></div><div><dt>Sleeves</dt><dd>Set in by hand</dd></div><div><dt>Edge</dt><dd>Pricked by hand</dd></div></dl>
+          <ol class="key"><li>Silk over a cord</li><li>Pricked edge</li></ol></div>
         </div>
         <div class="step" inert>
-          <div class="entry"><span class="no">X</span><span class="nm">The coat</span><h2>This is the Alderwick cut</h2></div>
-          <p>A soft shoulder, a sleeve head with a little rise, one button at the waist and straight flap pockets. At least fifty hours of handwork go into a two-piece suit.</p>
-          <dl><div><dt>Cloth</dt><dd><span data-name>Harbour twill</span> <a href="#cloths">change</a></dd></div><div><dt>Suit from</dt><dd><span data-price>£6,400</span></dd></div><div><dt>Handwork</dt><dd>At least fifty hours</dd></div><div><dt>Buttons</dt><dd>One, at the waist</dd></div><div><dt>Ready</dt><dd>In about three months</dd></div></dl>
-          <ol class="key"><li>Soft shoulder</li><li>Notch lapel, hand rolled</li><li>One button, at the waist</li><li>Straight flap pocket</li><li>Fronts cut away</li><li>Sleeve head with a rise</li><li>Breast welt</li></ol>
+          <div><span class="lab"><b>X</b>The coat</span><h2>This is the Alderwick cut</h2></div>
+          <div><p>A soft shoulder, a sleeve head with a little rise, one button at the waist and straight flap pockets.</p>
+          <dl><div><dt>Cloth</dt><dd><a href="#cloths" data-name title="Choose another cloth">Harbour twill</a></dd></div><div><dt>Suit from</dt><dd><span data-price>£6,400</span></dd></div><div><dt>Handwork</dt><dd>At least fifty hours</dd></div></dl>
+          <ol class="key"><li>Soft shoulder</li><li>Notch lapel, hand rolled</li><li>One button, at the waist</li><li>Straight flap pocket</li><li>Fronts cut away</li><li>Sleeve head with a rise</li><li>Breast welt</li></ol></div>
         </div>
-        <a class="stamp" href="#visit">Book a fitting</a>
       </div>
       <nav class="chapters" aria-label="Stages of the coat">
-        <button type="button" data-go="0" style="--i:0" aria-label="I. The order"><span class="n">I</span><span class="pink"><i></i></span><span class="tag">The order</span></button>
-        <button type="button" data-go="1" style="--i:1" aria-label="II. The wool"><span class="n">II</span><span class="pink"><i></i></span><span class="tag">The wool</span></button>
-        <button type="button" data-go="2" style="--i:2" aria-label="III. The cloth"><span class="n">III</span><span class="pink"><i></i></span><span class="tag">The cloth</span></button>
-        <button type="button" data-go="3" style="--i:3" aria-label="IV. The pattern"><span class="n">IV</span><span class="pink"><i></i></span><span class="tag">The pattern</span></button>
-        <button type="button" data-go="4" style="--i:4" aria-label="V. The shears"><span class="n">V</span><span class="pink"><i></i></span><span class="tag">The shears</span></button>
-        <button type="button" data-go="5" style="--i:5" aria-label="VI. The layers"><span class="n">VI</span><span class="pink"><i></i></span><span class="tag">The layers</span></button>
-        <button type="button" data-go="6" style="--i:6" aria-label="VII. The lapel"><span class="n">VII</span><span class="pink"><i></i></span><span class="tag">The lapel</span></button>
-        <button type="button" data-go="7" style="--i:7" aria-label="VIII. The baste"><span class="n">VIII</span><span class="pink"><i></i></span><span class="tag">The baste</span></button>
-        <button type="button" data-go="8" style="--i:8" aria-label="IX. The sewing"><span class="n">IX</span><span class="pink"><i></i></span><span class="tag">The sewing</span></button>
-        <button type="button" data-go="9" style="--i:9" aria-label="X. The coat"><span class="n">X</span><span class="pink"><i></i></span><span class="tag">The coat</span></button>
+        <button type="button" data-go="0" aria-label="I. The order">I<span class="tag">The order</span></button>
+        <button type="button" data-go="1" aria-label="II. The wool">II<span class="tag">The wool</span></button>
+        <button type="button" data-go="2" aria-label="III. The cloth">III<span class="tag">The cloth</span></button>
+        <button type="button" data-go="3" aria-label="IV. The pattern">IV<span class="tag">The pattern</span></button>
+        <button type="button" data-go="4" aria-label="V. The shears">V<span class="tag">The shears</span></button>
+        <button type="button" data-go="5" aria-label="VI. The layers">VI<span class="tag">The layers</span></button>
+        <button type="button" data-go="6" aria-label="VII. The lapel">VII<span class="tag">The lapel</span></button>
+        <button type="button" data-go="7" aria-label="VIII. The baste">VIII<span class="tag">The baste</span></button>
+        <button type="button" data-go="8" aria-label="IX. The sewing">IX<span class="tag">The sewing</span></button>
+        <button type="button" data-go="9" aria-label="X. The coat">X<span class="tag">The coat</span></button>
       </nav>
     </div>
   </section>
 
-  <section id="cloths" class="page">
-    <div class="side"><h2>Choose a cloth</h2><p>Four we like to cut. All are merino worsteds from West Yorkshire, where fine English suiting has long been woven. Pick one and the film above is made in it.</p></div>
-    <div>
+  <section id="materials" class="page">
+    <div class="head"><div><span class="lab">Materials</span><h2>Cloth you can almost feel</h2></div><p class="lead">Four merino worsteds, spun and woven in West Yorkshire, where fine English suiting has long been made. Choose one and the film above is made in it.</p></div>
+    <div id="cloths">
       <fieldset><legend class="hide">Cloth</legend>
           <label class="tile">
             <input type="radio" name="cloth" value="harbour-twill" checked>
-            <span class="cut"><span class="pink"><img src="img/harbour-twill.webp" width="720" height="820" alt="2/2 twill, worsted, seen very close" loading="lazy"></span></span>
-            <span class="who"><span class="name">Harbour twill</span><span class="about">Navy, with a clear diagonal. Holds a crease well.</span></span>
-            <span class="facts"><span>2/2 twill, worsted</span><span>340 g a metre</span><span>Business, most of the year</span></span>
-            <span class="price">Suit from £6,400</span>
+            <span class="cut"><img src="img/harbour-twill.webp" width="1080" height="1350" alt="2/2 twill, worsted, seen very close" loading="lazy"></span>
+            <span class="name">Harbour twill</span><span class="about">Navy, with a clear diagonal. Holds a crease well.</span>
+            <span class="spec"><span>2/2 twill, worsted</span><span>340 g a metre. Business, most of the year</span><span>Suit from £6,400</span></span>
+            <span class="lab pick" aria-hidden="true"></span>
           </label>
           <label class="tile">
             <input type="radio" name="cloth" value="ashlar-herringbone">
-            <span class="cut"><span class="pink"><img src="img/ashlar-herringbone.webp" width="720" height="820" alt="Herringbone, worsted, seen very close" loading="lazy"></span></span>
-            <span class="who"><span class="name">Ashlar herringbone</span><span class="about">Dark yarns down, pale ones across. The diagonal turns back on itself.</span></span>
-            <span class="facts"><span>Herringbone, worsted</span><span>370 g a metre</span><span>Autumn and winter</span></span>
-            <span class="price">Suit from £6,700</span>
+            <span class="cut"><img src="img/ashlar-herringbone.webp" width="1080" height="1350" alt="Herringbone, worsted, seen very close" loading="lazy"></span>
+            <span class="name">Ashlar herringbone</span><span class="about">Dark yarns down, pale ones across. The diagonal turns back on itself.</span>
+            <span class="spec"><span>Herringbone, worsted</span><span>370 g a metre. Autumn and winter</span><span>Suit from £6,700</span></span>
+            <span class="lab pick" aria-hidden="true"></span>
           </label>
           <label class="tile">
             <input type="radio" name="cloth" value="fell-hopsack">
-            <span class="cut"><span class="pink"><img src="img/fell-hopsack.webp" width="720" height="820" alt="Hopsack, worsted, seen very close" loading="lazy"></span></span>
-            <span class="who"><span class="name">Fell hopsack</span><span class="about">Yarns woven in pairs. Lets the air through.</span></span>
-            <span class="facts"><span>Hopsack, worsted</span><span>280 g a metre</span><span>Warm days, and as an odd jacket</span></span>
-            <span class="price">Suit from £6,400</span>
+            <span class="cut"><img src="img/fell-hopsack.webp" width="1080" height="1350" alt="Hopsack, worsted, seen very close" loading="lazy"></span>
+            <span class="name">Fell hopsack</span><span class="about">Yarns woven in pairs. Lets the air through.</span>
+            <span class="spec"><span>Hopsack, worsted</span><span>280 g a metre. Warm days, and as an odd jacket</span><span>Suit from £6,400</span></span>
+            <span class="lab pick" aria-hidden="true"></span>
           </label>
           <label class="tile">
             <input type="radio" name="cloth" value="peat-sharkskin">
-            <span class="cut"><span class="pink"><img src="img/peat-sharkskin.webp" width="720" height="820" alt="Pick and pick, 2/2 twill, seen very close" loading="lazy"></span></span>
-            <span class="who"><span class="name">Peat sharkskin</span><span class="about">One dark yarn, one light, both ways. From across a room it is one colour.</span></span>
-            <span class="facts"><span>Pick and pick, 2/2 twill</span><span>310 g a metre</span><span>The office, most of the year</span></span>
-            <span class="price">Suit from £6,900</span>
+            <span class="cut"><img src="img/peat-sharkskin.webp" width="1080" height="1350" alt="Pick and pick, 2/2 twill, seen very close" loading="lazy"></span>
+            <span class="name">Peat sharkskin</span><span class="about">One dark yarn, one light, both ways. From across a room it is one colour.</span>
+            <span class="spec"><span>Pick and pick, 2/2 twill</span><span>310 g a metre. The office, most of the year</span><span>Suit from £6,900</span></span>
+            <span class="lab pick" aria-hidden="true"></span>
           </label>
       </fieldset>
-      <p class="note">Prices are for a two-piece suit, VAT included. Weight is per running metre. <a href="#making" data-watch>Watch this cloth being made</a></p>
+      <p class="note">Prices are for a two-piece suit, VAT included. Weight is per running metre. <a href="#making" data-watch>See this cloth being made</a></p>
+    </div>
+    <div class="stuff">
+      <div class="head"><div><span class="lab">Under the cloth</span><h2>The part you never see</h2></div><p class="lead">The front of a coat has six layers. What lies inside gives it its line, and it is chosen as carefully as the cloth.</p></div>
+      <figure class="big"><div><img src="img/canvas-close.webp" width="1600" height="1000" alt="Pale canvas of wool and horsehair, seen very close" loading="lazy"></div><figcaption><h3>Horsehair canvas</h3><p>Wool one way, horsehair the other. The hair springs back when it is bent, so the front keeps its line and still moves with you.</p></figcaption></figure>
+      <figure><div><img src="img/silk.webp" width="1000" height="1000" alt="A buttonhole worked in pale blue silk on navy cloth" loading="lazy"></div><figcaption><h3>Silk twist</h3><p>Buttonholes are worked in silk over a cord, with a knot at every stitch. Silk is strong for its thickness, and it keeps its shine.</p></figcaption></figure>
+      <figure><div><img src="img/horn.webp" width="1000" height="1000" alt="A polished horn button sewn to the front of a navy coat" loading="lazy"></div><figcaption><h3>Horn buttons</h3><p>Cut from real horn and polished. The markings grow in it, so no two buttons are quite the same.</p></figcaption></figure>
+      <figure class="big"><div><img src="img/lining.webp" width="1600" height="1000" alt="The lining of the coat, with its hem turned and stitched" loading="lazy"></div><figcaption><h3>The lining</h3><p>Smooth, so the coat slides on over a shirt. It is felled by hand, with a little ease left in it to move.</p></figcaption></figure>
+      <figure class="full"><div><img src="img/leather.webp" width="2000" height="860" alt="The edge of a brown leather book, with its grain, a gilt line and a row of waxed stitches" loading="lazy"></div><figcaption><h3>The order book</h3><p>Your measures and notes are kept in a book bound in grained leather, saddle stitched with waxed thread. Leather is chosen here for the same reason as cloth: it gets better with use.</p></figcaption></figure>
     </div>
   </section>
 
-  <section id="how" class="page">
-    <div class="side"><h2>How a suit is made for you</h2><img src="img/canvas.webp" width="1000" height="1200" alt="Canvas being pad stitched to a lapel with silk" loading="lazy"></div>
-    <ol>
-      <li><span class="no" aria-hidden="true">I</span><h3>Consultation</h3><p>We talk about where you will wear it, choose a cloth together, and the cutter takes your measurements.</p></li>
-      <li><span class="no" aria-hidden="true">II</span><h3>Pattern</h3><p>A cutter drafts a paper pattern for you alone, chalks it onto the cloth and cuts by hand. Then the tailors sew. We keep the pattern for your next suit.</p></li>
-      <li><span class="no" aria-hidden="true">III</span><h3>Fittings</h3><p>Usually three. The first, called the baste, is held together with loose white thread, so it can come apart and be cut again.</p></li>
-      <li><span class="no" aria-hidden="true">IV</span><h3>Finishing</h3><p>Linings are felled, buttonholes worked and edges stitched by hand. Then it is pressed and it is yours, about three months after your first visit.</p></li>
+  <section id="craft" class="page light">
+    <div class="head"><div><span class="lab">Craft</span><h2>Time is the rarest material</h2></div><p class="lead">About three months pass between your first visit and the finished suit. This is what goes into them.</p></div>
+    <ol class="nums">
+      <li><span class="num">50<sup>+</sup></span><span class="lab">Hours by hand</span><p>At least fifty hours of handwork go into a two-piece suit.</p></li>
+      <li><span class="num">3</span><span class="lab">Fittings</span><p>Usually three. The first is held together with loose white thread.</p></li>
+      <li><span class="num">9</span><span class="lab">Pattern pieces</span><p>Drafted on paper for you alone, and kept for your next suit.</p></li>
+      <li><span class="num">6</span><span class="lab">Layers in a front</span><p>Sewn to one another, never glued.</p></li>
     </ol>
   </section>
 
+  <section id="how" class="page light">
+    <img src="img/canvas.webp" width="1000" height="1200" alt="Canvas being pad stitched to a lapel with silk" loading="lazy">
+    <div><span class="lab">How it works</span><h2>How a suit is made for you</h2>
+    <ol>
+      <li><span class="lab" aria-hidden="true">I</span><h3>Consultation</h3><p>We talk about where you will wear it, choose a cloth together, and the cutter takes your measurements.</p></li>
+      <li><span class="lab" aria-hidden="true">II</span><h3>Pattern</h3><p>A cutter drafts a paper pattern for you alone, chalks it onto the cloth and cuts by hand. Then the tailors sew. We keep the pattern for your next suit.</p></li>
+      <li><span class="lab" aria-hidden="true">III</span><h3>Fittings</h3><p>Usually three. The first, called the baste, is held together with loose white thread, so it can come apart and be cut again.</p></li>
+      <li><span class="lab" aria-hidden="true">IV</span><h3>Finishing</h3><p>Linings are felled, buttonholes worked and edges stitched by hand. Then it is pressed and it is yours, about three months after your first visit.</p></li>
+    </ol></div>
+  </section>
+
   <section id="visit" class="page">
-    <div class="side"><h2>Come and see us</h2>
-      <p>The first visit takes about an hour and costs nothing.</p>
-      <address>Savile Row, London<br><a href="tel:02079460148">020 7946 0148</a></address>
-      <p class="hours">Monday to Friday, 9am to 5.30pm. Saturday by appointment.</p>
+    <div><span class="lab">Private appointments</span><h2>Come and see us</h2>
+      <p class="lead">The first visit takes about an hour and costs nothing.</p>
+      <dl class="where"><dt>Where</dt><dd>Savile Row, London</dd><dt>Telephone</dt><dd><a href="tel:02079460148">020 7946 0148</a></dd><dt>Hours</dt><dd>Monday to Friday, 9am to 5.30pm. Saturday by appointment.</dd></dl>
     </div>
     <form novalidate>
       <label>Your name<input name="name" autocomplete="name" required></label>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>A day that suits you<input name="day" type="date" required></label>
       <label>Cloth you have in mind<select name="cloth"><option value="harbour-twill">Harbour twill</option><option value="ashlar-herringbone">Ashlar herringbone</option><option value="fell-hopsack">Fell hopsack</option><option value="peat-sharkskin">Peat sharkskin</option><option value="">Not sure yet</option></select></label>
-      <button class="stamp">Ask for this day</button>
+      <button class="btn">Ask for this day</button>
       <p role="status"></p>
     </form>
   </section>
 </main>
 
-<footer><span class="mark">Alderwick</span><span>Concept site by 101 Solutions</span></footer>
+<footer>
+  <div class="foot"><div><a class="mark" href="#making">Alderwick</a></div>
+    <div><p class="lab">The house</p><p>Savile Row, London<br>020 7946 0148</p></div>
+    <nav aria-label="Footer"><p class="lab">See</p><ul><li><a href="#making">How a coat is made</a></li><li><a href="#materials">Materials</a></li><li><a href="#craft">Craft</a></li><li><a href="#visit">Book a fitting</a></li></ul></nav>
+  </div>
+  <p class="small">Concept site by 101 Solutions. Alderwick is not a real shop.</p>
+</footer>
 
 </body>
 </html>

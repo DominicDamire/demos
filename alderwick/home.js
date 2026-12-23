@@ -1,8 +1,8 @@
 // The home page: one suit is made as the visitor scrolls. #making is tall, its stage stays put, the scroll position is the only state.
-import { CLOTHS, FIRST, STORY, gbp } from './data.mjs';
+import { CLOTHS, FIRST, STORY, gbp, seat, shade } from './data.mjs';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const making = $('#making'), stage = $('.stage'), steps = $$('.step'), tabs = $$('[data-go]'), form = $('#visit form'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const making = $('#making'), stage = $('.stage'), top_ = $('.top'), words = $('.words'), steps = $$('.step'), tabs = $$('[data-go]'), form = $('#visit form'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = x => x * x * (3 - 2 * x), LAST = steps.length - 1, REST = 0.13;
 let cloth = null, p = 0, aim = 0, then = 0, frame = 0, here = -1;
 
@@ -14,14 +14,16 @@ const at = () => { let w = clamp(-making.getBoundingClientRect().top / road()) *
 const tell = () => {
   steps.forEach((s, i) => { const d = p - i, on = ease(clamp((d + 0.88) / 0.08)) * ease(clamp((0.12 - d) / 0.08)); s.style.opacity = on.toFixed(3); s.inert = on < 0.5; }); // the words come as soon as the work begins
   const now = Math.round(p); if (now !== here) { here = now; tabs.forEach((b, i) => (i === now ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'))); }
-  stage.style.setProperty('--done', (p / LAST).toFixed(4));
+  stage.style.setProperty('--done', (p / LAST).toFixed(4)); stage.style.setProperty('--band', shade(p).toFixed(3));
 };
+const rise = () => stage.style.setProperty('--rise', `${stage.clientHeight - words.offsetTop}px`); addEventListener('resize', rise); document.fonts.ready.then(rise); // how high the words stand, so the dark behind them reaches as far
 const draw = now => {
-  const dt = Math.min(0.12, (now - then) / 1000 || 0.016); then = now;
+  const dt = Math.min(0.12, Math.max(0, now - then) / 1000 || 0.016); then = now;
   p = calm.matches ? Math.round(aim) : Math.abs(aim - p) < 0.0005 ? aim : p + Math.sign(aim - p) * Math.min(Math.abs(aim - p), Math.max(Math.abs(aim - p) * (1 - Math.exp(-dt * 8)), dt * 0.12)); // a wheel goes in jumps, the cloth does not. The last bit runs at an even pace, so the sharp picture comes soon
-  cloth?.making(p); tell(); frame = p === aim || calm.matches ? 0 : requestAnimationFrame(draw);
+  film(); tell(); frame = p === aim || calm.matches ? 0 : requestAnimationFrame(draw);
 };
-const go = () => { if (making.classList.contains('still')) return; aim = at(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(draw); } };
+const film = () => cloth?.place(...seat(p, stage.clientWidth, stage.clientHeight)).making(p); // the words have the lower part of the window, so the picture stands a little higher
+const go = () => { top_.classList.toggle('clear', !making.classList.contains('still') && making.getBoundingClientRect().bottom > top_.offsetHeight); if (making.classList.contains('still')) return; aim = at(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(draw); } };
 addEventListener('scroll', go, { passive: true }); addEventListener('resize', go); calm.addEventListener('change', go); go();
 
 // the names in the picture, each with a thin line to its part. Where there is no room the last ones in data.mjs are left out
@@ -32,24 +34,26 @@ const TALL = { forepart: 0, top: 0, flap: 0, collar: 0 }; // in a tall one: thes
 const name = () => {
   let lines = ''; for (const { n, box, tags } of names) {
     const d = p - n, on = ease(clamp((0.1 - d) / 0.06)) * ease(clamp((d + (LEAD[n] ?? 0.1)) / 0.06)); box.style.opacity = on; if (!on) continue;
-    const W = box.clientWidth, H = box.clientHeight, wide = W >= H, rows = [1, 2, 5, 6, 8].includes(n) || (n < 5 ? wide : !wide), pad = 12, gap = rows ? 14 : 6, room = `${W} ${H}`, ids = Object.keys(tags), at = cloth.marks(n).filter(([id]) => tags[id]);
+    const W = box.clientWidth, H = box.clientHeight, wide = W >= H, rows = [1, 2, 5, 6, 8].includes(n) || (n < 5 ? wide : !wide), pad = 20, gap = rows ? 14 : 6, room = `${W} ${H}`, ids = Object.keys(tags), at = cloth.marks(n).filter(([id]) => tags[id]);
     const near = !rows && wide ? H * 0.43 : 1e4; // beside the coat, not out at the edge of a wide picture
-    if (box.room !== room) { box.room = room; number(n, box, false); }
+    if (n === 3 && wide && W > 900) { box.style.opacity = 0; continue; } // on a big picture the names printed on the card can be read
+    if (box.room !== room) { box.room = room; number(n, box, false); box.top = top_.offsetHeight; }
+    const T = box.top + 4, B = words.offsetTop + steps[n].offsetTop - 20, from = rows ? pad : T, till = rows ? W - pad : B; // free of the head and of the words
     const wire = (q, x, y) => { q.e.style.cssText = `visibility:visible;opacity:${q.lit};transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }, thread = (q, a) => { if (!q.lit) return; const l = 'M' + [a, ...[...q.via].reverse(), [q.x, q.y]].map(v => v.map(c => c.toFixed(1))).join('L'); lines += `<g opacity="${(on * q.lit).toFixed(3)}"><path class="dark" d="${l}"/><path d="${l}"/><circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3"/></g>`; };
     const plan = () => {
       const pts = at.map(([id, x, y, lit, via]) => ({ id, k: ids.indexOf(id), e: tags[id], x, y, lit, via, w: tags[id].offsetWidth, h: tags[id].offsetHeight })).filter(q => rows || !wide || W > 420 || q.w < W / 2 - H * 0.32 - pad), beside = n === 3 && wide ? pts.filter(q => BOARD[q.id] === 'left') : [], rest = pts.filter(q => !beside.includes(q));
-      const long = rows ? W : H, size = q => (rows ? q.w : q.h), full = row => row.reduce((a, q) => a + size(q) + gap, pad * 2 - gap) > long;
+      const size = q => (rows ? q.w : q.h), full = row => row.reduce((a, q) => a + size(q) + gap, -gap) > till - from;
       const mid = rest.reduce((a, q) => a + (rows ? q.y : q.x), 0) / rest.length, line = n === 5 && !full(rest), side = q => (n === 3 ? (wide ? BOARD[q.id] : TALL[q.id] ?? 1) : +(!line && (n === 5 ? !(q.k % 2) : (rows ? q.y : q.x) > mid))); // the layers are named in one line if there is room
-      return { long, size, full, pts, beside, sides: [0, 1].map(s => rest.filter(q => side(q) === s)) }; };
+      return { size, full, pts, beside, sides: [0, 1].map(s => rest.filter(q => side(q) === s)) }; };
     let now = plan(); if ((n === 3 || n === 5) && (now.sides.some(now.full) || (!rows && W < 300) || (n === 3 && wide && (H < 300 || now.beside.some(q => q.x - q.w < 34)))) && !box.classList.contains('short')) { number(n, box, true); now = plan(); }
-    const { long, size, full, pts, beside, sides } = now; for (const id of ids) tags[id].style.visibility = 'hidden';
+    const { size, full, pts, beside, sides } = now; for (const id of ids) tags[id].style.visibility = 'hidden';
     if (n === 3 && box.classList.contains('short')) { for (const q of pts) wire(q, q.x - q.w / 2 + (q.via.length || beside.includes(q) ? 13 : 0), q.y - q.h / 2); continue; } // a number lies on its piece and needs no line
     for (const q of beside) { const x = q.x - q.w - 22, y = q.y - q.h / 2; wire(q, x, y); thread(q, [x + q.w + 5, q.y]); }
     for (const side of [0, 1]) {
       const to = q => (rows ? (q.via.at(-1)?.[0] ?? q.x) : (q.via.at(-1)?.[1] ?? q.y)), row = sides[side].sort((a, b) => a.k - b.k);
       while (full(row)) row.pop(); row.sort((a, b) => to(a) - to(b));
-      let end = pad; for (const q of row) { q.s = Math.max(end, to(q) - size(q) / 2); end = q.s + size(q) + gap; } end = long - pad; for (const q of [...row].reverse()) { q.s = Math.min(q.s, end - size(q)); end = q.s - gap; }
-      for (const q of row) { const x = rows ? q.s : side ? Math.min(W - pad - q.w, W / 2 + near) : Math.max(pad, W / 2 - near - q.w), y = rows ? (side ? H - pad - q.h : pad) : q.s; wire(q, x, y); thread(q, rows ? [Math.min(x + q.w - 6, Math.max(x + 6, to(q))), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2]); }
+      let end = from; for (const q of row) { q.s = Math.max(end, to(q) - size(q) / 2); end = q.s + size(q) + gap; } end = till; for (const q of [...row].reverse()) { q.s = Math.min(q.s, end - size(q)); end = q.s - gap; }
+      for (const q of row) { const x = rows ? q.s : side ? Math.min(W - pad - q.w, W / 2 + near) : Math.max(pad, W / 2 - near - q.w), y = rows ? (side ? B - q.h : T) : q.s; wire(q, x, y); thread(q, rows ? [Math.min(x + q.w - 6, Math.max(x + 6, to(q))), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2]); }
     }
   }
   wires.innerHTML = lines;
@@ -59,8 +63,8 @@ const number = (n, box, short) => { box.classList.toggle('short', short); steps[
 
 // one choice of cloth for the film, the ledger and the form
 const pick = id => {
-  const c = CLOTHS.find(x => x.id === id) ?? FIRST; cloth?.set(c.id); const put = (k, t) => $$(`[data-${k}]`).forEach(e => { e.textContent = t; }); put('name', c.name); put('kind', c.kind); put('weight', `${c.weight} g a metre`); put('good', c.good); put('price', gbp(c.price)); put('woven', c.woven);
-  form.elements.cloth.value = c.id; stage.style.setProperty('--strip', `url(img/strip-${c.id}.webp)`);
+  const c = CLOTHS.find(x => x.id === id) ?? FIRST; cloth?.set(c.id); const put = (k, t) => $$(`[data-${k}]`).forEach(e => { e.textContent = t; }); put('name', c.name); put('kind', c.kind); put('weight', `${c.weight} g a metre`); put('price', gbp(c.price)); put('woven', c.woven);
+  form.elements.cloth.value = c.id;
 };
 const chosen = () => $('.tile :checked').value;
 $('#cloths fieldset').addEventListener('change', e => pick(e.target.value)); pick(chosen()); // a browser may bring the old choice back after a reload
@@ -74,8 +78,8 @@ const day = form.elements.day, d = new Date(); day.min = new Date(d - d.getTimez
 form.addEventListener('submit', e => { e.preventDefault(); const bad = $$(':invalid', form).find(x => x.name); $('[role=status]', form).textContent = bad ? `Please check this one: ${bad.labels[0].firstChild.textContent.toLowerCase()}.` : 'Thank you. This is a concept site, so nothing was sent.'; bad?.focus(); });
 
 // without WebGL the picture stays and the words stand one after another
-const still = () => { cancelAnimationFrame(frame); making.classList.add('still'); making.classList.remove('live'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); };
+const still = () => { top_.classList.remove('clear'); cancelAnimationFrame(frame); making.classList.add('still'); making.classList.remove('live'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); };
 try {
   const { Cloth } = await import('./cloth.js'); cloth = new Cloth($('#cloth')); addEventListener('lost', still); making.addEventListener('lost', still); window.alderwick = cloth; cloth.drawn = name;
-  pick(chosen()); cloth.making(p); await cloth.ready; making.classList.add('live');
+  pick(chosen()); film(); await cloth.ready; making.classList.add('live');
 } catch (e) { console.warn('No live film:', e.message); cloth = null; still(); }

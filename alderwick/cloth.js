@@ -177,7 +177,7 @@ const PAD = { row: 4, from: -8, count: 4 }; // the row in work, its first stitch
 function padding(c, coat) {
   const scene = new THREE.Scene(), silk = linear(c.silk), tail = strand(silk, 260, 0.3), N = needle(17, 0.3), cm = n => (n + 0.5 - 0.5 * mod(PAD.row, 2)) * 0.95, din = (PAD.row + 0.5) * 0.75, loose = new THREE.Group(); loose.add(tail.group ?? tail, N); put(scene, loose);
   const pin = (l, d, h = 0) => { const [p, n] = coat.pin(l, d); return add(p, n, h); }, A = [], B = []; for (let n = 0; n <= PAD.count + 1; n++) { const l = cm(PAD.from + n); A.push([pin(l - 0.318, din + 0.088, 0.16), pin(l - 0.318, din + 0.088, -0.5)]); B.push([pin(l + 0.318, din - 0.088, 0.16), pin(l + 0.318, din - 0.088, -0.5)]); }
-  const mid = pin(cm(PAD.from + PAD.count / 2), din), up = coat.pin(cm(PAD.from + 2), din)[1], centre = t => add(m3(A[0][0], A[PAD.count][0], t), [0, 0, 0]), row = pin(cm(PAD.from - 3), din + 1.5); let was = '';
+  const mid = pin(cm(PAD.from + PAD.count / 2), din), up = coat.pin(cm(PAD.from + 2), din)[1], centre = t => add(m3(A[0][0], A[PAD.count][0], t), [0, 0, 0]), row = pin(cm(PAD.from + 1) + 0.3, din + 0.3); let was = '';
   const update = t => {
     const at = clamp(t) * PAD.count - 1e-6 + 0.0001, k = min(PAD.count - 1, max(0, floor(at))), f = clamp(at - k), key = at.toFixed(4); if (key === was) return; was = key;
     const a = A[k], b = B[k], a1 = A[k + 1], b1 = B[k + 1], go = unit(add(a1[0], b[0], -1)), out = add(add(go, up, 0.55), [0.42, 0, 0]), in_ = smooth(0, 0.36, f), pull = smooth(0.36, 0.74, f), home = smooth(0.74, 1, f), rest = q => add(add(q[0], go, -3.2), up, 1.3), go1 = unit(add(A[min(k + 2, PAD.count + 1)][0], b1[0], -1)), d0 = add(go, up, -0.16), d1 = add(go1, up, -0.16);
@@ -187,7 +187,7 @@ function padding(c, coat) {
     for (const o of N.children) o.material.uniforms.uUnder.value.set(...(f > 0.06 && f < 0.56 ? [y0 + AT[5][1], y1 + AT[5][1]] : [1e6, 1e6]));
     thread(N, tail, eye => { const s0 = add(m3(a[0], eye, 0.3), up, 1.5), s1 = add(m3(a[0], eye, 0.7), up, 0.7), over = add(m3(a[0], b[0], 0.5), up, 0.22 + 2.6 * (1 - snug) * sewn); return [a[1], a[0], m3(s0, over, sewn), m3(s1, b[0], sewn), m3(m3(s1, eye, 0.25), b[1], sewn), m3(m3(s1, eye, 0.4), a1[1], sewn), m3(m3(s1, eye, 0.6), a1[0], sewn), m3(m3(s1, eye, 0.8), add(m3(a1[0], eye, 0.5), up, 1.2 * (1 - snug) + 1.6), sewn)]; }, tip, dir);
   };
-  return { scene, S: 34, update, leave: away(loose), done: t => (11 - PAD.row) * 40 + PAD.from + floor(clamp(t) * PAD.count - 1e-6 + 0.0001) + 20, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from - 1), din + 0.75)], ['hair', row]],
+  return { scene, S: 34, update, leave: away(loose), done: t => (11 - PAD.row) * 40 + PAD.from + floor(clamp(t) * PAD.count - 1e-6 + 0.0001) + 20, marks: () => [['needle', add(N.position.toArray(), unit(out_(N)), -9)], ['stitch', pin(cm(PAD.from + 3), din + 0.75)], ['hair', row]],
     pose: t => { const p = add(centre(t * 0.8 + 0.1), LITE ? [9, 0, 0] : [16, 0, 0]); return { at: p, yaw: mix(24, 14, t), tilt: 38, size: LITE ? 52 : 45, focus: p, ap: 0.03, ex: 1.25 }; } };
 }
 const out_ = N => new THREE.Vector3(1, 0, 0).applyQuaternion(N.quaternion).toArray();
@@ -286,7 +286,7 @@ export class Cloth {
   #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
   #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; this.#pace(t); this.draw(); }); }
   #pace(t) { const d = t - this.#t; this.#t = t; if (d > 90 || this.steady) { this.#slow = 0; return; } this.#slow = this.#slow * 0.9 + d * 0.1; if (this.#slow > 24 && this.#fast > 0.6) { this.#fast = max(0.6, this.#fast * 0.85); this.#slow = 12; } } // too slow for a while: fewer pixels
-  #move() { this.#ratio = this.#fast; clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(FAST, this.#cap, this.#fast * 1.1); this.#ask(); }, 120); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
+  #move() { this.#ratio = min(this.#fast, this.#cap - 1e-6); clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(FAST, this.#cap, this.#fast * 1.1); this.#ask(); }, 120); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
   draw() {
     const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const most = this.#ratio < this.#cap ? (LITE ? 0.5e6 : 0.75e6) * this.#fast ** 2 : LITE ? 2.5e6 : 6e6, ratio = min(this.#ratio, sqrt(most / (w * h))), W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
     if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; } this.#shoot(this.#p, W, H, null, this.#place); this.drawn?.();
