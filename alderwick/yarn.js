@@ -228,17 +228,29 @@ void main(){ vec3 V=normalize(cameraPosition-vP),T=normalize(vT),B=normalize(cro
 }
 
 // ---------------------------------------------------------------- steel, chalk, and the dark layer under the cloth
-export function solid(geometry, { kind = 0, colour = [0.62, 0.63, 0.64], count = 0 } = {}) {
-  const own = { uK: { value: kind }, uC: { value: new THREE.Vector3(...colour) }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) } }, uniforms = { ...LIGHT, ...own };
+export function solid(geometry, { kind = 0, colour = [0.62, 0.63, 0.64], bed = [0.03, 0.04, 0.06], count = 0 } = {}) {
+  const own = { uK: { value: kind }, uC: { value: new THREE.Vector3(...colour) }, uBed: { value: new THREE.Vector3(...bed) }, uKeep: { value: new THREE.Vector3(1, -1e6, -1e6 + 1) }, uUnder: { value: new THREE.Vector2(1e6, 1e6) } }, uniforms = { ...LIGHT, ...own };
   const V = `varying vec3 vN,vP,vO; void main(){ mat4 m=modelMatrix; ${count ? 'm=m*instanceMatrix;' : ''} vO=position; vN=normalize(mat3(m)*normal); vec4 p=m*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`;
   const F = /* glsl */`
 ${LIT} varying vec3 vN,vP,vO; uniform float uK; uniform vec3 uC;
 ${KEEP}
+// The shears, ground lengthwise (3), and their screw, turned on a lathe (4). The scratches spread what the steel mirrors across them: lamp, room, and under the horizon the cloth (uBed)
+uniform vec3 uBed;
+vec3 around(vec3 r){ return mix(uBed*(2.8+2.8*smoothstep(-1.,0.,r.z))/(1.+16.*uBed.g)+.07,min(studio(r,.42),vec3(1.25)),smoothstep(-.6,.35,r.z)); }
+vec3 ground(vec3 N,vec3 V,float sh){
+  vec3 up=vec3(0.,0.,1.); float ao=1., s, edge=0.;
+  if(uK>3.5){ float r=length(vO.xz); up=vec3(vO.x,0.,vO.z)/max(r,.01); s=vn(vec2(r*22.,2.)); N=normalize(N+up*(smoothstep(1.3,1.68,r)*.9+(s-.5)*.12)); ao=1.-.35*smoothstep(1.5,1.72,r); }
+  else { float z=abs(vO.z), h=max(.4,8.5*(1.-pow(clamp(vO.x/46.,0.,1.),1.7))), q=abs(N.y)<.6?vO.y*2.:vO.z, w=max(fwidth(q),1e-4); s=.5+(vn(vec2(vO.x*.05,q*3.1))-.5)*.5*(1.-smoothstep(.1,.3,w))+(vn(vec2(vO.x*.09+9.,q*8.3))-.5)*.7*(1.-smoothstep(.04,.13,w))+(vn(vec2(vO.x*.16+4.,q*27.))-.5)*.6*(1.-smoothstep(.012,.04,w)); edge=1.-smoothstep(.85,1.,z);
+    N=normalize(N+up*((clamp(z/h,0.,1.2)-.45)*1.15+edge*.7+(s-.5)*.3)+vec3(.12*sin(vO.x*.1+1.),0.,0.)); // hollow in the middle, with a fine bevel along the cutting edge
+    ao=1.-.6*exp(-max(0.,length(vO.xz-vec2(-3.,4.6))-1.8)/.45); ao*=1.-.45*(1.-smoothstep(.0,.07,abs(z-1.))); }
+  vec3 c=vec3(0.); float w=0.; for(int i=-3;i<4;i++){ float o=float(i)*.17, k=exp(-o*o*5.); c+=k*around(reflect(-V,normalize(N+up*o))); w+=k; } c/=w;
+  vec3 H=normalize(uL+V), T=uK>3.5?normalize(cross(up,vec3(0.,1.,0.))):vec3(1.,0.,0.); float th=dot(T,H); c=c*mix(.5,1.,sh)+uSky*.12+uLc*sh*.05*max(0.,dot(N,uL)+.3)+uLc*sh*pow(sqrt(max(0.,1.-th*th)),uK>3.5?60.:28.)*max(0.,dot(N,uL))*.4;
+  return c*mix(uC,vec3(1.),pow(1.-max(dot(N,V),0.),5.))*ao*(.62+.76*s)*(.93+.14*vn(vO.xz*vec2(.12,.5))); }
 void main(){ kept(); vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float sh=shadow(vP,N); vec3 c;
-  if(uK<.5||uK>2.5){ if(uK>2.5) N=normalize(N+vec3(0.,0.,abs(vO.z)<1.1?.75:.12));                                          // polished steel, with the faint lines the wheel leaves
+  if(uK>2.5) c=ground(N,V,sh);
+  else if(uK<.5){                                          // polished steel, with the faint lines the wheel leaves
     float l=vn(vec2(vO.x*.35,vO.y*38.+vO.z*38.))-.5; N=normalize(N+vec3(0.,.6,.8)*l*.045); vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.);
-    c=mix(uC,vec3(1.),f)*studio(R,.12)*mix(.6,.8,sh)*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; if(uK>2.5){ float z=abs(vO.z), g=vn(vec2(vO.x*.9,z*.22))*.5+vn(vec2(vO.x*9.,z*.4))*.3+vn(vec2(vO.x*34.,z*.7))*.2, sheen=pow(.5+.5*sin(vO.x*.11+z*.16+V.x*5.),3.), bevel=1.-smoothstep(1.02,1.12,z); // brushed across, and ground bright along the edge
-      c=uC*(uSky*.9+uLc*mix(.25,1.,sh)*(.1+.2*max(0.,dot(N,uL))+.26*sheen))*(.62+.62*g); c=mix(c,uC*(uSky*1.3+uLc*mix(.35,1.,sh)*(.34+.3*sheen))*(.86+.2*g),bevel); c*=1.-.6*(1.-smoothstep(.0,.05,abs(z-1.12))); c+=uC*f*.5; } }
+    c=mix(uC,vec3(1.),f)*min(studio(R,.12),vec3(1.3))*mix(.45,.8,sh)*mix(.22,1.,smoothstep(-.1,.95,dot(N,uL)))*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; }
   else if(uK<1.5){ float g=vn(vO.xy*3.+vO.z)*.5+vn(vO.xz*11.)*.3+vn(vO.yz*29.)*.2; c=uC*(.8+.35*g)*(uLc*max(0.,dot(N,uL)*.8+.2)*mix(.15,1.,sh)+uLc2*max(0.,dot(N,uL2))+mix(uGround,uSky,N.z*.5+.5)); }
   else c=uC*(uLc*max(0.,dot(N,uL))*sh*.6+uSky*.35);
   gl_FragColor=vec4(c,1.); }`;

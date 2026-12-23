@@ -138,16 +138,16 @@ function weaving(c) {
 
 // ---------------------------------------------------------------- 4 the shears. The cloth, its chalk and the cut are the board's own
 export const LINE = 5.6, CUT = LINE - INLAY * SCALE; // the chalk line, and the cut outside it
-function blade(L, H, up) {                            // the edge runs along x at z = 0 from the screw to the point, the back is a gentle curve, the arm rises to the hand
+function blade(L, H, up, bed) {                            // the edge runs along x at z = 0 from the screw to the point, the back is a gentle curve, the arm rises to the hand
   const s = new THREE.Shape(); s.moveTo(-6, 0); s.lineTo(L, 0.25); s.quadraticCurveTo(L * 0.6, H * 0.85, 0, H); s.quadraticCurveTo(-30, H * 1.2, -90, up ? 34 : H); s.lineTo(-330, up ? 120 : H); s.lineTo(-330, up ? 108 : 0); s.lineTo(-90, up ? 24 : 0); s.quadraticCurveTo(-34, up ? 1 : 0, -6, 0); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelOffset: -0.3, bevelSegments: 2, curveSegments: 24 }); g.rotateX(PI / 2); if (!up) g.scale(1, 1, -1); return solid(g, { kind: 3 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelOffset: -0.3, bevelSegments: 2, curveSegments: 24 }); g.rotateX(PI / 2); if (!up) g.scale(1, 1, -1); return solid(g, { kind: 3, bed });
 }
-function cutting() {
-  const scene = new THREE.Scene(), top = blade(46, 8.5, true), low = blade(45, 2.4, false), shears = new THREE.Group();
-  const screw = solid(new THREE.CylinderGeometry(1.7, 1.9, 0.7, 40), { kind: 3 }), slot = solid(new THREE.BoxGeometry(3, 0.1, 0.36), { kind: 1, colour: [0.02, 0.02, 0.022] }); screw.position.set(-3, -1.2, 4.6); slot.position.set(-3, -1.56, 4.6); slot.rotation.y = 0.5; top.add(screw, slot); shears.add(top, low); put(scene, shears);
+function cutting(c) {
+  const bed = linear(c.warp[0]).map((x, i) => (x + linear(c.weft[0])[i]) / 2), scene = new THREE.Scene(), top = blade(46, 8.5, true, bed), low = blade(45, 2.4, false, bed), shears = new THREE.Group();
+  const screw = solid(new THREE.CylinderGeometry(1.7, 1.9, 0.7, 40), { kind: 4, bed }), slot = solid(new THREE.BoxGeometry(3, 0.1, 0.36), { kind: 1, colour: [0.02, 0.02, 0.022] }); screw.position.set(-3, -1.2, 4.6); slot.position.set(-3, -1.56, 4.6); slot.rotation.y = 0.5; top.add(screw, slot); shears.add(top, low); put(scene, shears);
   const at = t => (t < 0.36 ? -75 : mix(-75, -4, smooth(0.36, 0.9, t) * 0.4 + clamp((t - 0.36) / 0.54) * 0.6) + 330 * smooth(0.9, 1.5, t)); // where the screw is: along the hem, and then on out of the picture
   return { scene, S: 33, at, update(t) {
-    const x = at(t), a = mix(3, 9, 0.5 + 0.5 * cos((t - 0.36) / 0.54 * TAU * 4)) * RAD; shears.position.set(x, CUT, 0); top.position.set(0, -0.32, 0.35); top.rotation.y = -a; low.position.set(0, 0.32, -0.55); low.rotation.y = a * 0.12;
+    const x = at(t), a = mix(3, 9, 0.5 + 0.5 * cos((t - 0.36) / 0.54 * TAU * 4)) * RAD; shears.position.set(x, CUT, 0); top.position.set(0, -0.32, 0.35); top.rotation.y = -a; low.position.set(0, 0.32, -1.7); low.rotation.y = a * 0.12;
   }, pose: t => lerpPose({ at: [-2, 3.5, 0], yaw: 14, tilt: 38, size: 56, focus: [-2, 3, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, { at: [1, 2.5, 0], yaw: 18, tilt: 36, size: 58, focus: [1, 2, 0], ap: 0.03, ex: 1.15, light: [-0.68, 0.36, 0.6] }, smooth(0.3, 0.9, t)) };
 }
 
