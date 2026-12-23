@@ -23,7 +23,7 @@ export const ray = (pts, a) => { const u = [sin(a), cos(a)]; let best = [1e9]; p
 // how a strap falls away from the case: y and z, for the long side at twelve and the one at six
 const CALF = [[19.7, -2.9], [22.6, -4.1], [25.6, -7.4], [27.2, -13], [27.2, -21], [24.6, -32], [16.5, -42]];
 export const FALL = { calf: [[...CALF, [0, -46.5]], [...CALF, [8, -46.6], [0, -48.9], [-8.5, -48], [-17.5, -43.4], [-24, -35.5]]],
-  bracelet: [[[22.6, -4.9], [26.2, -7.8], [28.4, -12.6], [28.6, -18.5], [26, -24.5], [20.5, -29], [13, -31.5]], [[22.6, -4.9], [27.4, -7.6], [32, -11.6], [35, -17], [35, -23], [31, -28.4], [24, -31.6], [15, -33], [5, -33.2]]] };
+  bracelet: [[[22.6, -4.9], [26.2, -7.8], [28.4, -12.6], [28.6, -18.5], [26, -24.5], [20.5, -29], [13, -31.5]], [[22.6, -4.9], [26.4, -7.8], [28.8, -12.6], [29, -18.5], [26.8, -24.5], [21.5, -29.4], [14, -32.2], [5, -33.2]]] };
 // what each case takes from the shared parts: its back, its dial plate, its minute track; then the strap: how wide, how far out, how far down
 export const CASES = {
   round: { back: 'round', plate: 'round', track: 'round', strap: [1, 0.2, -0.3] },
@@ -32,12 +32,17 @@ export const CASES = {
   lantern: { back: 'lantern', plate: 'lantern', track: 'lantern', strap: [0.85, 2, -1] },
 };
 
-// How each watch is held in its room. at: tilt, turn, roll. size: in a wide window and in an upright one. place: how far from the middle, right and up, mm.
-// drift: how far it swings by itself (tilt, turn, roll in radians, up and down in mm) and how long one swing takes, in seconds. from, to: how it comes in out of the room before and leaves for the next: tilt, turn, roll, x, y
+// The stand: a low round foot of the metal of the case, the closed strap rests on it. As [radius, height]. axis: how far behind the dial its middle lies, under the lowest part of the strap
+export const STANDS = { high: 3, axis: 17, body: [[14.2, 0], [14.2, 0.45], [15, 0.55], [15, 2.7]], top: [[15, 2.7], [14.7, 3], [0, 3]] };
+// How each watch stands in its room: like a piece in a jeweller's window. Twelve is straight up and nothing is ever rolled, so there is no number for it. The watches only turn about the upright axis of the stand: left, right, left, right on the walk.
+// at: tilt and turn, in radians; the tilt is the same for all, it is the camera looking down a little. x: where the stand is, right of the middle, mm. floor: the ground of the room, from rooms.js. from, to: how much further it is turned when it comes in out of the room before and when it leaves for the next
 export const HAZE = 0.022; // how shallow the focus is there
+export const SIZE = 0.95, DOWN = 0.025, SWAY = [0.06, 13]; // SWAY: how far they turn by themselves to either side, and how long there and back takes, in seconds
 export const HANGS = [
-  { at: [-0.14, -0.5, 0.05], size: [1, 1], place: [-3.8, -1.5], drift: [0.05, 0.15, 0.02, 0.7, 13], from: [0, 0, 0, 0, 0], to: [0.35, 1.5, -0.2, 0, 5] },
-  { at: [0.42, -0.62, 1.42], size: [1, 0.8], place: [-8, -3], drift: [0.07, 0.12, 0.03, 0.6, 11], from: [-0.5, 0.5, -1.3, 0, 9], to: [0.3, -0.9, 0.9, 6, 0] },
-  { at: [-0.72, 0.34, -0.42], size: [0.94, 0.84], place: [5, 5], drift: [0.09, 0.1, 0.05, 0.8, 12], from: [0.8, 1.2, 0.7, -8, 4], to: [0.5, 2.3, 0.35, 0, 0] },
-  { at: [-0.05, 0.66, -0.09], size: [0.94, 0.94], place: [8, -5], drift: [0.04, 0.16, 0.02, 0.5, 14], from: [-0.2, 1.9, 0.2, 0, -3], to: [0, 0, 0, 0, 0] },
+  { at: [DOWN, -0.4], x: 2, floor: -31, from: 0, to: -0.9 },
+  { at: [DOWN, 0.4], x: -2, floor: -32, from: 0.9, to: 0.9 },
+  { at: [DOWN, -0.4], x: 2, floor: -31, from: -0.9, to: -1.2 },
+  { at: [DOWN, 0.4], x: -2, floor: -33, from: 1.2, to: 0 },
 ];
+// how high the middle of the dial is over the ground, so that the strap just touches the stand
+export const rise = look => { const metal = look.strap === 'bracelet', thick = metal ? 1.3 : 1.3 + CASES[look.case].strap[1], l = (metal ? FALL.bracelet : FALL.calf)[1]; return STANDS.high + SIZE * Math.max(...l.map(([y, z]) => (y + thick) * cos(DOWN) + z * sin(DOWN))); };

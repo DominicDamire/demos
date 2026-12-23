@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { WATCH, WATCHES, FIRST } from './data.mjs';
 import { Walk, STAND, LIFTED, halfHigh, upright } from './rooms.js';
-import { ROUND, CUSHION, OCTAGON, LANTERN, CASES, FALL, HANGS, HAZE, ray } from './cases.js';
+import { ROUND, CUSHION, OCTAGON, LANTERN, CASES, FALL, HANGS, STANDS, SIZE, SWAY, rise, HAZE, ray } from './cases.js';
 import { TAU, clamp, mix, smooth, disc, bar, join, cut, both, outline, ring, slab, turned, blade, mirror, teeth, windows, escape, TRAIN, MESH, angles, WINDING, MOTION, motion, CLUB, SWING, FORK, PIN, PINR, JEWELS, PHASE, escapement, untilRest, lug, BAR, flankAt, caster, shrink, off, flat, skin, hood } from './shapes.js';
 
 const { sin, cos, PI, abs, exp, floor, sign, pow, hypot, max, min } = Math;
@@ -357,6 +357,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     yield; { // the onion crown
       const p = [], ix = [], U = 26, V = 168, prof = t => t < 0.12 ? 1.5 + t * 5 : 2.62 * Math.sqrt(max(0, 1 - pow((t - 0.42) / 0.6, 2))) + 0.12; for (let i = 0; i <= U; i++) for (let j = 0; j < V; j++) { const t = i / U, a = j / V * TAU, r = prof(min(t, 1)) * (1 + 0.075 * pow(abs(cos(a * 7)), 0.7) * smooth(0, 0.2, t) * smooth(1, 0.75, t)) * (t > 0.999 ? 0.02 : 1); p.push(-r * cos(a), r * sin(a), 0.1 + 3.3 * t); }
       for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const a = i * V + j, b = i * V + (j + 1) % V; ix.push(a, a + V, b, b, a + V, b + V); } const f = points(p); f.setIndex(ix); f.computeVertexNormals(); this.#knob('round', 0, [[f, m.caseTop, 0]]); }
+    yield; const stand = this.#group('stand', this.#scene); stand.rotation.x = -PI / 2; this.#mesh(turned(STANDS.body, 120), m.caseSide, stand); this.#mesh(turned(STANDS.top, 120), m.caseTop, stand);
     yield; // the strap closes behind, as it does on a wrist: the short half ends in a buckle, the long half goes through it and lies over
     const NV = 28, TILE = 30;
     for (const [s, name] of [[1, 'strapA'], [-1, 'strapB']]) {
@@ -519,7 +520,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
 
   // ---------------------------------------------------------------- what stands where at P. No memory: the same P, the same picture
   #stand(P) {
-    const g = this.#g, u = this.#u, p = P < 1 ? 7 : P, i = min(6, floor(P)), go = i === 4 ? smooth(0, 0.6, P - 4) : P - i, pose = this.#pose || this.#at, share = this.#share(), own = HANGS[this.#model], [tilt, turn, roll] = own.at, hang = [turn, tilt, 0, 0, 0, 0, roll, HAZE], next = k => POSES[i + 1][k] + (i === 6 && k !== 2 && k !== 7 ? hang[k] : 0);
+    const g = this.#g, u = this.#u, p = P < 1 ? 7 : P, i = min(6, floor(P)), go = i === 4 ? smooth(0, 0.6, P - 4) : P - i, pose = this.#pose || this.#at, share = this.#share(), own = HANGS[this.#model], [tilt, turn] = own.at, hang = [turn, tilt, 0, 0, 0, 0, 0, HAZE], next = k => POSES[i + 1][k] + (i === 6 && k !== 2 && k !== 7 ? hang[k] : 0);
     if (!this.#pose) { for (let k = 0; k < 8; k++) pose[k] = mix(POSES[i][k], next(k), go); pose[2] = POSES[i][2] * pow(POSES[i + 1][2] / POSES[i][2], go) * exp(LIFT[i] * 4 * go * (1 - go)); if (i === 1) pose[7] *= smooth(1.6, 1.95, P); if (this.#d < 1) for (let k = 0; k < 8; k++) if (k !== 2) pose[k] = mix(pose[k], hang[k], share); pose[7] *= 1 - 0.75 * sin(PI * (this.#v % 1)) * share; } // towards 5 it turns first, so the wheels under the dial can be seen before the dial covers them
     // a part flies in from `far` between a and b; with c and d it first waits at `near` and closes up later
     const bring = (n, a, b, far, near = [0, 0, 0], c = 0, d = 1) => { const o = g[n], h = o.userData.at, t = smooth(a, b, p), k = smooth(c, d, p); o.visible = t > 0; o.position.set(h[0] + mix(far[0], near[0] * (1 - k), t), h[1] + mix(far[1], near[1] * (1 - k), t), h[2] + mix(far[2], near[2] * (1 - k), t)); };
@@ -544,10 +545,10 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     for (const k in q) g[k].rotation.z = q[k];
     g.balance.rotation.z = u.uCoil.value = SWING * sin(PI * this.#beat); g.fork.rotation.z = FORK.dir + b8.fork;
     g.cannon.rotation.z = g.settingWheel.rotation.z = g.minute.rotation.z = under.cannon; g.minuteWheel.rotation.z = under.minute; g.hourWheel.rotation.z = g.hour.rotation.z = under.hour; g.second.rotation.z = -q.fourth;
-    // in its room it swings a little by itself and leans towards the pointer, and it comes and goes with a move of its own
-    const W = this.#w, k = this.#pose ? 0 : share, [a, b, c, up, long] = own.drift, t = this.#time * TAU / long, away = clamp(2 * (this.#v - this.#model), -1, 1), [A, B, C, X, Y] = away < 0 ? own.from : own.to, e = away * away * k, [px, py] = this.#lean, size = this.#pose ? 1 : mix(1, own.size[this.#size && upright(...this.#size) ? 1 : 0], share);
-    W.rotation.set(pose[1] + this.#pull[1] + k * (a * sin(t * 0.73) + py * 0.06) + e * A, pose[0] + this.#pull[0] + k * (b * sin(t) + px * 0.1) + e * B, pose[6] + k * c * sin(t * 0.41) + e * C); W.scale.setScalar(size);
-    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(k * own.place[0] + e * X, k * (up * sin(t * 0.9) + own.place[1]) + e * Y, 0); W.position.add(this.#away);
+    // in its room it only ever turns about its upright axis: a little by itself, a little towards the pointer, and more when it comes and goes. The pointer never tips it
+    const W = this.#w, bare = !!this.#pose, k = bare ? 0 : share, away = clamp(2 * (this.#v - this.#model), -1, 1), yaw = pose[0] + this.#pull[0] + k * (SWAY[0] * sin(this.#time * TAU / SWAY[1]) + this.#lean[0] * 0.07 + away * away * (away < 0 ? own.from : own.to)), size = bare ? 1 : mix(1, SIZE, share), S = STANDS.axis * size;
+    W.rotation.set(pose[1] + this.#pull[1], yaw, pose[6]); W.scale.setScalar(size);
+    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(own.x + S * sin(yaw), own.floor + rise(WATCHES[this.#model].look), S * (cos(yaw) - cos(turn))).multiplyScalar(k); W.position.add(this.#away);
     return pose;
   }
   #share(d = this.#d) { return d < 1 ? 1 - smooth(0, 1, d) : smooth(7, 8, d); } // 1: the watch hangs in its room, 0: the camera is close to it
@@ -555,7 +556,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
   #lit(n) { const a = n > 3 ? STUDIO : AIR[n], t = this.#air[n] ??= studio(this.#r, this.#photo, a), l = this.#sun; this.#scene.environment = t; l.color.set(a.sun[1]); l.intensity = a.sun[2]; return a.sun[0]; }
   #shoot([w, h], [x, y, s] = this.#place, q = 1) {
     // which watch: the one of the room behind or before us. Between rooms it changes where nobody can see it, behind the ground or in the dark
-    const m = clamp(floor(this.#v + (this.#v > 2 ? 0.55 : 0.5)), 0, 3); if (m !== this.#model || !this.#now) { this.#model = m; this.set(WATCHES[m].look); }
+    const m = clamp(floor(this.#v + (this.#v > 2 ? 0.55 : 0.5)), 0, 3); if (m !== this.#model || !this.#now) { this.#model = m; this.#stale = true; this.set(WATCHES[m].look); }
     const d = this.#d, v = this.#v, P = this.#p = clamp(d - 1, 0, 7), bare = !!this.#pose, share = bare ? 0 : this.#share(), pose = this.#stand(P), c = this.#cam, tall = upright(w, h), H = halfHigh(w, h), tan10 = Math.tan(PI / 18), wide = max(1, h / w);
     // the ring of the page takes over between the strap and the first step, and gives the picture back at the end
     const loupe = bare ? 1 : smooth(1, 1.9, d) * (1 - smooth(7, 8, d)), close = bare ? 0 : (1 - share) * (1 - loupe) * (d < 7), S = mix(1, s, loupe), half = exp(mix(Math.log(pose[2] / S * wide), Math.log(H), share)), z = exp(mix(Math.log(half / tan10), Math.log(STAND), share));
@@ -564,9 +565,11 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     c.projectionMatrix.elements[8] = -x; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     const W = this.#w, [hang, turn] = this.#walk.stand(v, m, dim, this.#time, z, V.copy(W.position).sub(this.#away).toArray()); // the room stays put, only the piece moves in it
     W.position.add(V.set(...hang)); if (turn) W.rotation.y += turn;
+    // the stand is under the strap whichever way the watch is turned. For the making it goes down out of the picture, and comes up again at the end
+    const foot = this.#g.stand, yaw = W.rotation.y, back = STANDS.axis * SIZE; foot.position.set(W.position.x - back * sin(yaw), W.position.y - rise(WATCHES[m].look) - 60 * (1 - share), W.position.z - back * cos(yaw));
     // on the way to the lamp store the light goes out and the lamps there bring it back. At the end of the bench it dips for a moment, while the room's own takes over
     const f = v - 2, bench = !bare && P > 0.96 && P < 6.55 && this.whole, night = f > 0 && f < 1 ? 1 - smooth(0.24, 0.42, f) * (1 - smooth(0.56, 0.86, f)) * 0.97 : 1, dip = P > 6 ? 1 - 0.92 * exp(-pow((P - 6.55) / 0.1, 2)) : 1, sun = this.#lit(bench || bare ? 4 : m), l = this.#sun, rake = P > 0 ? 0 : 1 - share; this.#scene.environmentIntensity = night * dip * (1 - 0.45 * rake); l.intensity *= night * dip * (1 + 3.4 * rake) * (1 - this.#jump);
-    l.target.position.copy(W.position).multiplyScalar(share); l.target.updateMatrixWorld(); l.position.set(...sun).lerp(RAKE, rake).add(l.target.position); W.visible = this.#jump < 0.5 || dim > 0;
+    l.target.position.copy(W.position).multiplyScalar(share); l.target.updateMatrixWorld(); l.position.set(...sun).lerp(RAKE, rake).add(l.target.position); W.visible = this.#jump < 0.5 || dim > 0; foot.visible = W.visible && !bare && share > 0;
     // the light looks only at what the camera sees, so a small shadow map is sharp enough at any distance
     const e = min(34, half * max(1, c.aspect) * 1.25 + 3), k = l.shadow.camera; if (abs(k.right - e) > 1e-4) { k.right = k.top = e; k.left = k.bottom = -e; k.updateProjectionMatrix(); l.shadow.normalBias = e * 0.0022; }
     this.#draw(q, z, pose[7], min(half, 40), x, y);
@@ -603,8 +606,8 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
     this.#flow = more; // a pause between two beats is not a slow frame
     if (more) this.#ask(); else if (!calm && (p < 1 || p > 4.7)) this.#timer = setTimeout(() => this.#ask(), out ? untilRest(this.#beat) * 1000 / BEATS + 1 : 1000 / BEATS / 3); else this.#last = 0; // only the seconds hand moves: one picture a beat, when it has stepped, and three while the balance may still be seen from the side
   }
-  // the hands show the time it is here. Whole teeth of the escape wheel, 0.4 s, so the lever still meets one
-  #set() { const n = new Date(), now = ((n.getHours() * 60 + n.getMinutes()) * 60 + n.getSeconds() + n.getMilliseconds() / 1000); this.#clock = Math.round((now - escapement(this.#beat).step / BEATS) / 0.4) * 0.4; this.#spin = 0; this.#stale = false; }
+  // in its room a watch shows eight past ten, as in a shop window: the hands stand clear of the name on the dial. The seconds are the real ones. Whole teeth of the escape wheel, 0.4 s, so the lever still meets one
+  #set() { const now = SHOWN - 36 + Date.now() / 1000 % 60; this.#clock = Math.round((now - escapement(this.#beat).step / BEATS) / 0.4) * 0.4; this.#spin = 0; this.#stale = false; }
   // Goes to where the page says. A room or a part that is not there yet is waited for, and then the camera comes after at its own pace. A jump over a whole room is a short blackout
   #go(dt, calm) {
     const [v, d] = this.#to, from = this.#v, was = this.#d, can = this.whole ? d : d >= 7.99 ? 0 : min(d, 1), there = this.#varied || v < 0.45; this.#walk.tend(v); let V = from, D = can, more = false;
@@ -635,10 +638,10 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; unifo
   place(...at) { if (at.some((v, i) => v !== this.#place[i])) { this.#place = at; this.#ask(); } }
   // A picture of a room, or with a `pose` of the bare watch on a transparent ground. Drawn on the live canvas and put back before the browser paints, so nobody sees it
   async still(width, height, { look, v = this.#v, d = this.#d, pose = null, place = [0, 0, 0.96], beat = 0.5, time = 0, type = 'image/png', quality } = {}) {
-    await this.full; while (!this.#walk.has(v)) { this.#to[0] = v; await this.#walk.tend(v); await pause(); } const box = this.#box; this.#box = null; const keep = [this.#look, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean];
-    this.#v = v; this.#d = d; this.#pose = pose && pad(pose); this.#pull = [0, 0]; this.#beat = beat; this.#spin = 0; this.#clock = SHOWN; this.#time = time; this.#lean = [0, 0]; const size = this.#size; this.#size = [width, height]; if (look) this.set(look); this.#scale(width, height, 1); this.#shoot([width, height], place);
+    await this.full; while (!this.#walk.has(v)) { this.#to[0] = v; await this.#walk.tend(v); await pause(); } const box = this.#box; this.#box = null; const keep = [this.#look, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump];
+    this.#v = v; this.#d = d; this.#pose = pose && pad(pose); this.#pull = [0, 0]; this.#beat = beat; this.#spin = 0; this.#clock = SHOWN; this.#time = time; this.#lean = [0, 0]; this.#jump = 0; const size = this.#size; this.#size = [width, height]; if (look) this.set(look); this.#scale(width, height, 1); this.#shoot([width, height], place);
     const c = document.createElement('canvas'); c.width = width; c.height = height; c.getContext('2d').drawImage(this.#canvas, 0, 0); const look2 = keep[0];
-    [, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean] = keep; this.#size = size; this.set(look2); this.#box = box; this.#fit(); this.#shoot(this.#size);
+    [, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump] = keep; this.#size = size; this.set(look2); this.#box = box; this.#fit(); this.#shoot(this.#size);
     return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('No picture'))), type, quality));
   }
   // where the whole watch stands on the page: left, top, right, bottom in parts of the canvas. The tests ask

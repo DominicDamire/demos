@@ -3,17 +3,19 @@
 // The walk is Clerkenwell from the pavement down: a yard in the morning, the mail tunnel under it, the covered reservoir beside that, and the lamp store behind the reservoir's last arch.
 import * as THREE from './vendor/three.module.min.js';
 import { TAU, clamp, mix, smooth, slab, turned } from './shapes.js';
+import { HANGS, STANDS, SIZE } from './cases.js';
 import { letter } from './letters.js';
 const { sin, cos, PI, max, min, floor, abs } = Math;
 
 export const HOME = [[0, 0, 0], [0, -190, 0], [240, -190, 0], [240, -190, -520]]; // where the watch hangs in each room
 export const STAND = 165, LIFTED = 13; // how far the camera stands from it, and how much higher it hangs in an upright window, where the words lie below
 export const halfHigh = (w, h) => max(27.5 * h / w, clamp(118 * h / w, 44, 54)); // half of what the camera sees at the watch, in mm. The watch is 54 mm tall, 41 wide: about half the height of a wide window, 73% of the width of a phone
+const OVER = 28.6; // where the giant names stand, mm above the middle: just clear of the straps
 export const upright = (w, h) => w / h <= 1.25 || w < 700; // the same limit as in home.css
 
 const KIT = `
 varying vec3 vP; varying vec3 vN; varying float vTag;
-uniform vec3 uEye, uPiece; uniform float uDim, uTime, uMirror, uLevel, uOn; uniform sampler2D uSeen; uniform mat4 uSeenM;
+uniform vec3 uEye, uPiece; uniform vec2 uFoot; uniform float uDim, uTime, uMirror, uLevel, uOn; uniform sampler2D uSeen; uniform mat4 uSeenM;
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
@@ -22,7 +24,8 @@ float fbm(vec2 p){ float s=n2(p)*.5; p=TURN*p+7.; s+=n2(p)*.25; p=TURN*p+3.; s+=
 vec3 lit(vec3 N, vec3 V, vec3 L, vec3 alb, float ro, float me){ float nl=max(dot(N,L),0.); vec3 H=normalize(L+V); float a=ro*ro, nh=max(dot(N,H),0.), d=nh*nh*(a*a-1.)+1., k=a*.5+.01, nv=max(dot(N,V),0.)+.02;
   vec3 F0=mix(vec3(.04),alb,me), F=F0+(1.-F0)*pow(1.-max(dot(V,H),0.),5.); return (alb*(1.-me)+F*min(a*a/(d*d),60.)*.25/(mix(nl,1.,k)*mix(nv,1.,k)))*nl; }
 float edge(float d, float w){ return smoothstep(-w,w,d); }
-float under(vec3 P, float r){ vec2 d=(P.xz-uPiece.xz+vec2(0.,22.))/vec2(r,r*1.25); return 1.-exp(-dot(d,d))*step(P.y,uPiece.y); } // the shade below the watch
+float foot(vec3 P){ return 1.-.8*exp(-max(length(P.xz-uPiece.xz-uFoot)-14.,0.)*.42); } // the thin dark line where the stand meets the ground
+float under(vec3 P, float r){ vec2 d=(P.xz-uPiece.xz+vec2(0.,22.))/vec2(r,r*1.25); return (1.-exp(-dot(d,d))*step(P.y,uPiece.y))*foot(P); } // the shade below the watch
 vec4 seen(vec3 P, vec2 bend, float lod){ vec4 q=uSeenM*vec4(P,1.); vec4 c=textureLod(uSeen,q.xy/q.w*.5+.5+bend,lod); return vec4(c.rgb*c.rgb*(.3*c.rgb+.7),c.a); }
 `;
 const VERT = `attribute float tag; varying vec3 vP; varying vec3 vN; varying float vTag;
@@ -100,10 +103,10 @@ function* yard(k) {
     vec2 p=vP.xz; float row=floor(p.y/26.); vec2 st=vec2(38.+10.*h1(row),26.), q=vec2(p.x+row*17.3+h1(row)*20.,p.y), id=floor(q/st), f=q-id*st, e=min(f,st-f); float d=min(e.x,e.y)+(n2(p*.8)-.5)*.35, w=fwidth(p.y)*.7, joint=1.-edge(d-.55,w+.12);
     float a=fbm(p*.11+id*3.), b=n2(p*1.6), tone=h2(id+3.); vec3 alb=mix(vec3(.55,.52,.46),vec3(.68,.655,.60),tone)*(.78+.36*a)*(.93+.14*b); alb=mix(alb,vec3(.20,.19,.165),joint*.85);
     N=normalize(vec3((n2(p*.5)-.5)*.10+(b-.5)*.07,1.,(n2(p*.5+9.)-.5)*.10)); float wet=smoothstep(.50,.66,fbm(p*.026+2.))*(1.-joint);
-    vec2 lm=texture2D(uFloor,vec2((vP.x+216.)/432.,(vP.z+130.)/240.)).rg; float sun=lm.x*leaves(vP)*disc(vP), ao=lm.y*(.30+.70*under(vP,21.));
+    vec2 lm=texture2D(uFloor,vec2((vP.x+216.)/432.,(vP.z+130.)/240.)).rg; float sun=lm.x*leaves(vP)*disc(vP)*foot(vP), ao=lm.y*(.30+.70*under(vP,21.))*foot(vP);
     vec3 R=reflect(-V,normalize(mix(N,vec3(0.,1.,0.),wet*.8))); float F=.04+.5*pow(1.-max(dot(V,N),0.),4.);
     vec3 c=alb*(vec3(.52,.60,.70)*ao*.85+vec3(1.,.9,.74)*1.35*sun*max(N.y*.62,0.))+sky(R)*F*(.12+.75*wet)*ao; `, YARD);
-  k.word({ text: 'YARD', wide: [31, 23], tall: [29.5, 16], z: -48, deep: 5 }, YARD, `
+  k.word({ text: 'YARD', big: 17.5, z: -48, deep: 5 }, YARD, `
     vec3 R=reflect(-V,normalize(N+vec3((n2(vP.xy*.09)-.5)*.10,(n2(vP.xy*.09+5.)-.5)*.12,0.))); vec3 alb=mix(vec3(.05,.10,.30),vec3(.20,.12,.36),smoothstep(.75,.25,abs(N.z))); alb=mix(alb,vec3(.09,.19,.44),n2(vP.xy*.05));
     float sun=mix(.4,1.,leaves(vP))*disc(vP); vec3 c=sky(R)*alb*1.05+lit(N,V,SUN,alb*1.6,.26,1.)*vec3(1.,.9,.75)*sun*1.1;`);
   motes(k, 46, [130, 70, 90], [0, 6, -15], 0.3, [0.75, 0.66, 0.45]);
@@ -125,16 +128,16 @@ function* night(k) {
     N=normalize(N+normalize(vec3(-d.y,d.x,0.))*((g-.5)*.10+fine*.10-bolt*bq.x*.55)+vec3(0.,0.,(g-.5)*.08+fine*.10+bolt*bq.y*.55)); vec3 alb=mix(vec3(.10,.13,.19),vec3(.17,.21,.29),smoothstep(.2,.8,g)); alb=mix(alb,vec3(.20,.105,.06),smoothstep(.62,.85,g+f*.12)*.8); alb*=(1.-.35*drip)*(1.+fine*.5)*mix(1.,.5,step(.5,vTag)); /* the long ribs stay dark: they run behind the name */
     float ro=mix(.62,.52,drip), ao=mix(.45,1.,smoothstep(0.,5.,min(ph,abs(22.6-ph)))+flange)*mix(.55,1.,smoothstep(-34.,-8.,vP.y)); ao*=1.-.4*exp(-max(bd-1.25,0.)*1.4)*(1.-bolt)*(1.-flange);
     vec3 c=lamp(vP,N,V,alb,ro,.2)*ao*mix(1.7,1.05,flange)+alb*vec3(.05,.09,.2)*ao; c=air(c*mix(.34,1.,smoothstep(-150.,10.,vP.z)),vP.z);`, NIGHT); yield;
-  // the pipes run low and two lamps have no bulb: seen from the camera, nothing may cross the giant name
+  // the pipes run low and only the two near lamps have a bulb: seen from the camera, nothing may cross the giant name or stick out beside the strap
   // lamps in cages along the shoulder, a cable run, a lamp at the far end, a red one low on the track
-  const run = []; for (let z = 84; z > -640; z -= 104) if (z !== -124 && z !== -228) run.push([new THREE.SphereGeometry(3.2, 20, 14).scale(1, 1, 1.7).translate(-59, 61, z), 1], [block(-65, -59.5, 58, 65, z - 6.5, z + 6.5), 0]); for (const [x, y, r] of [[-85, 11, 1.5], [-85.4, 6.6, 1.1], [84.6, 9, 2.2]]) run.push([new THREE.CylinderGeometry(r, r, 760, 10).rotateX(PI / 2).translate(x, y, -270), 0]);
+  const run = []; for (const z of [84, -20]) run.push([new THREE.SphereGeometry(3.2, 20, 14).scale(1, 1, 1.7).translate(-59, 61, z), 1], [block(-65, -59.5, 58, 65, z - 6.5, z + 6.5), 0]); for (const [x, y, r] of [[-85, 11, 1.5], [-85.4, 6.6, 1.1], [84.6, 9, 2.2]]) run.push([new THREE.CylinderGeometry(r, r, 760, 10).rotateX(PI / 2).translate(x, y, -270), 0]);
   run.push([new THREE.CircleGeometry(92, 60).translate(0, 14, -688), 2], [new THREE.CircleGeometry(2.1, 20).translate(-13, -14, -600), 3], [new THREE.CircleGeometry(2.1, 20).translate(13, -14, -600), 3]);
   k.add(merge(run), `vec3 c; if(vTag>2.5) c=vec3(1.9,.10,.05); else if(vTag>1.5) { float d=length(vP.xy-vec2(0.,8.)); c=vec3(.035,.09,.24)+vec3(.10,.2,.42)*exp(-d/26.)+vec3(1.1,1.5,2.)*smoothstep(13.,10.,d); } else if(vTag>.5) c=vec3(.75,1.05,1.6)*(1.+.8*max(dot(N,V),0.)); else c=air(lamp(vP,N,V,vec3(.13,.15,.19),.4,.4)*1.6,vP.z);`, NIGHT);
   k.add(sheet(160, 810, 0, -32, -289, -PI / 2), `vec2 p=vP.xz; float far=clamp(1.5-fwidth(p.y)*1.4,0.,1.), a=fbm(p*.05), b=mix(.5,fbm(p*.33),far), pool=smoothstep(.40,.56,a+.10*b-.07*smoothstep(8.,24.,abs(abs(p.x)-19.))), sl=smoothstep(.5,.0,abs(mod(p.y,34.)-17.)-7.)*step(abs(p.x),30.);
     vec3 alb=mix(vec3(.10,.115,.14),vec3(.19,.21,.25),b*.5+a*.5)*mix(1.,.62,sl)*mix(1.,.45,pool); N=normalize(vec3((b-.5)*.2*(1.-pool),1.,(fbm(p*.33+5.)-.5)*.2*far*(1.-pool))); float F=mix(.07,.62,pool)*(.25+.75*pow(1.-max(V.y,0.),3.));
     vec3 c=lamp(vP,N,V,alb,mix(.6,.12,pool),0.)*1.7*mix(.6,1.,smoothstep(78.,46.,abs(p.x)))+alb*vec3(.03,.06,.15); vec2 bend=(vec2(fbm(p*.09),fbm(p*.09+7.))-.5)*mix(.03,.012,pool); c+=seen(vP,bend,mix(4.6,1.,pool)).rgb*F*1.25; c*=mix(.4,1.,under(vP,17.)); c=air(c,vP.z);`, NIGHT, { floor: true });
   k.add(merge([-19, 19].map(x => [slab([[[x - 1.6, -32], [x + 1.6, -32], [x + 0.7, -30.6], [x + 1.3, -29], [x - 1.3, -29], [x - 0.7, -30.6]]], -690, 116, 0.15)])), `float top=smoothstep(.5,.9,N.y); vec3 alb=mix(vec3(.16,.11,.09),vec3(.62,.68,.76),top); vec3 c=lamp(vP,N,V,alb,mix(.7,.22,top),top)*1.8; c+=top*vec3(.35,.6,1.)*(.10+.9*pow(1.-max(V.y,0.),14.))*1.0; c=air(c,vP.z*.8);`, NIGHT); yield;
-  k.word({ text: 'NIGHT POST', wide: [32, 15.6], tall: [30, 12], z: -34, deep: 3 }, NIGHT, `
+  k.word({ text: 'NIGHT POST', big: 15.6, z: -34, deep: 3 }, NIGHT, `
     float face=smoothstep(.6,.9,N.z); vec3 enamel=vec3(.98,1.14,1.42)*(.80+.25*smoothstep(-40.,45.,vP.y))*(.94+.1*fbm(vP.xy*.12)); vec3 c=mix(lamp(vP,N,V,vec3(.2,.3,.5),.3,.6)*2.+vec3(.03,.07,.2),enamel,face);`);
   k.mirror = -32; motes(k, 46, [110, 70, 110], [0, 8, -20], 0.26, [0.3, 0.5, 0.95]);
 }
@@ -163,7 +166,7 @@ function* reservoir(k) {
   // the shaft of light, thin as breath, and the warm door at the far end
   k.add(new THREE.CylinderGeometry(15, 26, 116, 40, 1, true).translate(HATCHX, 27, -112), `float rim=pow(abs(dot(N,normalize(V*vec3(1.,0.,1.)))),1.6), a=rim*.115*smoothstep(-31.,30.,vP.y)*(.75+.5*n2(vP.xy*.05+uTime*.05)); vec3 c=vec3(.75,1.,.80)*a;`, WATER, { glow: true });
   k.add(sheet(80, 90, 0, 5, -346), `float d=length((vP.xy-vec2(0.,6.))/vec2(34.,40.)); vec3 c=vec3(.42,.20,.07)*exp(-d*d*2.4)*(1.-uOn);`, WATER, { glow: true });
-  k.word({ text: 'RESERVOIR', wide: [32, 17], tall: [30, 12], z: -52, deep: 4 }, WATER, `
+  k.word({ text: 'RESERVOIR', big: 15.6, z: -52, deep: 4 }, WATER, `
     float face=smoothstep(.6,.9,N.z); vec3 alb=mix(vec3(.74,.75,.66),vec3(.62,.68,.56),fbm(vP.xy*.1)); vec3 c=day(vP,normalize(N+vec3(0.,.35,.0)),V,alb,.35)*mix(1.2,2.1,face)+alb*vec3(.42,.42,.36)*face; c+=vec3(.6,.8,.55)*web(vP.xy*1.3)*.28*face;`);
   k.mirror = -31; motes(k, 40, [120, 60, 90], [0, 12, -45], 0.32, [0.55, 0.75, 0.5]);
 }
@@ -193,7 +196,7 @@ function* lamplighter(k) {
     vec3 glow=(FIRE*(.36+.44*nv)*vec3(1.1,1.02,.95)+vec3(1.15,.86,.50)*mantle*.95)*fl*mix(.82,1.,smoothstep(-1.,.2,o.y)); vec3 R=reflect(-V,N); float F=.04+.8*pow(1.-nv,4.); vec3 cold=vec3(.055,.048,.045)*(.35+.65*(o.y*.5+.5))+warm(vP,N,V,vec3(.42,.38,.34),.4,0.)*.35; vec3 c=mix(cold,glow,on)+mirrored(vP+N*g.w*.02,R,.04)*F*.6*(1.-on*.7);`, LAMPS);
   // what the lit globes give to the air around them
   k.add(merge(GLOBES.map(([x, y, z, r], i) => [new THREE.PlaneGeometry(r * 6.4, r * 6.4).translate(x, y, z + 2), i])), `int i=int(vTag+.5); float on=0.; vec4 g=vec4(0.); for(int j=0;j<7;j++) if(j==i){ on=uL[j]; g=uG[j]; } float d=length(vP.xy-g.xy)/g.w; vec3 c=FIRE*vec3(1.,.8,.6)*.11*on*pow(max(0.,1.-d/3.2),2.4);`, LAMPS, { glow: true });
-  k.word({ text: 'LAMPLIGHTER', wide: [33, 16], tall: [30, 12], z: -40, deep: 4 }, LAMPS, `
+  k.word({ text: 'LAMPLIGHTER', big: 15.6, z: -40, deep: 4 }, LAMPS, `
     vec3 alb=vec3(1.,.72,.34); vec3 M=normalize(N+vec3((vP.x)*.0016,.14+(vP.y-30.)*.012,0.)+vec3(0.,(n2(vP.xy*vec2(.05,2.2))-.5)*.07,0.)); vec3 R=reflect(-V,M); float face=smoothstep(.6,.9,N.z); vec3 c=mirrored(vP,R,.12)*alb*1.2+alb*vec3(1.,.72,.42)*face*(.50+.22*fbm(vP.xy*vec2(.05,.4)))*uOn+warm(vP,N,V,alb,.4,1.);`);
   motes(k, 46, [130, 70, 90], [0, 4, -30], 0.3, [0.8, 0.5, 0.22]);
 }
@@ -214,7 +217,7 @@ export class Walk {
   // heat(object): compiles it and sends it to the graphics card. told(): a room has been finished
   constructor(renderer, { slices, heat, told }) { this.#r = renderer; this.slices = slices; this.#heat = heat; this.#told = told; }
   async #make(i) {
-    const group = new THREE.Group(), kept = [], r = this.#r, blank = this.blank ??= new THREE.DataTexture(new Uint8Array(4), 1, 1), u = { uEye: { value: new THREE.Vector3() }, uPiece: { value: new THREE.Vector3() }, uDim: { value: 1 }, uTime: { value: 0 }, uMirror: { value: 0 }, uLevel: { value: -1e4 }, uOn: { value: 1 }, uSeen: { value: blank }, uSeenM: { value: new THREE.Matrix4() } }; blank.needsUpdate = true;
+    const group = new THREE.Group(), kept = [], r = this.#r, blank = this.blank ??= new THREE.DataTexture(new Uint8Array(4), 1, 1), u = { uEye: { value: new THREE.Vector3() }, uPiece: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector2(HANGS[max(i, 0)].x, -STANDS.axis * SIZE * cos(HANGS[max(i, 0)].at[1])) }, uDim: { value: 1 }, uTime: { value: 0 }, uMirror: { value: 0 }, uLevel: { value: -1e4 }, uOn: { value: 1 }, uSeen: { value: blank }, uSeenM: { value: new THREE.Matrix4() } }; blank.needsUpdate = true;
     if (i === 0) await (this.#stone ??= new THREE.TextureLoader().loadAsync(new URL('./assets/travertine.webp', import.meta.url).href).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }));
     const k = { r, u, group, stone: i ? null : await this.#stone, floors: [], keep: (...a) => kept.push(...a), mirror: null, kept,
       add: (g, body, head = '', { floor = false, glow = false, sides = false } = {}) => { if (!g.attributes.tag) g.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
@@ -229,11 +232,11 @@ export class Walk {
   }
   // the letters of the names still to come, so that nobody waits for them on the way
   *letters() { for (const c of new Set('RESERVOIRLAMPLIGHTER')) { letter(c, 4 / 24, 0.009); yield; } }
-  // the giant name behind the watch: as wide as the window lets it be
+  // the giant name behind the watch: as wide as the window lets it be, between the menu and the top of the strap
   *#set(k) {
-    if (!k?.spec) return; const [w, h] = this.#size, high = halfHigh(w, h), tall = upright(w, h) && w / h < 1, s = k.spec, text = s.text, [y, big] = tall ? s.tall : s.wide, far = (STAND - s.z) / STAND, room = 2 * high * w / h * 0.9, key = [y, room.toFixed(1)].join(); if (k.key === key) return; k.key = key;
+    if (!k?.spec) return; const [w, h] = this.#size, high = halfHigh(w, h), s = k.spec, text = s.text, far = (STAND - s.z) / STAND, room = 2 * high * w / h * 0.9, big = min(s.big, high - OVER - (upright(w, h) ? LIFTED + 7 : 8)), key = [big.toFixed(1), room.toFixed(1)].join(); if (k.key === key) return; k.key = key;
     const parts = [], cap = 0.7, wide = [...text].map(c => letter.wide(c) + 0.045), long = wide.reduce((a, b) => a + b, 0) - 0.045, em = min(big / cap, room / long) * far; let x = -long / 2;
-    for (const [i, c] of [...text].entries()) { if (c === ' ') { x += wide[i]; continue; } const g = letter(c, s.deep / 24, 0.009).clone().scale(em, em, em); g.translate((x + (wide[i] - 0.045) / 2) * em, y * far, s.z); parts.push(g); x += wide[i]; yield; }
+    for (const [i, c] of [...text].entries()) { if (c === ' ') { x += wide[i]; continue; } const g = letter(c, s.deep / 24, 0.009).clone().scale(em, em, em); g.translate((x + (wide[i] - 0.045) / 2) * em, OVER * far + em * cap / 2, s.z); parts.push(g); x += wide[i]; yield; }
     const whole = merge(parts); k.type.geometry.dispose(); k.type.geometry = whole; k.type.frustumCulled = false; yield;
   }
   size(w, h) { this.#size = [w, h]; this.#rooms.forEach(k => { for (const _ of this.#set(k)); }); }
