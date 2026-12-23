@@ -1,74 +1,64 @@
-// Scrolling builds the watch: 0 is the finished watch, 1 to 6 are the steps, 7 is the finished watch again, to choose from.
+// The scroll is one walk. 0 to 3 are the rooms of the four watches. From 3 on the making of one of them: 4 its strap, 5 to 10 the steps, 11 finished and back in its room.
+// Which watch is made is `model`. "See it built" jumps from any room to 3, where the picture is the same, and scrolling back out of the making returns to that room.
 import { Watch } from './watch.js';
-import { WATCHES, FIRST, gbp } from './data.mjs';
-const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const making = $('#making'), stage = $('.stage'), steps = $$('.step'), radios = $$('input[name=watch]'), LAST = steps.length - 1, REST = 0.24;
+import { WATCHES, gbp } from './data.mjs';
+const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const making = $('#making'), stage = $('.stage'), steps = $$('.step'), LAST = steps.length - 1, ROOMS = WATCHES.length - 1, DRAWN = ROOMS + 2, REST = 0.2, body = document.body, head = $('header'), rail = $('.rooms'), links = [...rail.children];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const early = $('.early');
-let watch, shown = 0, last = 0, raf = 0, near = 0, late = false; // near: where the watch stands. It is the same as shown, unless somebody scrolls on before the movement is ready
+let watch, shown = 0, last = 0, raf = 0, model = ROOMS, now = -1, top = 0, run = 1; // top and run are read when the page changes size, never while scrolling
 
-// where the scroll stands, 0 to LAST. Around every step the picture rests for a while, so there is time to read
-let top = 0, run = 1; // read when the page changes size, never while scrolling
-const measure = () => {
-  const v = $('.view').getBoundingClientRect(), b = $('.bezel').getBoundingClientRect(), s = stage.getBoundingClientRect(); ring(b, s);
-  // the whole watch, at both ends, is 40 by 54.2 mm. From the middle of its dial 30.6 of them go down, so there it may stand a little in front of the ring. k: pixels per mm
-  const k = Math.min(b.height / 57.2, (v.width - 12) / 40.5), up = Math.max(0, 30.6 * k - b.height / 2 - Math.max(14, 0.06 * b.height)), short = Math.min(v.width, v.height), half = Math.min(b.width, b.height) / 2 - GAP;
-  frame = { up: 2 * up / v.height, whole: 57 * k / short, macro: 2 * half / short * (b.height > b.width ? 1.12 : 1), x: (v.width - b.width) / 2 + GAP, y: (v.height - b.height) / 2 + GAP, r: half };
-  glass = -1; top = making.getBoundingClientRect().top + scrollY; run = making.offsetHeight - stage.offsetHeight;
-};
-const aim = () => { const v = clamp((scrollY - top) / run) * LAST, i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + t * t * (3 - 2 * t); };
-const goTo = i => scrollTo({ top: top + run * i / LAST, behavior: calm.matches ? 'auto' : 'smooth' });
-// The ring is the bezel of the page: round, or a tall oval in an upright window. It starts and ends at twelve, with a chapter at every mark.
-// Inside it the close-ups are seen as through a loupe, and at both ends the glass opens up and the whole watch stands in front of it
-const GAP = 9, TWELVE = 15, bezel = $('.bezel svg'), done = $('.done'), lens = $('.view'); let frame, length = 1, glass = -1;
-const marks = steps.map((s, i) => { const b = document.createElement('button'), name = s.firstElementChild.textContent, tip = document.createElement('span'); b.type = 'button'; b.setAttribute('aria-label', name); tip.textContent = name; b.append(tip); const baton = document.createElementNS('http://www.w3.org/2000/svg', 'path'); baton.setAttribute('d', 'M0-9V9'); bezel.append(baton); b.addEventListener('click', () => goTo(i)); $('.marks').append(b); return [b, baton]; });
+const measure = () => { ring($('.bezel').getBoundingClientRect(), stage.getBoundingClientRect()); glass = -1; top = making.getBoundingClientRect().top + scrollY; run = making.offsetHeight - stage.offsetHeight; };
+// where the scroll stands, 0 to LAST. Around every stop the picture rests for a while, so there is time to look and to read
+const raw = () => clamp((scrollY - top) / run) * LAST, rests = v => { const i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + t * t * (3 - 2 * t); };
+const jump = v => { scrollTo({ top: top + run * v / LAST, behavior: 'instant' }); shown = v; ask(); }, goTo = v => calm.matches || Math.abs(v - raw()) > 1.5 && Math.min(v, raw()) < ROOMS ? jump(v) : scrollTo({ top: top + run * v / LAST, behavior: 'smooth' });
+function build(i) { model = i; jump(ROOMS); requestAnimationFrame(() => goTo(DRAWN)); }
+
+// The ring is the bezel of the making: round, or a tall oval in an upright window. It starts and ends at twelve, with a mark for every step. Inside it the parts are seen as through a loupe
+const GAP = 9, TWELVE = 15, bezel = $('.bezel svg'), done = $('.done'), lens = $('.view'), COUNT = LAST - DRAWN; let frame, length = 1, glass = -1;
+const marks = steps.slice(DRAWN).map((s, i) => { const b = document.createElement('button'), name = s.querySelector('h2').textContent, tip = document.createElement('span'); b.type = 'button'; b.setAttribute('aria-label', name); tip.textContent = name; b.append(tip); const baton = document.createElementNS('http://www.w3.org/2000/svg', 'path'); baton.setAttribute('d', 'M0-9V9'); bezel.append(baton); b.addEventListener('click', () => goTo(DRAWN + i)); $('.marks').append(b); return [b, baton]; });
 function ring({ width: w, height: h, left, top: t }, s) {
-  const oval = o => { const r = Math.min(w, h) / 2 + o, a = `A${r} ${r} 0 0 1 `; return `M${w / 2} ${-o}H${w + o - r}${a}${w + o} ${r - o}V${h + o - r}${a}${w + o - r} ${h + o}H${r - o}${a}${-o} ${h + o - r}V${r - o}${a}${r - o} ${-o}Z`; };
-  bezel.setAttribute('viewBox', `0 0 ${w} ${h}`); $('.line').setAttribute('d', oval(0)); done.setAttribute('d', oval(0)); $('.minutes').setAttribute('d', oval(6)); $('.minutes').setAttribute('pathLength', 240);
-  length = done.getTotalLength(); done.setAttribute('stroke-dashoffset', -TWELVE);
-  marks.forEach(([b, baton], i) => { // the button lies on top, its baton is drawn behind the watch
-    const at = TWELVE + (length - 2 * TWELVE) * i / LAST, p = done.getPointAtLength(at), q = done.getPointAtLength(at + 1), o = done.getPointAtLength(at - 1);
-    b.style.left = `${left - s.left + p.x}px`; b.style.top = `${t - s.top + p.y}px`; baton.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y - o.y, q.x - o.x) * 180 / Math.PI})`); b.classList.toggle('west', p.x < w / 2);
+  const oval = o => { const r = Math.min(w, h) / 2 + o, a = `A${r} ${r} 0 0 1 `; return `M${w / 2} ${-o}H${w + o - r}${a}${w + o} ${r - o}V${h + o - r}${a}${w + o - r} ${h + o}H${r - o}${a}${-o} ${h + o - r}V${r - o}${a}${r - o} ${-o}Z`; }, r = Math.min(w, h) / 2 - GAP, x = left - s.left, y = t - s.top;
+  bezel.setAttribute('viewBox', `0 0 ${w} ${h}`); $('.line').setAttribute('d', oval(0)); done.setAttribute('d', oval(0)); $('.minutes').setAttribute('d', oval(6)); $('.minutes').setAttribute('pathLength', 240); length = done.getTotalLength(); done.setAttribute('stroke-dashoffset', -TWELVE);
+  frame = { W: s.width, H: s.height, l: x + GAP, t: y + GAP, w: w - 2 * GAP, h: h - 2 * GAP, r, place: [(2 * x + w) / s.width - 1, 1 - (2 * y + h) / s.height, 2 * r / Math.min(s.width, s.height) * (h > w ? 1.06 : 1)] };
+  marks.forEach(([b, baton], i) => { // the button lies on top, its baton is drawn behind it
+    const at = TWELVE + (length - 2 * TWELVE) * i / COUNT, p = done.getPointAtLength(at), q = done.getPointAtLength(at + 1), o = done.getPointAtLength(at - 1);
+    b.style.left = `${x + p.x}px`; b.style.top = `${y + p.y}px`; baton.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y - o.y, q.x - o.x) * 180 / Math.PI})`); b.classList.toggle('west', p.x < w / 2);
   });
 }
-const room = p => { const ends = Math.max(1 - p, clamp(p - LAST + 1), 0); return [0, frame.up * ends, frame.macro + ends * (frame.whole - frame.macro)]; };
-function iris(p) {
-  const o = clamp(Math.max(1 - 2.4 * p, 1 - 2.4 * (LAST - p))), c = 1 - o * o * (3 - 2 * o), { x, y, r } = frame;
-  if (c === glass) return; glass = c; // nothing to change through all the close-ups
-  lens.style.clipPath = c ? `inset(${y * c}px ${x * c}px round ${r * c}px)` : ''; lens.style.setProperty('--glass', c.toFixed(3)); watch?.loupe(x * c, y * c);
+// the room closes to the ring after the strap, and opens again at the end
+function iris(d) {
+  const c = smooth(1.02, 1.5, d) * (1 - smooth(7.45, 7.95, d)), { W, H, l, t, w, h, r } = frame; if (c === glass) return; glass = c; stage.style.setProperty('--glass', c.toFixed(3)); $('.marks').inert = c < 0.5;
+  const L = l * c, T = t * c, w1 = W + (w - W) * c, h1 = H + (h - H) * c; lens.style.clipPath = c ? `inset(${T}px ${W - L - w1}px ${H - T - h1}px ${L}px round ${r * c}px)` : ''; watch?.loupe(c ? [L, H - T - h1, w1, h1] : null);
 }
-
 const seen = steps.map(() => -1); let chapter = -1;
-function tell(p) {
-  steps.forEach((s, i) => { const d = p - i, o = clamp(1.18 - Math.abs(d) * 2.9); if (o === 0 && !seen[i]) return; seen[i] = o; s.style.opacity = o; s.style.transform = calm.matches ? '' : `translateY(${(-d * 20).toFixed(1)}px)`; s.style.visibility = o ? 'visible' : 'hidden'; s.inert = o < 0.5; });
-  done.setAttribute('stroke-dasharray', `${(length - 2 * TWELVE) * p / LAST} ${length * 2}`);
-  if (Math.round(p) !== chapter) { chapter = Math.round(p); marks.forEach(([b, baton], i) => { baton.setAttribute('class', i === chapter ? 'baton now' : i < chapter ? 'baton past' : 'baton'); if (i === chapter) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
+function tell(p) { // p: where the words are, 0 to LAST. The words of a room are those of the watch in it
+  steps.forEach((s, i) => { const d = p - i, o = clamp(1.18 - Math.abs(d) * 3.1); if (o === 0 && !seen[i]) return; seen[i] = o; s.style.opacity = o; s.style.transform = calm.matches ? '' : `translateY(${(-d * 20).toFixed(1)}px)`; s.style.visibility = o ? 'visible' : 'hidden'; s.inert = o < 0.5; });
+  const q = p - DRAWN; done.setAttribute('stroke-dasharray', `${(length - 2 * TWELVE) * clamp(q / COUNT)} ${length * 2}`);
+  if (Math.round(q) !== chapter) { chapter = Math.round(q); marks.forEach(([b, baton], i) => { baton.setAttribute('class', i === chapter ? 'baton now' : i < chapter ? 'baton past' : 'baton'); if (i === chapter) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
 }
-const head = $('header');
+function meet(i) { // the watch in front of the visitor: the finished one, the visit and the rail all speak of it
+  if (i === now) return; now = i; const w = WATCHES[i]; $$('.which').forEach(e => { e.textContent = w.name; }); $$('.cost').forEach(e => { e.textContent = gbp(w.price); }); links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+}
 function draw(t = 0) {
-  head.classList.toggle('over', scrollY > top + run + 40);
-  raf = 0; const to = calm.matches ? Math.round(aim()) : aim(), dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016;
-  shown = calm.matches || Math.abs(to - shown) < 0.0008 ? to : shown + (to - shown) * (1 - Math.exp(-dt * 9)); last = t; tell(shown);
-  if (!watch?.whole) { late = shown > 0; near = 0; } // the finished watch waits, then it comes after
-  else if (late) { near += (shown - near) * (1 - Math.exp(-dt * 5)); late = !calm.matches && shown < LAST && Math.abs(shown - near) > 0.002; }
-  if (!late) near = shown; iris(near); early.style.visibility = near > 0.1 ? 'hidden' : ''; // it may still be fading when somebody scrolls on
-  if (watch) { watch.place(...room(near)); watch.making(near); }
-  if (shown !== to || late && watch?.whole) ask(); else last = 0;
+  raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: top + run * u / LAST, behavior: 'instant' }); } // out of the making, back into the room of that watch
+  const to = calm.matches ? Math.round(rests(u)) : rests(u), dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; shown = calm.matches || Math.abs(to - shown) < 0.0008 ? to : shown + (to - shown) * (1 - Math.exp(-dt * 9)); last = t;
+  const inside = shown >= ROOMS, d = inside ? shown - ROOMS : 0, v = inside ? model : shown; watch?.place(...frame.place); watch?.go(v, d);
+  const a = watch?.at ?? { v, d }; iris(a.d); meet(Math.round(v)); tell(d < 0.5 ? v + (inside && model === ROOMS ? d : 0) : shown); // the picture may come after the words while a room is still being made
+  const place = a.d > 1.2 && a.d < 7.7 ? 'bench' : WATCHES[Math.min(ROOMS, Math.floor(a.v + 0.68))].id; if (body.dataset.room !== place) body.dataset.room = place;
+  rail.style.opacity = Math.max(1 - 1.6 * d, clamp(d - 7) * 2 - 1, 0); rail.inert = d > 0.4 && d < 7.6; head.classList.toggle('over', scrollY > top + run + 40);
+  if (shown !== to || watch && (Math.abs(a.v - v) > 0.001 || Math.abs(a.d - d) > 0.001) && scrollY < top + run + innerHeight) ask(); else last = 0;
 }
-const fresh = () => { measure(); ask(); }, ask = () => { raf ||= requestAnimationFrame(draw); };
+const fresh = () => { measure(); ask(); }, ask = () => { raf ||= requestAnimationFrame(draw); }, plain = () => body.classList.contains('still');
+$$('[data-watch]').forEach(a => a.addEventListener('click', e => { if (plain()) return; e.preventDefault(); model = ROOMS; goTo(WATCHES.findIndex(w => w.id === a.dataset.watch)); }));
+$$('[data-built]').forEach(b => b.addEventListener('click', () => build(+b.dataset.built)));
+$$('a[href="#visit"]').forEach(a => a.addEventListener('click', e => { if (plain()) return; e.preventDefault(); model = now; $('#visit').scrollIntoView({ behavior: 'instant' }); history.replaceState(null, '', '#visit'); })); // straight there, not through the whole making
 
-function choose(id) {
-  const w = WATCHES.find(w => w.id === id); radios.forEach(r => { r.checked = r.value === id; });
-  $('.which strong').textContent = w.name; $('.which span').textContent = w.short; $('.buy .price').textContent = gbp(w.price); watch?.set(w.look);
-}
-radios.forEach(r => r.addEventListener('change', () => choose(r.value)));
-$$('[data-watch]').forEach(a => a.addEventListener('click', e => { if (document.body.classList.contains('still')) return; e.preventDefault(); choose(a.dataset.watch); goTo(LAST); }));
-
-addEventListener('scroll', ask, { passive: true }); addEventListener('resize', fresh); calm.addEventListener('change', ask); measure(); draw();
-const picked = radios.find(r => r.checked)?.value; // a browser may restore the choice after going back
-try { watch = new Watch($('#watch')); draw(); await watch.ready; watch.drag(true); if (picked && picked !== FIRST.id) choose(picked); document.body.classList.add('live'); watch.full.then(ask, e => console.warn('The movement could not be made.', e)); }
+addEventListener('scroll', ask, { passive: true }); addEventListener('resize', fresh); calm.addEventListener('change', ask); measure();
+WATCHES.forEach((w, i) => steps[i].removeAttribute('id')); // or the browser scrolls to them after us. The page of pictures gets them back
+{ const i = WATCHES.findIndex(w => '#' + w.id === location.hash); if (i > 0) jump(i); else shown = rests(raw()); } draw();
+try { watch = new Watch($('#watch'), { v: Math.min(shown, ROOMS) }); draw(); await watch.ready; watch.drag(true); ask(); body.classList.add('live'); watch.full.then(ask, e => console.warn('The movement could not be made.', e)); }
 catch (e) {
-  console.warn('No 3D here, showing the picture instead.', e); watch = undefined;
-  removeEventListener('scroll', ask); removeEventListener('resize', fresh); calm.removeEventListener('change', ask); cancelAnimationFrame(raf);
-  document.body.classList.add('still'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; });
+  console.warn('No 3D here, showing pictures instead.', e); watch = undefined; WATCHES.forEach((w, i) => { steps[i].id = w.id; });
+  removeEventListener('scroll', ask); removeEventListener('resize', fresh); calm.removeEventListener('change', ask); cancelAnimationFrame(raf); raf = 1;
+  body.classList.add('still'); delete body.dataset.room; lens.style.clipPath = ''; steps.forEach(s => { s.removeAttribute('style'); s.inert = false; });
 }

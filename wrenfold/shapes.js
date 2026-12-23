@@ -58,7 +58,7 @@ const geo = (...bags) => {
 // A plate with an outline and holes, z0..z1, every edge chamfered by b. Group 0 is the flat faces, group 1 the chamfers and walls.
 export function slab(loops, z0, z1, b = 0.1, crease = 0.8) {
   loops = loops.filter((l, i) => !i || area(l) < 0 || loops.length < 2 || l.hole).map((l, i) => (area(l) > 0) === (i === 0) ? l : [...l].reverse());
-  const face = bag(), edge = bag(), inset = [];
+  const face = bag(), edge = bag(), inset = [], plain = loops.map(l => l.map(p => new THREE.Vector2(...p))); // cut into triangles before the edge is drawn in: where points lie close, the drawn-in outline may cross itself
   for (const l of loops) {
     const n = l.length, N = l.map((p, i) => { const q = l[(i + 1) % n], d = hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / d, (p[0] - q[0]) / d]; });
     const V = l.map((p, i) => {
@@ -76,7 +76,7 @@ export function slab(loops, z0, z1, b = 0.1, crease = 0.8) {
     });
   }
   const all = inset.flat();
-  for (const t of THREE.ShapeUtils.triangulateShape(inset[0], inset.slice(1))) {
+  for (const t of THREE.ShapeUtils.triangulateShape(plain[0], plain.slice(1))) {
     let [A, B, C] = t.map(i => all[i]); if ((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0) [B, C] = [C, B];
     face.p.push(A.x, A.y, z1, B.x, B.y, z1, C.x, C.y, z1, A.x, A.y, z0, C.x, C.y, z0, B.x, B.y, z0); face.n.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1);
   }
@@ -216,4 +216,13 @@ export function mirror(g, sx, sy) {
   g = g.clone(); g.scale(sx, sy, 1); if (sx * sy > 0) return g;
   for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) { const b = [a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)]; a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2)); a.setXYZ(i + 2, ...b); }
   return g;
+}
+// letters as solids, cut from the outlines of a font, so they stay sharp however close you look. drop: how far below its middle a capital stands, in parts of the size, when capitals have to sit exactly in the middle
+export function caster(font, drop = 0) {
+  const E = 256, pen = Object.assign(document.createElement('canvas'), { width: E, height: E }).getContext('2d', { willReadFrequently: true }), made = new Map(); pen.font = font; pen.textAlign = 'center'; pen.textBaseline = drop ? 'alphabetic' : 'middle';
+  const cast = (c, size, deep = 0.012 + size * 0.012, bevel = min(0.02, size * 0.006)) => {
+    const key = c + size; if (made.has(key)) return made.get(key); pen.clearRect(0, 0, E, E); pen.fillText(c, E / 2, E / 2 + drop * 180); const d = pen.getImageData(0, 0, E, E).data, k = 180 / size, a = (i, j) => i < 0 || j < 0 || i >= E || j >= E ? 0 : d[(j * E + i) * 4 + 3];
+    const g = slab(outline((x, y) => { const X = E / 2 + x * k - 0.5, Y = E / 2 - y * k - 0.5, i = floor(X), j = floor(Y), u = X - i, v = Y - j; return 0.5 - mix(mix(a(i, j), a(i + 1, j), u), mix(a(i, j + 1), a(i + 1, j + 1), u), v) / 255; }, size * 0.68, size * (drop ? 0.008 : 0.012), false), 0, deep, bevel); made.set(key, g); return g;
+  };
+  cast.wide = c => pen.measureText(c).width / 180; return cast;
 }
