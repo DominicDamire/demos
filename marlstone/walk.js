@@ -17,8 +17,11 @@ const VIEWTURN = 0.534; // turns the panorama so that the city stands in front o
 const LIGHT = { expo: 1, dim: 1.9, sun: 9, out: 1 }; // exposure, how far the eye opens in a room without a window, sun strength, brightness of the view
 
 let arrive = q.has('arrive') && !still.matches; // flown in from the tower: home.js leaves its last frame, which stands alone on the screen, no card, until the room is ready behind it
-{ let shot = null; try { shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } if (arrive && /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '')) { $('load').style.backgroundImage = `url(${shot})`; $('load').classList.add('shot'); document.body.classList.add('flying'); $('still')?.remove(); } else { arrive = false; if (!$('still')) { const i = new Image(); i.id = 'still'; i.alt = ''; i.src = `assets/still/${id}${innerWidth < innerHeight ? '-tall' : ''}.webp`; $('load').prepend(i); } } }
-if (q.has('arrive')) { q.delete('arrive'); history.replaceState(null, '', '?' + q); }
+const note = (shot) => { try { sessionStorage.setItem('leave', JSON.stringify({ id, floor, shot })); } catch { /* storage off or full: the tower opens as usual */ } }; // for the tower page: which flat and floor you come back from, and at the end your last picture
+const shotUp = () => { let shot = null; try { note(); shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } if (arrive && /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '')) { $('load').style.backgroundImage = `url(${shot})`; $('load').classList.add('shot'); document.body.classList.add('flying'); $('still')?.remove(); return true; } if (!$('still')) { const i = new Image(); i.id = 'still'; i.alt = ''; i.src = `assets/still/${id}${innerWidth < innerHeight ? '-tall' : ''}.webp`; $('load').prepend(i); } return false; };
+const tidy = () => { if (q.has('arrive')) { q.delete('arrive'); history.replaceState({ tower: 1 }, '', '?' + q); } };
+if (arrive && document.prerendering) { $('load').classList.add('shot'); document.body.classList.add('flying'); document.addEventListener('prerenderingchange', () => { shotUp(); tidy(); }, { once: true }); } // made ready while the camera still flies: the last frame is not there yet
+else { arrive = shotUp(); tidy(); }
 
 // ---- page furniture ----
 const facts = () => { document.title = `${flat.name} on floor ${floor} | Marlstone Rise`; };
@@ -40,7 +43,7 @@ if (renderer) start().catch((e) => { console.error(e); fail('The flat did not lo
 async function start() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = LIGHT.expo;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const px = { still: low ? 1e6 : 2.5e6, move: low ? 4.5e5 : 1.1e6 }; let sharp = true; // pixels per frame, whatever the window size: sharp when still, lighter while you move
+  const px = { still: low ? 1.4e6 : 8.4e6, move: low ? 4.5e5 : 1.1e6 }; let sharp = true; // pixels per frame, whatever the window size: sharp when still, lighter while you move
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 9000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
 
   // ---- loading: what the first room needs, then the other rooms in the order you would walk. The files come from assets/tools/shrink.mjs ----
@@ -252,8 +255,20 @@ async function start() {
   const me = { x: 0, z: 0, yaw: 0, pitch: -0.06 }; let path = [], dirty = true, here = null, speed = 0, turnTo = null; const keys = new Set();
   const place = (x, z) => { [me.x, me.z] = xy(cell(x, z)); }; place(flat.start[0], flat.start[1]); me.yaw = flat.start[2];
   // arrival: the pose the tower page ends on (HANDOFF-HOME.md), then through the glass into the main room
-  let fly = null; { const m = flat.rooms[0], g = arrive && flat.openings.find((o) => o.glaze && o.axis === 'z' && o.at[0] < 0.01 && o.c > m.x0 && o.c < m.x1); if (g) { const [x, z] = xy(cell(g.c, 1.5)); fly = { t: -0.2, from: [g.c, Math.min(...g.at) - 1.7], to: [x, z] }; me.yaw = Math.PI; } }
-  const glide = (dt) => { fly.t = Math.min(1, fly.t + dt / 1.5); const k = Math.max(0, fly.t), e = k * k * (3 - 2 * k) /* stand still for the 0.3 s of the dissolve: the two pictures are the same only from the same place */, [a, b] = [fly.from, fly.to]; me.x = a[0] + (b[0] - a[0]) * e; me.z = a[1] + (b[1] - a[1]) * e; me.pitch = -0.06 * e; const w = innerWidth < innerHeight ? 74 : 60; camera.fov = 64 + (w - 64) * e; camera.updateProjectionMatrix(); dirty = true; if (fly.t === 1) { fly = null; path = []; document.body.classList.remove('flying'); } };
+  let fly = null; const main = flat.rooms[0], front = flat.openings.find((o) => o.glaze && o.axis === 'z' && o.at[0] < 0.01 && o.c > main.x0 && o.c < main.x1), gate = { from: [front.c, Math.min(...front.at) - 1.7], to: xy(cell(front.c, 1.5)) }, come = () => { fly = { t: -0.27, ...gate }; me.yaw = Math.PI; }; if (arrive) come();
+  const glide = (dt) => { fly.t = Math.min(1, fly.t + dt / (fly.fast || keys.size ? 0.4 : 1.1)); const k = Math.max(0, fly.t), e = k * k * (3 - 2 * k) /* stand still for the 0.3 s of the dissolve: the two pictures are the same only from the same place */, [a, b] = [fly.from, fly.to]; me.x = a[0] + (b[0] - a[0]) * e; me.z = a[1] + (b[1] - a[1]) * e; if (!fly.held) me.pitch = -0.06 * e; const w = innerWidth < innerHeight ? 74 : 60; camera.fov = 64 + (w - 64) * e; camera.updateProjectionMatrix(); dirty = true; if (fly.t > 0.55) document.body.classList.remove('flying'); if (fly.t === 1) { fly = null; path = []; } };
+  // and out: back through the same glass to the same pose, where the tower page takes over. From another room it cuts to the main one first
+  let out = null; const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const part = (dt) => { out.t = Math.min(1, out.t + dt / 1.25); const { t, x, z, yaw, pitch, fov } = out, k = smooth(0, 0.62, t), e = smooth(0, 1, t); me.x = x + (gate.from[0] - x) * k; me.z = z + (gate.from[1] - z) * e; me.yaw = yaw + (Math.PI - yaw) * k; me.pitch = pitch * (1 - k); camera.fov = fov + (64 - fov) * e; camera.updateProjectionMatrix(); dirty = true; if (t === 1 && !out.gone) { out.gone = true; setTimeout(home); } };
+  const farewell = () => { const f = camera.fov, s = px.still; px.still = Math.min(s, 2.5e6); sharp = true; resize(); px.still = s; camera.fov = f; camera.updateProjectionMatrix(); draw(); note(renderer.domElement.toDataURL('image/jpeg', 0.86)); };
+  const home = () => { if (entered) farewell(); if (history.state?.tower) history.back(); else location.href = $('back').href; };
+  const leave = () => { if (out) return; if (still.matches || !entered) return home(); const go = () => { fly = null; path = []; turnTo = null; keys.clear(); const y = Math.PI + Math.atan2(Math.sin(me.yaw - Math.PI), Math.cos(me.yaw - Math.PI)); out = { t: 0, x: me.x, z: me.z, yaw: y, pitch: me.pitch, fov: camera.fov }; };
+    ring.visible = false; document.body.classList.add('flying'); if (fly || roomAt(me.x, me.z)?.id === main.id) return go(); $('cut').classList.add('on'); setTimeout(() => { [me.x, me.z] = gate.to; me.yaw = Math.PI; me.pitch = 0; go(); $('cut').classList.remove('on'); }, 170); };
+  $('back').addEventListener('click', (e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); leave(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') leave(); });
+  // whichever way you go, by the link or by the browser's own Back, the tower page gets the last picture and the floor. Read by home.js
+  addEventListener('pagehide', () => { if (entered && !out) farewell(); });
+  addEventListener('pageshow', (e) => { if (!e.persisted) return; if (out) { out = null; if (still.matches) place(flat.start[0], flat.start[1]); else come(); } document.body.classList.toggle('flying', !!fly); note(); dirty = true; });
   const landing = (r) => { // its own view, else just inside the door, facing across the room
     if (r.view) return r.view;
     const o = flat.openings.find((v) => !v.entry && !v.glaze && [0, 1].some((i) => (v.axis === 'z' ? v.c > r.x0 && v.c < r.x1 && Math.abs((i ? r.z0 : r.z1) - v.at[i]) < 0.01 : v.c > r.z0 && v.c < r.z1 && Math.abs((i ? r.x0 : r.x1) - v.at[i]) < 0.01)));
@@ -274,22 +289,22 @@ async function start() {
   let down = null; const quiet = () => $('hint').classList.add('off');
   el.addEventListener('pointerdown', (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); down = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; });
   el.addEventListener('pointermove', (e) => {
-    if (down && e.pointerId === down.id) { const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far += Math.abs(dx) + Math.abs(dy); if (down.far > 6) { el.classList.add('drag'); ring.visible = false; turnTo = null; const k = camera.fov * Math.PI / 180 / innerHeight * 1.15; me.yaw += dx * k; me.pitch = Math.max(-1.2, Math.min(1.1, me.pitch + dy * k)); dirty = true; if (down.far > 60) quiet(); } down.x = e.clientX; down.y = e.clientY; } else if (e.pointerType === 'mouse') { const p = spot(e), on = !!p && p.y < 0.05; if (on || ring.visible) { ring.visible = on; if (on) { const c = xy(cell(p.x, p.z)); ring.position.set(c[0], 0.02, c[1]); } dirty = true; } }
+    if (down && e.pointerId === down.id) { const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far += Math.abs(dx) + Math.abs(dy); if (down.far > 6) { if (fly) fly.held = true; el.classList.add('drag'); ring.visible = false; turnTo = null; const k = camera.fov * Math.PI / 180 / innerHeight * 1.15; me.yaw += dx * k; me.pitch = Math.max(-1.2, Math.min(1.1, me.pitch + dy * k)); dirty = true; if (down.far > 60) quiet(); } down.x = e.clientX; down.y = e.clientY; } else if (e.pointerType === 'mouse') { const p = spot(e), on = !!p && p.y < 0.05; if (on || ring.visible) { ring.visible = on; if (on) { const c = xy(cell(p.x, p.z)); ring.position.set(c[0], 0.02, c[1]); } dirty = true; } }
   });
-  const up = (e) => { if (!down || e.pointerId !== down.id) return; const tap = down.far <= 6 && e.type === 'pointerup'; down = null; el.classList.remove('drag'); if (!tap) return; const p = !fly && spot(e); if (!p) return; quiet(); const to = route(p.x, p.z); if (!to.length) return; if (still.matches) { [me.x, me.z] = to.at(-1); } else path = to; dirty = true; };
+  const up = (e) => { if (!down || e.pointerId !== down.id) return; const tap = down.far <= 6 && e.type === 'pointerup'; down = null; el.classList.remove('drag'); if (!tap) return; if (fly) fly.fast = true; const p = !fly && !out && spot(e); if (!p) return; quiet(); const to = route(p.x, p.z); if (!to.length) return; if (still.matches) { [me.x, me.z] = to.at(-1); } else path = to; dirty = true; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (ring.visible) { ring.visible = false; dirty = true; } });
   const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
   addEventListener('keydown', (e) => { const k = K[e.code]; if (!k || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(document.activeElement?.tagName)) return; e.preventDefault(); keys.add(k); path = []; turnTo = null; quiet(); dirty = true; }); addEventListener('keyup', (e) => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
   document.querySelectorAll('[data-by]').forEach((b) => { b.onclick = () => { const n = FLOORS[FLOORS.indexOf(floor) + +b.dataset.by]; if (n) { lift.value = n; lift.onchange(); } }; });
-  lift.onchange = () => { const n = pickOf(); if (!moveTo(n)) return; floor = n; lift.value = floor; storey(floor); links(); history.replaceState(null, '', `?flat=${id}&floor=${floor}`); facts(); setFloor(); probes(); dirty = true; };
-  const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt((sharp ? px.still : px.move) / (w * h)))); renderer.setSize(w, h, false); for (const m of mirrors) { const k = low ? 384 : sharp ? 1024 : 512; const t = m.getRenderTarget(); t.samples = low || !sharp ? 0 : 4; t.setSize(k, low ? k : Math.round(k * m.userData.tall)); } camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); lod(); dirty = true; }; addEventListener('resize', resize); resize();
+  lift.onchange = () => { const n = pickOf(); if (!moveTo(n)) return; floor = n; lift.value = floor; storey(floor); links(); history.replaceState(history.state, '', `?flat=${id}&floor=${floor}`); note(); facts(); setFloor(); probes(); dirty = true; };
+  const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((sharp ? px.still : px.move) / (w * h)))); renderer.setSize(w, h, false); for (const m of mirrors) { const k = low ? 384 : sharp ? 1024 : 512; const t = m.getRenderTarget(); t.samples = low || !sharp ? 0 : 4; t.setSize(k, low ? k : Math.round(k * m.userData.tall)); } camera.aspect = w / h; camera.fov = w < h ? 74 : 60; camera.updateProjectionMatrix(); lod(); dirty = true; }; addEventListener('resize', resize); resize();
 
   // ---- every frame, but draw only when something changed ----
   // the eye opens up in a room without a window, over about half a second. The view outside is not affected
   const wants = () => { const r = roomAt(me.x, me.z); return LIGHT.expo * (!r || r.out || glazed.has(r.id) ? 1 : LIGHT.dim * (r.dim || 1)); };
   const adapt = (dt) => { const w = wants(), e = renderer.toneMappingExposure; if (Math.abs(w / e - 1) < 0.004) { if (e !== w) { renderer.toneMappingExposure = w; dirty = true; } return; } renderer.toneMappingExposure = still.matches ? w : e * (w / e) ** Math.min(1, dt * 5); dirty = true; };
   const step = (dt) => { adapt(dt);
-    if (fly) return glide(dt);
+    if (out) return part(dt); if (fly) return glide(dt);
     if (keys.size) {
       const t = (keys.has('tl') ? 1 : 0) - (keys.has('tr') ? 1 : 0), f = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), s = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); me.yaw += t * dt * 1.7; speed = Math.min(1.9, speed + dt * 7);
       if (f || s) { const l = Math.hypot(f, s), dx = (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) / l * speed * dt, dz = (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) / l * speed * dt; if (ok(me.x + dx, me.z)) me.x += dx; if (ok(me.x, me.z + dz)) me.z += dz; } dirty = true;
@@ -334,9 +349,9 @@ async function start() {
     if (window.__w) window.__w.done = true;
   })();
   renderer.setAnimationLoop((t) => {
-    const raw = (t - last) / 1000, dt = Math.min(0.05, raw); last = t; step(dt); const job = !fly && jobs.shift(); if (job) job();
-    else if (soft.length && !fly && t - moved > 60) { const [e, i, ok] = soft.shift(); fill(e, i); ok(); if (!soft.length) dirty = true; }
-    if (!dirty) { busy = 0; if (!sharp && t - moved > 180) { sharp = true; resize(); dirty = false; draw(); } return; }
+    const raw = (t - last) / 1000, dt = Math.min(0.05, raw); last = t; step(dt); const job = !fly && !out && jobs.shift(); if (job) job();
+    else if (soft.length && !fly && !out && t - moved > 60) { const [e, i, ok] = soft.shift(); fill(e, i); ok(); if (!soft.length) dirty = true; }
+    if (!dirty) { busy = 0; if (!sharp && t - moved > 140) { sharp = true; resize(); dirty = false; draw(); } return; }
     if (sharp && t - moved < 60) { sharp = false; resize(); } // a second frame in a row means you are moving
     dirty = false; moved = t; draw();
     if (++busy > 12 && raw < 0.5 && !job) { slow = slow * 0.92 + raw * 0.08; if (slow > 0.0185 && px.move > 4e5) { px.move *= 0.8; slow = 0.016; resize(); draw(); dirty = false; } } // drop sharpness before smoothness

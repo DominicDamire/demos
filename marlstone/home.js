@@ -134,11 +134,24 @@ document.addEventListener('click', e => { const a = linkOf(e); if (!a || !house 
 const enter = () => { house.press(); tag.classList.add('press'); walkIn(walkLink(pick.id, pick.floor)); }; // from the tower itself, or Enter
 const walkIn = async href => {
   if (flying) return; if (calm.matches) { location.href = href; return; } flying = true; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying');
-  const to = new URL(href, location.href), q = to.searchParams; fetchAll(q.get('flat'));
-  try { await house.fly(q.get('flat'), +q.get('floor')); sessionStorage.setItem('arrive', canvas.toDataURL('image/jpeg', 0.9)); } catch (x) { console.warn(x); } // the last frame, for walk.html to show while it loads
-  q.set('arrive', 1); location.href = to;
+  const to = new URL(href, location.href), q = to.searchParams, id = q.get('flat'), n = +q.get('floor'); fetchAll(id); q.set('arrive', 1); if (flatOn(n) === id) { pick.floor = n; say(); }
+  if (HTMLScriptElement.supports?.('speculationrules')) { const s = document.createElement('script'); s.type = 'speculationrules'; s.textContent = JSON.stringify({ prerender: [{ urls: [to.href] }] }); document.head.append(s); } // the flat gets ready out of sight while you fly, in a process of its own, so it is there when you are. Other browsers open it at the glass
+  try { await house.fly(id, n); house.sharp(true, 2.5e6); house.draw(); sessionStorage.setItem('arrive', canvas.toDataURL('image/jpeg', 0.9)); } catch (x) { console.warn(x); } // the last frame, for walk.html to show while it loads
+  location.href = to;
 };
-addEventListener('pageshow', e => { if (e.persisted && flying) { flying = false; root.classList.remove('flying'); tag.classList.remove('press'); shown = 0; house.land(); light(); go(); } }); // back again, from the browser's memory
+// ---- and out again: walk.html leaves its last picture and which flat it was. The camera goes back the way it came and the same floor is lit
+const left = () => { try { const v = JSON.parse(sessionStorage.getItem('leave')); sessionStorage.removeItem('leave'); if (!v || flatOn(v.floor) !== v.id) return null; if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(v.shot || '')) v.shot = ''; return v; } catch { return null; } };
+const stand = v => { // the page as it was: at the picker, on that floor
+  pick.floor = v.floor; over = 0; say(); root.style.scrollBehavior = 'auto'; scrollTo(0, $('#flats').offsetTop); root.style.scrollBehavior = ''; free = null; p = aim = at();
+};
+const flyOut = async v => {
+  let shot = $('#shot'); if (!shot && v.shot) { shot = new Image(); shot.id = 'shot'; shot.alt = ''; shot.src = v.shot; document.body.append(shot); }
+  flying = true; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); tag.classList.remove('press'); stand(v); await shot?.decode().catch(() => {}); house.land(); house.place(...room()).making(p); shown = pick.floor; tell(); await house.room(v.id); house.room(pick.id);
+  const gone = shot?.animate({ opacity: [1, 0] }, { duration: 280, fill: 'forwards' }).finished.then(() => shot.remove());
+  if (calm.matches) house.floor(pick.floor, 0); else await house.fly(v.id, v.floor, 0, true).catch(console.warn);
+  flying = false; root.classList.remove('flying'); await gone; label(); go();
+};
+addEventListener('pageshow', e => { if (!e.persisted || !house) return; const v = left(); if (v) flyOut(v); else if (flying) { flying = false; root.classList.remove('flying'); tag.classList.remove('press'); shown = 0; house.land(); light(); go(); } }); // back again, from the browser's memory
 
 // ---- the rest of the page
 $('.board').innerHTML = Object.entries(FLATS).reverse().map(([id, f]) => `<li data-id="${id}"><p class="on"><span>Floors</span> <b>${floorsOf(id).replace(' to ', '\u2013')}</b></p><div><h3>${f.name}</h3><p>${f.area} m². ${f.aspect}.</p></div>${plan(f)}<p class="from"><span>From</span> <b>${gbp(f.from)}</b></p><a class="main" href="${walkLink(id, f.floors[0])}" aria-label="Walk inside: ${f.name}">Walk inside</a></li>`).join('');
@@ -152,8 +165,9 @@ $('form').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, fields = [...f.elements], bad = fields.filter(x => x.willValidate && !x.checkValidity()); fields.forEach(x => bad.includes(x) ? x.setAttribute('aria-invalid', 'true') : x.removeAttribute('aria-invalid'));
   $('.answer').textContent = bad.length ? ({ name: 'Add your name so we know who is coming.', email: 'Check the email address, for example name@example.com.', floor: `Flats are on floors 3 to 42, except ${GARDENS.slice(0, -1).join(', ')} and ${GARDENS.at(-1)}, which are gardens.` })[bad[0].name] ?? 'Check the day you picked.' : 'This is a concept site, so nothing was sent. A real one would confirm your visit here.'; bad[0]?.focus();
 });
+const from = /walk\.html/.test(document.referrer) && performance.getEntriesByType('navigation')[0]?.type !== 'reload' || performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ? left() : null; if (from) { history.scrollRestoration = 'manual'; stand(from); addEventListener('load', () => setTimeout(() => { history.scrollRestoration = 'auto'; })); }
 say(); go();
 
 try {
-  const first = new Tower(canvas); await first.ready; house = first; shown = 0; house.place(...room()).making(p); house.after = ride; light(); label(); root.classList.add('live'); window.house = house;
-} catch (e) { console.warn(e); root.classList.add('nogl'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); }
+  const first = new Tower(canvas); await first.ready; house = first; shown = 0; house.place(...room()).making(p); house.after = ride; if (from?.shot) { root.classList.add('live'); window.house = house; await flyOut(from); } else { light(); label(); root.classList.add('live'); window.house = house; }
+} catch (e) { console.warn(e); $('#shot')?.remove(); root.classList.remove('flying'); root.classList.add('nogl'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); }

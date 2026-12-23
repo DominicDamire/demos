@@ -119,7 +119,7 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
   .picking .deal { grid-template-columns: minmax(0, 1fr); gap: .3rem; padding-top: .35rem; } .picking .deal > b { font-size: 1.4rem; } .picking .deal .main { min-height: 2.75rem; }
 }
 /* The flight to a window: the page steps aside */
-.flying body { pointer-events: none; } .flying .stage { position: fixed; inset: 0; height: auto; z-index: 3; } .flying #making { margin-top: 0; }
+.flying body { pointer-events: none; } .flying .stage { position: fixed; inset: 0; height: auto; z-index: 3; } .flying #making { margin-top: 0; } #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 8; pointer-events: none; } #shot ~ main #building { transition: none; }
 .flying :is(.top, .lift, .count, .finder, .step, .zones, .lead, .tag) { opacity: 0 !important; transition: opacity .3s; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { transition: none !important; animation: none !important; } }
 /* Nothing to draw with: the picture, then the words one after another, then the finder */

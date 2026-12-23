@@ -9,6 +9,9 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="home.js"></script>
 </head><body>
+<script>{ // back from a flat: its last picture stands here until the tower is ready to carry on from it
+  try { const v = JSON.parse(sessionStorage.getItem('leave')); if (v && /walk\.html/.test(document.referrer + (performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ? 'walk.html' : '')) && performance.getEntriesByType('navigation')[0]?.type !== 'reload' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(v.shot)) { const i = new Image(); i.id = 'shot'; i.alt = ''; i.src = v.shot; document.body.append(i); document.documentElement.classList.add('flying'); } } catch { /* storage off */ }
+}</script>
 <a class="skip" href="#flats">Skip to the flats</a>
 <header class="top glass"><a class="logo" href="index.html" aria-current="page">Marlstone Rise</a><nav aria-label="Main"><a href="#flats">Flats</a><a href="#specification">Specification</a><a href="#visit">Visit</a></nav></header>
 <main>
