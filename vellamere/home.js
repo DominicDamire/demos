@@ -20,8 +20,10 @@ const at = () => {
 // On a phone the ring stands above the words and gets the room they leave: the first and the last step say more than the others
 const room = () => {
   if (!narrow.matches) return [0.4, 0.04, 0.8];
-  const k = clamp(Math.min(p, LAST - p)), low = innerHeight < 720, mix = (a, b) => a + (b - a) * k;
+  if (innerWidth > innerHeight * 1.25) { const near = clamp(1 - Math.abs(p - 5)) * 0.2; return [0.34, 0.16 + near, 0.6 - near]; } // a phone on its side: words on the left, ring on the right, above the price bar
+  const k = clamp(Math.min(p, LAST - p)), low = innerHeight < 720, least = innerHeight < 620, mix = (a, b) => a + (b - a) * k;
   const near = clamp(1 - Math.abs(p - 5)) * 0.15; // the camera goes close to the stone: without this the band would lie on the words
+  if (least) return [0, mix(0.53, 0.32) + near * 1.33, mix(0.42, 0.64) - near * 1.33]; // an iPhone SE: its words are smaller too, see home.css
   return low ? [0, mix(0.45, 0.3) + near, mix(0.56, 0.66) - near] : [0, mix(0.35, 0.3) + near, mix(0.78, 0.82) - near];
 };
 
