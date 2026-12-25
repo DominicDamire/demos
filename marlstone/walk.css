@@ -7,6 +7,8 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 #view.drag { cursor: grabbing; }
+#peek { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; transition: opacity .4s linear; } #peek.off { opacity: 0; } /* the picture you turn until the room itself is there */
+.veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
 :is(a, button, .plan g):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; border-radius: 3px; }
 
@@ -32,17 +34,21 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .hint { position: absolute; left: calc(var(--m) * 2 + var(--rail)); bottom: var(--m); margin: 0; padding: .7rem 1.1rem; transition: opacity .4s; }
 .touch { display: none; } @media (pointer: coarse) { .mouse { display: none; } .touch { display: inline; } }
 .hint.off { opacity: 0; pointer-events: none; }
-.load { position: absolute; inset: 0; background: var(--paper, #dde4e6); display: grid; place-items: center; transition: opacity .6s, visibility 0s .6s; }
+/* phones: hold it to walk where you look, while the other thumb turns */
+.go { display: none; position: absolute; left: calc(var(--m) * 2 + var(--rail)); bottom: var(--m); width: 4.6rem; height: 4.6rem; border: 0; padding: 0; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .go svg { width: 2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .go.on { background: var(--accent); }
+@media (pointer: coarse) { .go { display: grid; place-items: center; } }
+.load { position: absolute; inset: 0; background: var(--paper, #dde4e6); display: grid; place-items: center; pointer-events: none; transition: opacity .6s, visibility 0s .6s; }
+.load.peek { background: none; }
 .load > div { width: min(420px, calc(100vw - 48px)); }
-.load.shot { background-size: cover; background-position: center; }
 .load.shot > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* flown in: only the last frame of the flight, no card and no words; screen readers still hear the progress */
 .load.shot.off { transition: opacity .3s linear, visibility 0s .3s; }
-:is(.bar, .where, .lift, .storey) { transition: opacity .5s; }
-.flying :is(.bar, .where, .hint, .lift, .storey) { opacity: 0; pointer-events: none; }
+:is(.bar, .where, .lift, .storey, .go) { transition: opacity .5s; }
+:is(.flying :is(.bar, .where, .hint, .lift, .storey, .go), body:not(.live) :is(.where, .hint, .lift, .storey, .go)) { opacity: 0; pointer-events: none; }
 .load.off { opacity: 0; visibility: hidden; }
 /* the room as you will find it: a picture with the height of the window, so that its middle matches whatever the width */
+#still { transition: opacity .45s linear, scale .7s cubic-bezier(.3, 0, .3, 1); } .peek #still { opacity: 0; } .peek #still.shot { scale: 1.5; } /* flown in: the last frame goes on through the glass and dissolves into the room */
 #still { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 2.1; min-width: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
-#still[src*="-tall"] { aspect-ratio: .75; }
+#still[src*="-tall"] { aspect-ratio: .75; } #still.shot { aspect-ratio: auto; width: 100%; }
 #still + div { width: min(300px, calc(100vw - 48px)); position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 14px 18px; border-radius: 14px; background: rgb(255 255 255 / .82); }
 #still + div .lt { margin: 0 0 .7rem; font-size: 1.5rem; }
 .lt { margin: 0 0 1.2rem; font: 700 clamp(2.4rem, 7vw, 5rem)/.95 var(--font-head); text-wrap: balance; }
@@ -62,4 +68,4 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 }
 @media (max-height: 640px) { .where { padding: .7rem .8rem; } .room { font-size: 1.5rem; } .fact { margin-bottom: .5rem; } }
 @media (max-height: 460px) { .storey b { font-size: 2.6rem; } .hint { display: none; } .plan svg { width: 7rem; } .map { font-size: .69rem; } }
-@media (prefers-reduced-motion: reduce) { :is(.hint, .load, .bar, .where, .cut, .lift, .storey) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.hint, .load, .bar, .where, .cut, .lift, .storey, .go, #peek, #still) { transition: none; } }

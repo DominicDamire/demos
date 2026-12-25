@@ -19,23 +19,30 @@ a { color: inherit; } button, input, select, textarea { font: inherit; color: in
 /* Over the sheet the pane becomes a plain bar across the page, as low as the pane was: it takes over at the moment the sheet's edge gets there */
 .past .top { left: 0; right: 0; top: 0; height: calc(var(--m) + var(--bar)); padding: 0 var(--g); justify-content: space-between; background: var(--paper); border-radius: 0; box-shadow: 0 1.5px 0 var(--ink); animation: bar .3s; } @keyframes bar { from { opacity: 0; } }
 
-/* One stage stands still behind the story and behind the finder */
-.world { position: relative; }
+/* One stage: the film and the finder. It stands still for one window's height of scrolling while the sheet comes up over it */
+.world { position: relative; height: 200vh; height: 200svh; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; background: var(--sky); }
-#building { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; touch-action: pan-y; } .live #building { opacity: 1; }
+#building { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .turning #building { cursor: grabbing !important; } .live #building { opacity: 1; }
 .poster { position: absolute; top: 0; height: 100%; width: auto; max-width: none; left: calc(var(--cx) - 86.4svh); } .live .poster { visibility: hidden; transition: visibility 0s .6s; } /* the picture is 2.4 times as wide as high and the tower stands at 36% of it */
-#making { height: 760vh; height: 760svh; margin-top: -100vh; margin-top: -100svh; pointer-events: none; position: relative; }
-#flats { height: 250vh; height: 250svh; pointer-events: none; position: relative; }
-/* The rest of the page is a sheet that comes up over the picture. The picture stays pinned until it is covered (the last 100svh of #flats), so nothing on it slides under the menu or off the window */
+#flats { position: absolute; top: 0; }
+/* The rest of the page is a sheet that comes up over the picture. The picture stays pinned until it is covered (the last 100svh of .world), so nothing on it slides under the menu or off the window */
 .sheet { position: relative; z-index: 1; margin-top: -100vh; margin-top: -100svh; background: var(--paper); box-shadow: 0 -1.2rem 2.4rem -1.2rem rgb(18 36 43 / .45); }
 
-/* The lift itself is in site.css, shared with walk.html */
+/* The lift itself is in site.css, shared with walk.html. Here it is the line of the film: its car goes up as the film runs, and you can press a stop or take the car along. Under it the button. --low: where the two stand */
+:root { --low: var(--m); } .lift { bottom: calc(var(--low) + 3.1rem); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; } .lift.drag { cursor: grabbing; }
+.play { position: absolute; z-index: 2; left: var(--m); bottom: var(--low); width: var(--rail); height: 2.75rem; padding: 0; border: 0; display: grid; place-items: center; cursor: pointer; } .play::after { content: ""; position: absolute; inset: 0 -.5rem; } .play:hover { background: #fff; } .play:active { background: var(--accent); }
+.play svg { width: min(1.6rem, 80%); fill: var(--ink); } .play path { display: none; } [data-now=pause] .pause, [data-now=play] .go, [data-now=again] .again { display: block; } .play .again { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 .lift a { position: absolute; left: 0; right: 0; height: 2.6rem; bottom: calc(var(--end) - 1.3rem + var(--at) * (100% - 2 * var(--end))); z-index: 1; } .lift a::before { content: ""; position: absolute; left: 22%; right: 22%; top: calc(50% - 1.5px); height: 3px; background: var(--ink); }
-.lift a span { position: absolute; left: calc(100% + .5rem); top: .3rem; padding: 0 .8rem; font: 600 1.15rem/2rem var(--font-head); white-space: nowrap; opacity: 0; translate: -.4rem; pointer-events: none; transition: opacity .2s, translate .3s var(--move); } .lift a:is(:hover, :focus-visible) span { opacity: 1; translate: 0; }
+.lift a span { position: absolute; left: calc(100% + .5rem); top: .3rem; padding: 0 .8rem; font: 600 1.15rem/2rem var(--font-head); white-space: nowrap; opacity: 0; translate: -.4rem; pointer-events: none; transition: opacity .2s, translate .3s var(--move); } .lift a:focus-visible span, .drag [aria-current] span { opacity: 1; translate: 0; } @media (hover: hover) { .lift a:hover span { opacity: 1; translate: 0; } }
 .lift input { display: none; } .picking .lift a { display: none; } .picking .lift input { display: block; }
 .count { position: absolute; z-index: 1; left: calc(var(--m) + var(--rail) + max(.6rem, 1.2vw)); top: calc(var(--m) + .2rem); font-family: var(--font-head); color: var(--ink); pointer-events: none; transition: color .4s; }
 .count b { display: block; min-width: 2ch; font-weight: 700; font-size: clamp(3rem, min(27svh, 14vw), 19rem); margin-left: -.04em; line-height: .8; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.01em; } .count span { display: block; margin-top: .6rem; font-weight: 600; font-size: clamp(1.05rem, 3svh, 1.7rem); line-height: 1; }
 .count span { width: fit-content; text-shadow: 0 0 .3em rgb(233 239 241 / .95), 0 0 .8em rgb(233 239 241 / .9), 0 0 1.4em rgb(233 239 241 / .8); } .dusky .count { color: #fff; } .dusky .count span { text-shadow: none; } .count::before { content: ''; position: absolute; z-index: -1; left: -30vw; top: -30vh; width: 90vw; height: 110vh; background: radial-gradient(closest-side, rgb(24 12 28 / .2) 30%, rgb(24 12 28 / .15) 55%, rgb(24 12 28 / .05) 80%, transparent); opacity: 0; transition: opacity .4s; } .dusky .count::before { opacity: 1; } /* white on the dusk sky alone is 4.2:1 */
+
+/* Said once, for a few seconds, in the sky under the number */
+.hint { position: absolute; left: 0; top: calc(100% + 1rem); width: max-content; max-width: 7.4rem; padding: .5rem .7rem .55rem; font: 600 .95rem/1.2 var(--font-body); color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; } .hint.on { opacity: 1; visibility: visible; transition: opacity .4s; }
+.hint svg { display: block; width: 3rem; margin-bottom: .25rem; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .hint circle { fill: var(--accent); stroke-width: 1.2; offset-path: path("M4 11a20 7 0 0 0 40 0"); animation: round 1.7s ease-in-out infinite alternate; } @keyframes round { from { offset-distance: 8%; } to { offset-distance: 92%; } }
+@media (max-width: 700px) and (min-aspect-ratio: 3/5) { .hint { position: fixed; left: auto; top: auto; right: var(--m); bottom: calc(var(--m) * 2 + var(--foot, 0px)); } } /* here the tower stands right under the number */
 
 /* On the tower while you pick: a label beside the lit floor with a line to it, and the four parts of the building along the other side. home.js places them after every frame */
 .zones, .lead, .tag { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .picking :is(.zones, .lead, .tag) { opacity: 1; visibility: visible; transition: opacity .3s; }
@@ -87,7 +94,7 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
 @media (max-aspect-ratio: 4/5) and (min-width: 701px) and (max-width: 1199px), (max-aspect-ratio: 3/5) and (max-width: 700px) {
   :root { --cx: 57vw; --foot: 3.6rem; --side: max(var(--m), 50vw - 20rem); }
   .count b { font-size: clamp(3rem, 21vw, 10rem); }
-  .lift { bottom: calc(var(--m) * 3 + var(--foot) + min(13.4rem, 28svh)); } .picking .lift { bottom: calc(var(--m) * 2 + min(17.6rem, 36svh)); }
+  :root { --low: calc(var(--m) * 3 + var(--foot) + min(13.4rem, 28svh)); } .picking { --low: calc(var(--m) * 2 + min(17.6rem, 36svh)); }
   .step { left: var(--side); right: var(--side); width: auto; top: auto; bottom: calc(var(--m) * 2 + var(--foot)); height: auto; max-height: min(13.4rem, 28svh); padding: .7rem 1rem .8rem; } .step h1 { font-size: clamp(1.4rem, min(7.6vw, 4.4svh), 2.6rem); } .step h2 { font-size: clamp(1.3rem, min(7vw, 4svh), 2.4rem); } .step p { margin-top: min(.5rem, .9svh); font-size: clamp(.88rem, 1.95svh, 1.06rem); line-height: 1.38; max-width: none; } .step .go { margin-top: min(.8rem, 1.3svh); }
   .finder { left: var(--side); right: var(--side); height: var(--foot); padding: .35rem .4rem .35rem 1rem; } .deal { height: 100%; } .deal > b { margin-left: auto; }
   .picking .finder { width: auto; height: min(17.6rem, 36svh); padding: .8rem; gap: 0; align-content: space-between; } .finder h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -96,11 +103,12 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
 }
 /* Short phones: the finder comes when the tower stands, and without the drawing */
 @media (max-aspect-ratio: 3/5) and (max-height: 720px) {
-  :root { --foot: calc(var(--m) * -1); } html:not(.picking) .finder { display: none; } .step { max-height: 31svh; } .lift { bottom: calc(var(--m) * 2 + 31svh); }
+  :root { --foot: calc(var(--m) * -1); } html:not(.picking) .finder { display: none; } .step { max-height: 31svh; } :root:not(.picking) { --low: calc(var(--m) * 2 + 31svh); }
 }
 @media (max-aspect-ratio: 3/5) and (max-height: 720px), (max-aspect-ratio: 3/5) and (max-width: 379px) { /* narrow or short: no drawing in the finder */
+  .picking { --low: calc(var(--m) * 2 + 12.8rem); }
   .drawing { display: none; }
-  .step p { font-size: .88rem; } .picking .finder { height: 12.8rem; padding: .4rem .5rem; } .picking .lift { bottom: calc(var(--m) * 2 + 12.8rem); } .picking .look { grid-template-columns: minmax(0, 1fr); } .facts { font-size: .86rem; } .facts b { display: inline; font-size: 1.05rem; margin-right: .4rem; } .facts :is(span, p) { display: inline; }
+  .step p { font-size: .88rem; } .picking .finder { height: 12.8rem; padding: .4rem .5rem; } .picking .look { grid-template-columns: minmax(0, 1fr); } .facts { font-size: .86rem; } .facts b { display: inline; font-size: 1.05rem; margin-right: .4rem; } .facts :is(span, p) { display: inline; }
 }
 @media (min-width: 701px) and (max-width: 860px) and (min-aspect-ratio: 4/5) { html:not(.picking) .deal > b { display: none; } } /* the closed finder keeps off the tower */
 /* A phone on its side: the open finder without its heading and drawing, to stay clear of the menu */
@@ -119,11 +127,11 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
   .picking .deal { grid-template-columns: minmax(0, 1fr); gap: .3rem; padding-top: .35rem; } .picking .deal > b { font-size: 1.4rem; } .picking .deal .main { min-height: 2.75rem; }
 }
 /* The flight to a window: the page steps aside */
-.flying body { pointer-events: none; } .flying .stage { position: fixed; inset: 0; height: auto; z-index: 3; } .flying #making { margin-top: 0; } #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 8; pointer-events: none; } #shot ~ main #building { transition: none; }
-.flying :is(.top, .lift, .count, .finder, .step, .zones, .lead, .tag) { opacity: 0 !important; transition: opacity .3s; }
+.flying body { pointer-events: none; } .flying .stage { position: fixed; inset: 0; height: auto; z-index: 3; } #shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 8; pointer-events: none; } #shot ~ main #building { transition: none; }
+.flying :is(.top, .lift, .play, .count, .finder, .step, .zones, .lead, .tag) { opacity: 0 !important; transition: opacity .3s; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::before, ::after { transition: none !important; animation: none !important; } }
 /* Nothing to draw with: the picture, then the words one after another, then the finder */
-.nogl .stage { position: relative; height: auto; overflow: visible; padding: max(67svh, 40vw) var(--m) var(--m); display: grid; gap: .8rem; justify-items: center; } .nogl .sheet { margin-top: 0; } .nogl :is(#building, #making, #flats, .lift, .count) { display: none; } .nogl .poster { inset: 0 0 auto; width: 100%; height: max(70svh, 42vw); object-fit: cover; object-position: 36% 50%; clip-path: none; } .nogl :is(.step, .finder) { position: relative; inset: auto; width: min(100%, 40rem); height: auto; opacity: 1; visibility: visible; }
+.nogl .stage { position: relative; height: auto; overflow: visible; padding: max(67svh, 40vw) var(--m) var(--m); display: grid; gap: .8rem; justify-items: center; } .nogl .world { height: auto; } .nogl .sheet { margin-top: 0; } .nogl :is(#building, .lift, .play, .count) { display: none; } .nogl .poster { inset: 0 0 auto; width: 100%; height: max(70svh, 42vw); object-fit: cover; object-position: 36% 50%; clip-path: none; } .nogl :is(.step, .finder) { position: relative; inset: auto; width: min(100%, 40rem); height: auto; opacity: 1; visibility: visible; }
 
 /* the loading screen, run by loading.js. Without scripts it is not there, and if the script never comes it leaves by itself */
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .5s, visibility 0s .5s; animation: loading-lost 0s 12s forwards; gap: 0 1.6rem; grid-template-columns: auto auto; background: var(--paper); color: var(--ink); }

@@ -18,18 +18,20 @@
 <header class="top glass"><a class="logo" href="index.html" aria-current="page">Marlstone Rise</a><nav aria-label="Main"><a href="#flats">Flats</a><a href="#specification">Specification</a><a href="#visit">Visit</a></nav></header>
 <main>
 <div class="world">
+  <div id="flats" tabindex="-1"></div>
   <div class="stage">
     <img class="poster" src="img/hero.webp" alt="" width="2400" height="1000">
-    <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown as it is built"></canvas>
-    <div class="count" aria-hidden="true"><b>G</b><span>Ground</span></div>
-    <nav class="lift glass" aria-label="The story, floor by floor"><i class="car"></i><input id="floor" type="range" min="3" max="42" aria-label="Floor" disabled></nav>
-    <section class="step glass"><h1>A glass tower in Manchester city centre</h1><p>Forty-two storeys, a short walk from Deansgate. Scroll and see it go up, then pick a floor and walk inside.</p><div class="go"><a class="main" href="#flats">Pick a flat</a><button class="second" data-start>See it built</button></div></section>
-    <section class="step glass"><h2>First it is measured and drawn</h2><p>The grey city is mapped from real streets and buildings. The tower is 151.6 metres to its tip, and its shorter side stops at 125.4 to carry a garden.</p></section>
-    <section class="step glass"><h2>It stands on forty-eight piles</h2><p>A wall of piles holds the earth back while the hole is dug. Rigs bore the rest, and a raft of steel and concrete three metres thick ties their heads together.</p></section>
-    <section class="step glass"><h2>The core goes first</h2><p>The concrete shaft for the lifts and stairs is cast inside a rig that climbs one storey at a time. The crane is tied to the building and grows with it.</p></section>
-    <section class="step glass"><h2>The floors follow</h2><p>Timber decks on props, then steel mats, then concrete. The props stay in while each floor hardens, and mesh guards every edge until the glass arrives.</p></section>
-    <section class="step glass"><h2>Then the glass, bay by bay</h2><p>The crane lifts panels one floor high and hooks them onto the slab edge. Behind them come ducts, metal studs and plasterboard, and further down the lamps are on.</p></section>
-    <section class="step glass"><h2>The crane comes down, the lights go on</h2><p>The hoist and the hoarding go, and trees come in. A garden wraps the shorter side at floor 14 and the taller at 27. Above floor 42 the glass crown is lit from inside.</p></section>
+    <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown as it is built. The left and right arrow keys turn it"></canvas>
+    <div class="count" aria-hidden="true"><b>G</b><span>Ground</span><p class="hint glass"><svg viewBox="0 0 48 22"><ellipse cx="24" cy="11" rx="20" ry="7"/><path d="M9 20.500l-4-4.500 6-1M39 20.500l4-4.500-6-1"/><circle r="2.600"/></svg>Drag to turn&nbsp;it</p></div>
+    <nav class="lift glass" aria-label="The film, chapter by chapter"><i class="car"></i><input id="floor" type="range" min="3" max="42" aria-label="Floor" disabled></nav>
+    <button type="button" class="play glass" data-now="play" aria-label="Play the film"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500 19 12 8 19.500z"/><path class="again" d="M12 5.500a6.500 6.500 0 1 1-6.200 4.500M12 1.800v7.400L7.200 5.500z"/></svg></button>
+    <section class="step glass"><h1>A glass tower in Manchester city centre</h1><p>Forty-two storeys, a short walk from Deansgate. Watch it go up, turn it round, then pick a floor and walk inside.</p><div class="go"><a class="main" href="#flats">Pick a flat</a><button class="second" data-start>See it built</button></div></section>
+    <section class="step glass"><h2>First it is measured and drawn</h2><p>151.6 metres to the tip. The shorter side stops at 125.4 to carry a garden.</p></section>
+    <section class="step glass"><h2>It stands on forty-eight piles</h2><p>They are bored deep, then tied together by three metres of concrete.</p></section>
+    <section class="step glass"><h2>The core goes first</h2><p>Lifts and stairs, cast inside a rig that climbs one storey at a time.</p></section>
+    <section class="step glass"><h2>The floors follow</h2><p>Decks, steel, then concrete. Mesh guards every edge until the glass arrives.</p></section>
+    <section class="step glass"><h2>Then the glass, bay by bay</h2><p>The crane lifts each panel one floor high and hooks it onto the slab.</p></section>
+    <section class="step glass"><h2>The crane comes down, the lights go on</h2><p>Gardens wrap it at floors 14 and 27. The glass crown is lit from inside.</p></section>
     <section class="finder glass" aria-labelledby="flats-title">
       <h2 id="flats-title">Pick a floor</h2>
       <div class="kinds" role="group" aria-label="Kind of flat"></div>
@@ -38,8 +40,6 @@
       <div class="deal"><p aria-live="polite"><b data-name></b> <span data-more></span></p><b data-price></b><a class="main" data-walk href="walk.html">Walk inside</a></div>
     </section>
   </div>
-  <div id="making" aria-hidden="true"></div>
-  <div id="flats" tabindex="-1"></div>
 </div>
 <div class="sheet">
 <section id="directory" aria-labelledby="directory-title">

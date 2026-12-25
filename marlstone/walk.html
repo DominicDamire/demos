@@ -19,21 +19,23 @@
 <link rel="modulepreload" href="town.js">
 <link rel="modulepreload" href="outside.js">
 <link rel="modulepreload" href="pack.mjs">
+<link rel="modulepreload" href="assets/pack/v.js">
 </head>
 <body>
 <main>
   <h1 class="sr" id="title">Walk inside a flat at Marlstone Rise</h1>
   <canvas id="view" tabindex="0" aria-label="Inside the flat. Drag to look round, click the floor to walk, or use the arrow keys." aria-describedby="hint"></canvas>
+  <canvas id="peek" aria-hidden="true"></canvas>
   <div class="lift glass"><i class="car" id="car"></i><input id="floor" type="range" aria-label="Floor"></div>
   <div class="storey glass"><b id="count"></b><button type="button" data-by="1" aria-label="One floor up">+</button><button type="button" data-by="-1" aria-label="One floor down">&minus;</button></div>
   <div class="bar glass"><a class="back" id="back" href="index.html#flats"><span aria-hidden="true">&larr;</span><span class="more">Back to the building</span></a><nav class="kinds" id="flat" aria-label="Kind of flat"></nav></div>
   <div class="where glass"><div><p class="room" id="room" aria-live="polite"></p><p class="fact" id="fact"></p></div><div class="plan" id="plan"></div></div>
-  <p class="hint glass" id="hint">Drag to look. <span class="mouse">Click</span><span class="touch">Tap</span> the floor to walk.</p>
-  <div class="load" id="load"><script>
-  { const f = /[?&]flat=(studio|one-bed|two-bed|three-bed)(&|$)/.exec(location.search); if (f && !/[?&]arrive/.test(location.search)) document.write(`<img id="still" alt="" fetchpriority="high" src="assets/still/${f[1]}${innerWidth < innerHeight ? '-tall' : ''}.webp">`); }
-</script><div><p class="lt" id="lt"></p><div class="track" role="progressbar" aria-label="Loading the flat" aria-valuemin="0" aria-valuemax="100" id="track"><i id="fill"></i></div><p class="ls" id="ls">Fetching the furniture</p></div></div>
+  <button type="button" class="go glass" id="go" aria-label="Walk forward while held"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 11.5 12 4.5l7 7"/></svg></button>
+  <p class="hint glass" id="hint">Drag to look. <span class="mouse">Click</span><span class="touch">Tap</span> the floor to walk<span class="touch">, or hold the arrow</span>.</p>
+  <div class="load" id="load"><div><p class="lt" id="lt"></p><div class="track" role="progressbar" aria-label="Loading the flat" aria-valuemin="0" aria-valuemax="100" id="track"><i id="fill"></i></div><p class="ls" id="ls">Fetching the furniture</p></div></div>
   <div class="cut" id="cut"></div>
 </main>
+<script src="peek.js"></script>
 <noscript><p class="nojs">This walk-through needs JavaScript. <a href="index.html#flats">Back to the building</a></p></noscript>
 <script type="module" src="walk.js"></script>
 </body>
