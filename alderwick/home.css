@@ -26,8 +26,10 @@ p { text-wrap: pretty; } a { color: inherit; text-underline-offset: 0.3em; text-
 /* the film: the whole window, the words over its lower part */
 #making { height: calc(130svh + var(--roads, 16.5) * 95svh); }
 .stage { position: sticky; top: 0; height: 100svh; overflow: hidden; background: #14181b; }
-.plate, .plate > * { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plate img { object-fit: contain; transform: translateY(-1%) scale(0.9); mask: linear-gradient(90deg, #0000 calc(50% - 50svh), #000 calc(50% - 38svh) calc(50% + 38svh), #0000 calc(50% + 50svh)); } .plate { background: linear-gradient(#23272a 40%, #1c1f21); }
+.plate, .plate > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The first picture is the film's own first frame, drawn 2.2 times as wide as high, so it lies exactly where the film will be. Before it, the same thing 40 pixels wide */
+.plate img, .plate picture::before { position: absolute; left: 50%; top: 0; width: auto; max-width: none; height: 100%; aspect-ratio: 2.2; translate: -50% 0; } .plate img { mask: linear-gradient(90deg, #0000, #000 5%, #000 95%, #0000); } .plate picture { position: absolute; inset: 0; overflow: hidden; } .plate picture::before { content: ''; background: var(--tiny) center / 100% 100%; filter: blur(1.6svh); }
+.plate { background: linear-gradient(#23272a 40%, #1c1f21); }
 canvas { opacity: 0; transition: opacity 0.7s; } .live canvas { opacity: 1; }
 .plate::before, .plate::after { content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .plate::before { background: linear-gradient(rgb(9 12 18 / 0.76), rgb(9 12 18 / 0) calc(var(--top) * 1.8)), radial-gradient(58% 62% at 0 100%, rgb(9 12 18 / 0.92) 30%, rgb(9 12 18 / 0)), radial-gradient(50% 66% at 100% 100%, rgb(9 12 18 / 0.92) 30%, rgb(9 12 18 / 0)); } /* the corners the words stand in */
@@ -45,6 +47,11 @@ canvas { opacity: 0; transition: opacity 0.7s; } .live canvas { opacity: 1; }
 .step p { font-size: var(--copy); line-height: 1.6; color: #e4ded2; }
 .step dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 16px; margin-top: 1.35em; padding-top: 1em; border-top: 1px solid var(--hair); } dt { font-size: clamp(10.5px, 0.72vw, 16px); color: var(--foil); } .step dd { margin-top: 0.25em; font-size: calc(var(--copy) * 0.92); line-height: 1.35; } .step dd a { text-decoration-color: rgb(200 165 101 / 0.6); }
 .key { display: none; } .short .key { display: flex; flex-wrap: wrap; gap: 0 1.3em; margin-top: 1.1em; padding-top: 0.8em; border-top: 1px solid var(--hair); font-size: calc(var(--copy) * 0.9); counter-reset: k; } .short dl { display: none; } .key li { counter-increment: k; white-space: nowrap; } .key li::before { content: counter(k) '\2002'; color: var(--foil); }
+
+/* the film on its way: one thin line under the head */
+.load { position: absolute; z-index: 3; inset: var(--top) var(--edge) auto; display: flex; justify-content: flex-end; gap: 0.9em; padding-top: 10px; font-size: clamp(11.5px, 0.78vw, 15px); line-height: 1.4; letter-spacing: 0.04em; color: var(--mist); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 0.9s 0.3s, visibility 0s 1.2s; } .load.on { visibility: visible; opacity: 1; transition: none; }
+.load b { min-width: 2.3em; font-weight: 400; font-variant-numeric: tabular-nums; text-align: right; color: var(--ivory); } .load b::after { content: '%'; }
+.load::before, .load::after { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: var(--hair); } .load::after { background: var(--brass); transform: scaleX(var(--load, 0)); transform-origin: 0 0; transition: transform 0.25s linear; }
 
 /* ten small numerals on one thin line */
 .chapters { position: absolute; z-index: 3; inset: auto var(--edge) 0; height: var(--bar); display: flex; }
@@ -99,13 +106,13 @@ footer { padding: clamp(48px, 9svh, 100px) var(--edge) 30px; border-top: 1px sol
   .chapters { inset: 0 0 auto; height: 24px; } .chapters button { font-size: 0; } .chapters button::before { display: none; } .chapters::before, .chapters::after { height: 2px; } .tag { display: none; } .top { padding-top: 6px; }
   .words { bottom: max(18px, 2.6svh); } .step { grid-template-columns: minmax(0, 1fr); } .step .lab { margin-bottom: 0.8em; } .step :is(h1, h2) { font-size: clamp(27px, min(8.4vw, 4.6svh), 64px); } .step p { margin-top: 0.75em; line-height: 1.5; max-width: 56ch; } .step dl, .short .key { margin-top: 1em; padding-top: 0.8em; } .step dl { justify-content: stretch; grid-template-columns: repeat(3, auto); }
   .plate::before { background: linear-gradient(rgb(9 12 18 / 0.66), rgb(9 12 18 / 0) 16%); } .plate::after { opacity: 1; background: linear-gradient(rgb(9 12 18 / 0.5), rgb(9 12 18 / 0) 16%), linear-gradient(0deg, rgb(9 12 18 / 0.97) 24%, rgb(9 12 18 / 0.86) 34%, rgb(9 12 18 / 0) 50%); }
-  .plate img { transform: translateY(-13%); mask: none; }
+  .plate img { mask: none; } .plate img, .plate picture::before { top: 37%; width: min(100%, 69.5svh); height: auto; aspect-ratio: 0.36; translate: -50% -50%; }
 }
 @media (max-width: 760px) { .top nav a:not(.btn) { display: none; } .top .btn { min-height: 38px; padding: 0 1.3em; font-size: 10.5px; } fieldset { margin-inline: 0; } .stuff { gap: 52px 0; } figure, figure.big { grid-column: 1 / -1; } .full figcaption, figcaption { grid-template-columns: 1fr; } figure img { height: 58svh; } form { grid-template-columns: 1fr; } .foot { grid-template-columns: 1fr 1fr; } .foot > :first-child { grid-column: 1 / -1; } .tile .about { font-size: 14px; } }
 @media (orientation: portrait) and (max-height: 560px) { .step dl, .step .key { display: none !important; } .marks [data-marks="3"] { display: none; } .step p { font-size: 12.5px; line-height: 1.42; } .step :is(h1, h2) { font-size: 23px; } }
 
 /* no film: the picture, then the words one after another */
-#making.still { height: auto; } .still .stage { position: static; height: auto; overflow: visible; background: var(--night); } .still .plate { position: relative; height: 66svh; margin-top: var(--top); } .still .plate::after { background: linear-gradient(0deg, var(--night), #0000 26%); } .still .plate img { transform: none; object-position: 50% 50%; } @media (orientation: portrait) { .still .plate img { object-fit: cover; } } .still .words { position: static; display: block; padding: 0 var(--edge) 40px; } .still .step { opacity: 1; padding-block: 44px; border-top: 1px solid var(--hair); align-items: start; } .still .step:first-of-type { border: 0; } .still :is(.marks, .chapters) { display: none; }
+#making.still { height: auto; } .still .stage { position: static; height: auto; overflow: visible; background: var(--night); } .still .plate { position: relative; height: 66svh; margin-top: var(--top); } .still .plate::after { background: linear-gradient(0deg, var(--night), #0000 26%); } @media (orientation: portrait) { .still .plate img, .still .plate picture::before { width: auto; height: 100%; top: 0; translate: -50% 0; } .still .plate img { width: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 42%; } } .still .words { position: static; display: block; padding: 0 var(--edge) 40px; } .still .step { opacity: 1; padding-block: 44px; border-top: 1px solid var(--hair); align-items: start; } .still .step:first-of-type { border: 0; } .still :is(.marks, .chapters, .load) { display: none; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 
 /* the work by hand: photographs of the trade, one step to a row, the picture on one side and then the other */

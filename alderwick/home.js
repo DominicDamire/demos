@@ -4,7 +4,7 @@ import { CLOTHS, FIRST, STORY, gbp, seat, shade } from './data.mjs';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const making = $('#making'), stage = $('.stage'), top_ = $('.top'), words = $('.words'), steps = $$('.step'), tabs = $$('[data-go]'), form = $('#visit form'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = x => x * x * (3 - 2 * x), LAST = steps.length - 1, REST = 0.13;
-let cloth = null, p = 0, aim = 0, then = 0, frame = 0, here = -1;
+let cloth = null, p = 0, aim = 0, then = 0, frame = 0, here = -1, f = 0, held = true; // p: the words. f: the film, held back until it is built that far
 
 // every chapter rests a little, the making happens between two rests
 const road = () => (making.offsetHeight - stage.offsetHeight) * 0.965; // the last picture stands still for the rest
@@ -17,12 +17,14 @@ const tell = () => {
   stage.style.setProperty('--done', (p / LAST).toFixed(4)); stage.style.setProperty('--band', shade(p).toFixed(3));
 };
 const rise = () => stage.style.setProperty('--rise', `${stage.clientHeight - words.offsetTop}px`); addEventListener('resize', rise); document.fonts.ready.then(rise); // how high the words stand, so the dark behind them reaches as far
+const run = (a, b, dt) => (Math.abs(b - a) < 0.0005 ? b : a + Math.sign(b - a) * Math.min(Math.abs(b - a), Math.max(Math.abs(b - a) * (1 - Math.exp(-dt * 8)), dt * 0.12))); // a wheel goes in jumps, the cloth does not. The last bit runs at an even pace, so the sharp picture comes soon
 const draw = now => {
   const dt = Math.min(0.12, Math.max(0, now - then) / 1000 || 0.016); then = now;
-  p = calm.matches ? Math.round(aim) : Math.abs(aim - p) < 0.0005 ? aim : p + Math.sign(aim - p) * Math.min(Math.abs(aim - p), Math.max(Math.abs(aim - p) * (1 - Math.exp(-dt * 8)), dt * 0.12)); // a wheel goes in jumps, the cloth does not. The last bit runs at an even pace, so the sharp picture comes soon
-  film(); tell(); frame = p === aim || calm.matches ? 0 : requestAnimationFrame(draw);
+  p = calm.matches ? Math.round(aim) : run(p, aim, dt);
+  const goal = Math.min(p, cloth?.reach ?? 0); f = !held ? p : calm.matches ? Math.floor(goal) : run(f, goal, dt); if (held && cloth?.reach === LAST && f === p) held = false;
+  film(); tell(); frame = (p === aim && f === goal) || calm.matches ? 0 : requestAnimationFrame(draw);
 };
-const film = () => cloth?.place(...seat(p, stage.clientWidth, stage.clientHeight)).making(p); // the words have the lower part of the window, so the picture stands a little higher
+const film = () => cloth?.place(...seat(f, stage.clientWidth, stage.clientHeight)).making(f); // the words have the lower part of the window, so the picture stands a little higher
 const go = () => { top_.classList.toggle('clear', !making.classList.contains('still') && making.getBoundingClientRect().bottom > top_.offsetHeight); if (making.classList.contains('still')) return; aim = at(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(draw); } };
 addEventListener('scroll', go, { passive: true }); addEventListener('resize', go); calm.addEventListener('change', go); go();
 
@@ -33,7 +35,7 @@ const BOARD = { forepart: 'left', side: 'left', back: 'left', under: 'left', top
 const TALL = { forepart: 0, top: 0, flap: 0, collar: 0 }; // in a tall one: these on the left, the others on the right
 const name = () => {
   let lines = ''; for (const { n, box, tags } of names) {
-    const d = p - n, on = ease(clamp((0.1 - d) / 0.06)) * ease(clamp((d + (LEAD[n] ?? 0.1)) / 0.06)); box.style.opacity = on; if (!on) continue;
+    const d = f - n, on = Math.abs(p - f) > 0.1 ? 0 : ease(clamp((0.1 - d) / 0.06)) * ease(clamp((d + (LEAD[n] ?? 0.1)) / 0.06)); box.style.opacity = on; if (!on) continue;
     const W = box.clientWidth, H = box.clientHeight, wide = W >= H, rows = [1, 2, 5, 6, 8].includes(n) || (n < 5 ? wide : !wide), pad = 20, gap = rows ? 14 : 6, room = `${W} ${H}`, ids = Object.keys(tags), at = cloth.marks(n).filter(([id]) => tags[id]);
     const near = !rows && wide ? H * 0.43 : 1e4; // beside the coat, not out at the edge of a wide picture
     if (n === 3 && wide && W > 900) { box.style.opacity = 0; continue; } // on a big picture the names printed on the card can be read
@@ -79,7 +81,15 @@ form.addEventListener('submit', e => { e.preventDefault(); const bad = $$(':inva
 
 // without WebGL the picture stays and the words stand one after another
 const still = () => { top_.classList.remove('clear'); cancelAnimationFrame(frame); making.classList.add('still'); making.classList.remove('live'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); };
+// the thin line under the head: half of it is the code coming in, by the byte, half is the film being built and compiled. Nothing in it is timed
+const bar = $('.load'), load = (k, text) => { const n = Math.floor(k * 100); stage.style.setProperty('--load', k.toFixed(3)); bar.lastElementChild.textContent = n; bar.setAttribute('aria-valuenow', n); if (text) bar.firstElementChild.textContent = text; bar.classList.toggle('on', k < 1); };
+const fetchAll = async () => {
+  const files = JSON.parse(bar.dataset.files), all = Object.values(files).reduce((a, b) => a + b); let got = 0;
+  await Promise.all(Object.keys(files).map(async f => { const r = (await fetch(f)).body.getReader(); for (;;) { const { done, value } = await r.read(); if (done) return; got += value.length; load(Math.min(1, got / all) / 2); } }));
+};
 try {
-  const { Cloth } = await import('./cloth.js'); cloth = new Cloth($('#cloth')); addEventListener('lost', still); making.addEventListener('lost', still); window.alderwick = cloth; cloth.drawn = name;
-  pick(chosen()); film(); await cloth.ready; making.classList.add('live');
+  const pic = $('.plate img'); load(0); await (pic.complete || new Promise(ok => { pic.onload = pic.onerror = ok; })); // the picture first, then the film
+  await fetchAll().catch(() => {}); // import() below then finds the files at hand, or fetches them itself
+  let part = 0.5; const { Cloth } = await import('./cloth.js'); cloth = new Cloth($('#cloth'), { onload: k => { load(1 - part + k * part); if (k === 1) part = 1; if (making.classList.contains('live')) go(); } }); addEventListener('lost', still); making.addEventListener('lost', still); window.alderwick = cloth; cloth.drawn = name;
+  pick(chosen()); film(); await cloth.ready; making.classList.add('live'); go();
 } catch (e) { console.warn('No live film:', e.message); cloth = null; still(); }

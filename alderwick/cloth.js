@@ -2,8 +2,8 @@
 // Everything lies in one world and is a function of one number, so the same p gives the same picture, forwards and backwards.
 import * as THREE from 'three';
 import { LITE, Yarns, fibres, solid, needle, aim, spline, LIGHT, linear, clamp, mix, smooth, hash, wave, sin, cos, tan, abs, min, max, sqrt, hypot, floor, exp, PI, TAU, RAD, sign } from './yarn.js';
-import { jacket } from './jacket.js';
-import { board, SCALE, ORIGIN, INLAY } from './board.js';
+import { jacket, tailor } from './jacket.js';
+import { board, cutter, SCALE, ORIGIN, INLAY } from './board.js';
 import { CLOTHS, FIRST } from './data.mjs';
 
 const mod = (a, b) => ((a % b) + b) % b;
@@ -51,6 +51,9 @@ const DYE = -122; // where along the way from set 1 to set 2 the raw wool has ta
 const ROOM = [null, [[-62, -14, -10], [84, 14, 10]], [[-68, -8, -7], [36, 8, 7]], [[-60, -38, -13], [90, 31, 13]]];
 const inRoom = (n, cam) => { const o = new THREE.Vector3(...AT[n]), [a, b] = ROOM[n].map(v => new THREE.Vector3(...v).add(o)); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsBox(new THREE.Box3(a, b)); };
 const NEAR = { 1: 2, 6: 5, 8: 6 }; // the chapters whose named parts lie in a close-up, and in which set
+// What must be there before the film may run as far as the last number: sets to build, then places in the film to compile and to draw once, very small
+const STAGES = [[[7, 6], [0, 0.3], 0.32], [[1], [0.5], 0.64], [[2], [0.8], 1], [[3, 9], [1.3, 1.6, 1.9], 2], [[], [2.5], 3], [[4], [3.5], 4], [[], [4.6], 5], [[5], [5.7], 6], [[], [6.6], 7], [[], [7.8], 8], [[], [8.5], 9]];
+const idle = () => new Promise(ok => (window.requestIdleCallback ?? setTimeout)(ok, { timeout: 200 }));
 const HANG = [-185, 3, 48]; // for the first picture the finished buttonhole hangs here, above the wool
 const lerpPose = (a, b, t) => { const o = {}; for (const k in a) o[k] = Array.isArray(a[k]) ? a[k].map((x, i) => mix(x, b[k][i], t)) : mix(a[k], b[k], t); return o; };
 
@@ -313,9 +316,10 @@ const RISE = 0.35, SUN = [-0.72, 0.42, 0.5], BAND = [-30, -15]; // how far it dr
 const look = ({ yaw, tilt }) => { const y = yaw * RAD, t = tilt * RAD; return { dir: [sin(t) * sin(y), -sin(t) * cos(y), cos(t)], up: [-cos(t) * sin(y), cos(t) * cos(y), sin(t)] }; };
 
 export class Cloth {
-  #r; #c; #p = 0; #raf = 0; #run = 0; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
-  constructor(canvas, { quality = 'auto', renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }) } = {}) { // another renderer only in the tests
-    this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
+  reach = 0; // how far the film can run without building anything on the way
+  #r; #c; #p = 0; #raf = 0; #run = 0; #first = null; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  constructor(canvas, { quality = 'auto', onload = () => {}, renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }) } = {}) { // another renderer only in the tests
+    this.onload = onload; this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
     const dpr = devicePixelRatio || 1; this.#cap = this.#ratio = quality === 'low' ? 1 : Math.min(dpr, quality === 'high' || !LITE ? 2 : 1.75); this.#fast = Math.min(this.#cap, FAST);
     this.cam = new THREE.PerspectiveCamera(24, 1, 2, 400); this.sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 140);
     const M = LITE ? 1024 : 1536; this.map = new THREE.WebGLRenderTarget(M, M, { depthTexture: new THREE.DepthTexture(M, M, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.world = new THREE.Scene();
@@ -324,15 +328,34 @@ export class Cloth {
     this.quad = new THREE.Scene(); this.quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens)); this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad.children[0].frustumCulled = false;
     this.#obs = new ResizeObserver(() => this.#ask()); this.#obs.observe(canvas); this.#eye = new IntersectionObserver(e => { this.#seen = e.at(-1).isIntersecting; this.#ask(); }); this.#eye.observe(canvas);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.#dead = true; canvas.dispatchEvent(new Event('lost', { bubbles: true })); });
-    this.ready = (async () => { this.#set(6); this.#set(1).update(0); this.#r.compile(this.world, this.cam); await new Promise(ok => setTimeout(ok, 60)); if (this.#dead) return; this.draw(); this.#warm(); })();
+    this.ready = new Promise(ok => Promise.resolve().then(() => this.#prepare(this.#s, () => ok()))); // a cloth chosen at once is still in time
   }
-  // the rest of the world is built and compiled while nobody waits for it
-  #warm() { const run = ++this.#run; const at = [0.5, 0.8, 1.3, 1.6, 1.9, 2.5, 3.5, 4.6, 5.7, 6.6, 7.8]; let n = 0; const next = () => { if (this.#dead || run !== this.#run) return; if (n >= at.length) { this.#sweep(); return; } this.#shoot(at[n], 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1]); n++; setTimeout(() => (window.requestIdleCallback ?? setTimeout)(next), 60); }; (window.requestIdleCallback ?? setTimeout)(next); }
+  // The film is built and compiled in small steps, a chapter at a time, in the order they come. s is the world on show, or the same world in another cloth, which takes its place when it is whole
+  async #prepare(s, first = null) {
+    this.#first = first;
+    const LONG = { 7: [tailor, 6, 155], 9: [cutter, 3, 78] }, run = ++this.#run, stale = () => this.#dead || run !== this.#run, all = STAGES.reduce((n, [sets, at]) => n + sets.reduce((a, k) => a + 1 + (LONG[k]?.[1] ?? 0), 0) + at.length, 0); let done = 0;
+    const step = async f => { await idle(); if (stale()) return; this.#with(s, f); this.onload(++done / all); };
+    const spread = async (work, worth = 0, of = 1) => { for (let more = true, n = 0; more;) { await idle(); if (stale()) return; const t = performance.now(); while (more && performance.now() - t < 6) { more = !work.next().done; n++; } this.onload((done + worth * min(1, n / of)) / all); } done += worth; };
+    for (const [sets, at, reach] of STAGES) {
+      for (const n of sets) { if (LONG[n]) { const [work, worth, of] = LONG[n]; await spread(work(), worth, of); } await step(() => this.#set(n)); if (!stale()) await spread(this.#send(s[n].scene)); if (stale()) return this.#waste(s); }
+      await this.#compile(); for (const p of at) { await step(() => this.#shoot(p, 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1])); if (stale()) return this.#waste(s); }
+      if (s === this.#s) this.reach = reach;
+      if (first) { this.#first = null; this.#ratio = min(this.#fast, this.#cap - 1e-6); this.draw(); this.#ratio = this.#cap; this.draw(); first(); first = null; } // both sizes of picture are ready before anybody scrolls
+      this.onload(done / all);
+    }
+    if (s !== this.#s) { this.#drop(); this.#s = s; s[1].dye(this.#spec()); this.reach = 9; this.#sweep(); this.#ask(); this.onload(1); }
+  }
+  #with(s, f) { const was = this.#s; this.#s = s; try { f(); } finally { this.#s = was; if (s !== was) for (const k in s) s[k].scene.visible = false; } }
+  #waste(s) { if (s !== this.#s && !this.#dead) { for (const k in s) if (k !== '1') { this.world.remove(s[k].scene); this.#old.push(s[k]); } this.#sweep(); } }
+  // pictures go to the graphics card one by one, before anything is drawn with them
+  *#send(scene) { const all = new Set(); scene.traverse(o => { for (const u of Object.values(o.material?.uniforms ?? {})) if (u.value?.isTexture && !u.value.isRenderTargetTexture && u.value.image) all.add(u.value); }); for (const t of all) { this.#r.initTexture(t); yield; } }
+  // every shader of the world, the shadow's too, is compiled beside the page and not at first sight
+  #compile() { const r = this.#r, kept = [], a = r.compileAsync(this.world, this.cam); this.world.traverse(o => { if (o.userData.depth) { kept.push([o, o.material]); o.material = o.userData.depth; } }); const b = r.compileAsync(this.world, this.cam); kept.forEach(([o, m]) => { o.material = m; }); return Promise.all([a, b, r.compileAsync(this.quad, this.flat)]); }
   #spec() { const { weave, colour, weight } = this.#cloth; return { over: WEAVES[weave], ...colour, r: 0.43 * (0.9 + (weight - 280) / 1200) }; }
   #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); even(s.scene); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } if (n === 1) s.dye(this.#spec()); return s; }
   #drop() { this.map.shot = ''; for (const k in this.#s) { if (k === '1') continue; this.world.remove(this.#s[k].scene); this.#old.push(this.#s[k]); delete this.#s[k]; } }
-  #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
-  #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; this.#pace(t); this.draw(); }); }
+  #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { if (!o.geometry?.userData.kept) o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
+  #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; if (this.#first) return; this.#pace(t); this.draw(); }); }
   #pace(t) { const d = t - this.#t; this.#t = t; if (d > 90 || this.steady) { this.#slow = 0; return; } this.#slow = this.#slow * 0.9 + d * 0.1; if (this.#slow > 24 && this.#fast > 0.6) { this.#fast = max(0.6, this.#fast * 0.85); this.#slow = 12; } } // too slow for a while: fewer pixels
   #move() { this.#ratio = min(this.#fast, this.#cap - 1e-6); clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(FAST, this.#cap, this.#fast * 1.1); this.#ask(); }, 120); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
   draw() {
@@ -422,14 +445,14 @@ export class Cloth {
   }
   set(part) { // { weave, colour, weight } in any mix, or the id of a cloth in data.mjs
     const c = typeof part === 'string' ? CLOTHS.find(x => x.id === part) : part; const { weave, colour, weight } = { ...this.#cloth, ...c }; if (JSON.stringify([weave, colour, weight]) === JSON.stringify([this.#cloth.weave, this.#cloth.colour, this.#cloth.weight])) return this;
-    this.#cloth = { weave, colour, weight }; this.#s[1]?.dye(this.#spec()); this.#drop(); this.#ask(); this.#warm(); return this;
+    this.#cloth = { weave, colour, weight }; if (this.#first) { this.#s[1]?.dye(this.#spec()); this.#drop(); this.#prepare(this.#s, this.#first); } else if (this.#s[7]) { const s = {}; if (this.#s[1]) s[1] = this.#s[1]; this.#prepare(s); } return this; // the old cloth stays until the new one is whole
   }
   making(p) { p = clamp(+p || 0, 0, 9); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
   view(v = 'auto') { this.#view = v; this.#ask(); return this; }
   place(x, y, scale) { if (this.#place.join() !== [x, y, scale].join()) { this.#place = [x, y, scale]; this.#ask(); } return this; }
   get info() { return { ratio: this.#ratio, triangles: this.#r.info.render.triangles, p: this.#p }; }
-  async still(W, H, { p = 0, view = null, type = 'image/webp', quality = 0.86 } = {}) {
-    await this.ready; const t = new THREE.WebGLRenderTarget(W, H), was = this.#view; this.#view = view ?? was; this.#shoot(p, W, H, t, [0, 0, 1]); this.#view = was;
+  async still(W, H, { p = 0, view = null, place = [0, 0, 1], type = 'image/webp', quality = 0.86 } = {}) {
+    await this.ready; const t = new THREE.WebGLRenderTarget(W, H), was = this.#view; this.#view = view ?? was; this.#shoot(p, W, H, t, place); this.#view = was;
     const px = new Uint8Array(W * H * 4), c = document.createElement('canvas'); this.#r.readRenderTargetPixels(t, 0, 0, W, H, px); t.dispose(); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
     for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; g.putImageData(im, 0, 0); this.#ask(); return new Promise(ok => c.toBlob(ok, type, quality));
   }

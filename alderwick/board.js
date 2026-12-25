@@ -28,18 +28,20 @@ const outline = ([ox, oy, d], fine = 14) => { const s = new THREE.Shape(); for (
 
 // distance to the nearest outline (less than nothing inside), how far round the piece, which piece: from this the shader draws chalk, paper and cut at any size
 const C = 0.16; let laid;
-function lie() {
-  if (laid) return laid; const W = Math.ceil(WIDE / C), H = Math.ceil(LONG / C), D = new Float32Array(W * H).fill(9), S = new Uint8Array(W * H), A = new Float32Array(W * H), I = new Float32Array(W * H).fill(-1), box = [], mid = [], R = 4;
-  NAMES.forEach((name, id) => {
-    const P = outline(PIECES[name]), xs = P.map(p => p[0]), ys = P.map(p => p[1]), B = [min(...xs), min(...ys), max(...xs), max(...ys)]; box.push(B); let all = 0, s = 0; for (let k = 1; k < P.length; k++) all += hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+function* lying() {
+  const W = Math.ceil(WIDE / C), H = Math.ceil(LONG / C), D = new Float32Array(W * H).fill(9), S = new Uint8Array(W * H), A = new Float32Array(W * H), I = new Float32Array(W * H).fill(-1), box = [], mid = [], R = 4;
+  for (const [id, name] of NAMES.entries()) {
+    yield; const P = outline(PIECES[name]), xs = P.map(p => p[0]), ys = P.map(p => p[1]), B = [min(...xs), min(...ys), max(...xs), max(...ys)]; box.push(B); let all = 0, s = 0; for (let k = 1; k < P.length; k++) all += hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
     for (let j = max(0, floor(B[1] / C)); j <= min(H - 1, B[3] / C); j++) { const y = (j + 0.5) * C, X = []; for (let k = 1; k < P.length; k++) { const [a, b] = [P[k - 1], P[k]]; if (a[1] > y !== b[1] > y) X.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } X.sort((a, b) => a - b); for (let k = 0; k + 1 < X.length; k += 2) for (let i = max(0, Math.ceil(X[k] / C - 0.5)); i <= min(W - 1, X[k + 1] / C - 0.5); i++) { S[j * W + i] = 1; if (I[j * W + i] < 0) I[j * W + i] = id; } }
-    for (let k = 1; k < P.length; k++) { const [a, b] = [P[k - 1], P[k]], dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (l < 1e-6) continue;
+    for (let k = 1; k < P.length; k++) { const [a, b] = [P[k - 1], P[k]], dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (l < 1e-6) continue; if (k % 8 === 0) yield;
       for (let j = max(0, floor((min(a[1], b[1]) - R) / C)); j <= min(H - 1, (max(a[1], b[1]) + R) / C); j++) for (let i = max(0, floor((min(a[0], b[0]) - R) / C)); i <= min(W - 1, (max(a[0], b[0]) + R) / C); i++) { const x = (i + 0.5) * C - a[0], y = (j + 0.5) * C - a[1], u = clamp((x * dx + y * dy) / l / l), d = hypot(x - dx * u, y - dy * u), o = j * W + i; if (d < D[o]) { D[o] = d; A[o] = (s + u * l) / all; I[o] = id; } } s += l; }
     mid.push([(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]);
-  });
-  const d = new Uint16Array(W * H * 4), h = THREE.DataUtils.toHalfFloat; for (let o = 0; o < W * H; o++) { d[o * 4] = h(S[o] ? -D[o] : D[o]); d[o * 4 + 1] = h(A[o]); d[o * 4 + 2] = h(I[o]); d[o * 4 + 3] = h(1); }
-  const map = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; return laid = { map, box, mid, ink: ink(), read: read() };
+  }
+  const d = new Uint16Array(W * H * 4), h = THREE.DataUtils.toHalfFloat; for (let o = 0; o < W * H; o++) { if (o % 60000 === 0) yield; d[o * 4] = h(S[o] ? -D[o] : D[o]); d[o * 4 + 1] = h(A[o]); d[o * 4 + 2] = h(I[o]); d[o * 4 + 3] = h(1); }
+  const map = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; yield; const paper = ink(); yield; laid = { map, box, mid, ink: paper, read: read() };
 }
+let work; export const cutter = () => (work ??= lying());
+const lie = () => { while (!laid) cutter().next(); return laid; };
 // one grey channel, sent once to the graphics card; the canvas is let go after that
 function plate(c) { const t = new THREE.CanvasTexture(c); t.format = THREE.RedFormat; t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t; }
 // the tape and the rule: a printed centimetre scale each, top half and bottom half of one picture a metre long

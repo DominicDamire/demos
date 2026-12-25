@@ -127,13 +127,15 @@ function button(G, at, n, r) {
 }
 
 // how much of the room each point sees: the whole thing is laid out as heights seen from the front, and every point looks round over them
-function open_(all) {
+function* open_(all) {
   const C = 0.4, W = 170, H = 262, X = -34, Y_ = -56, M = new Float32Array(W * H).fill(-40);
   for (const G of all) for (let t = 0; t < G.idx.length; t += 3) {
+    if (t % 6000 === 0) yield;
     const [a, b, c] = [0, 1, 2].map(k => { const i = G.idx[t + k] * 3; return [(G.p[i] - X) / C, (G.p[i + 1] - Y_) / C, G.p[i + 2]]; }), D = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (abs(D) < 1e-6) continue;
     for (let y = max(0, Math.ceil(min(a[1], b[1], c[1]))); y <= min(H - 1, max(a[1], b[1], c[1])); y++) for (let x = max(0, Math.ceil(min(a[0], b[0], c[0]))); x <= min(W - 1, max(a[0], b[0], c[0])); x++) { const u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / D, v = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / D; if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue; const z = a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v, o = y * W + x; if (z > M[o]) M[o] = z; }
   }
   for (const G of all) { G.a = []; for (let i = 0; i < G.p.length; i += 3) {
+    if (i % 3000 === 0) yield;
     const [x, y, z] = [G.p[i], G.p[i + 1], G.p[i + 2]], n = [G.n[i], G.n[i + 1], G.n[i + 2]]; let s = 0; const K = 12;
     for (let k = 0; k < K; k++) { const a = k / K * 2 * PI + 0.2, cx = cos(a), cy = sin(a); let best = 0; for (const r of [0.8, 1.7, 3.2, 6, 10]) { const g = Math.round((x + cx * r - X) / C), h = Math.round((y + cy * r - Y_) / C); if (g < 0 || h < 0 || g >= W || h >= H) continue; const dz = M[h * W + g] - z - 0.12; if (dz <= 0 && n[2] > 0.2) { const e = (cx * r * n[0] + cy * r * n[1] + dz * n[2]) / hypot(r, dz); best = max(best, e * (1 - r / 16)); } else if (dz > 0) best = max(best, clamp((cx * r * n[0] + cy * r * n[1] + dz * n[2]) / hypot(r, dz)) * (1 - r / 16)); } s += best; }
     G.a.push(clamp(1 - 1.25 * s / K, 0.06, 1)); } }
@@ -161,34 +163,37 @@ const AIR = { lining: 0, pad: 4.5, felt: 3, chest: 5, canvas: 5, cloth: 4 }; // 
 const FAN = 0.3; // the row of layers is seen from this far to the right
 const LAYERS = ['cloth', 'canvas', 'chest', 'felt', 'pad', 'lining'];
 let parts; // the cut never changes, the cloth does
-function cut() {
-  if (parts) return parts; const P = {}, G = n => P[n] ??= pile(), form = G('form');
-  for (const [s, m] of [[-1, '-'], [1, '+']]) { lapel(G('lapel' + m), s); fronts(G('fore' + m), s, 0); fronts(G('side' + m), s, 1); fronts(G('back' + m), s, 2); collar(G('collar'), s); sleeve(G('sleeve' + m), s); patch(G('pocket' + m), s, 7.6, 17.3, -24.8, -23.6, 5.6, 1.5, 0.35); for (let k = 0; k < 4; k++) { const p = ringAt(57 - 2.4 - k * 1.5, 0.5, s); button(G('cuff' + m), p.slice(0, 3), [s * 1, 0, 0.7], 0.74); } }
+function* cutting() { // in small pieces, so that the page stays free meanwhile
+  const P = {}, G = n => P[n] ??= pile(), form = G('form');
+  for (const [s, m] of [[-1, '-'], [1, '+']]) { lapel(G('lapel' + m), s); fronts(G('fore' + m), s, 0); fronts(G('side' + m), s, 1); fronts(G('back' + m), s, 2); collar(G('collar'), s); sleeve(G('sleeve' + m), s); patch(G('pocket' + m), s, 7.6, 17.3, -24.8, -23.6, 5.6, 1.5, 0.35); for (let k = 0; k < 4; k++) { const p = ringAt(57 - 2.4 - k * 1.5, 0.5, s); button(G('cuff' + m), p.slice(0, 3), [s * 1, 0, 0.7], 0.74); } yield; }
   patch(G('welt'), 1, 9.6, 16.4, 2.5, 3.7, 2.5, 0, 0); stand(form); const [bx, by] = [0.1, -14.6]; button(G('button'), on(bx, by, 1, 0.02), [0, 0, 1], 1.02);
-  open_(Object.values(P)); const done = Object.fromEntries(Object.entries(P).map(([k, g]) => [k, g.a])), body = ['form', 'lapel-', 'lapel+', 'fore-', 'fore+', 'side-', 'side+', 'back-', 'back+', 'sleeve-']; open_(body.map(k => P[k])); for (const k in P) { P[k].b = P[k].a; P[k].a = done[k]; if (!body.includes(k)) P[k].b = P[k].a; } // how dark it is in the folds: finished, and at the fitting with one sleeve off
+  yield* open_(Object.values(P)); const done = Object.fromEntries(Object.entries(P).map(([k, g]) => [k, g.a])), body = ['form', 'lapel-', 'lapel+', 'fore-', 'fore+', 'side-', 'side+', 'back-', 'back+', 'sleeve-']; yield* open_(body.map(k => P[k])); for (const k in P) { P[k].b = P[k].a; P[k].a = done[k]; if (!body.includes(k)) P[k].b = P[k].a; } // how dark it is in the folds: finished, and at the fitting with one sleeve off
   sheetIn(G('canvas'), 5, 0.3, 0.2, -45, y => edge(min(y, 20)) + 0.4 + 1.6 * smooth(12, 22, y), y => mix(10.5, 17.6, smooth(-22, 2, y)) + smooth(-30, -45, y) * -1.5);
-  sheetIn(G('chest'), 6, 0.54, 0.34, -5.5, y => 3.4 + max(0, y) * 0.24, () => 17.2, u => 6 * abs(2 * u - 1) ** 3); sheetIn(G('felt'), 7, 0.92, 0.62, -8, y => 2.8 + max(0, y) * 0.24, () => 17.8, u => 6.4 * abs(2 * u - 1) ** 3);
-  sheetIn(G('lining'), 9, 1.58, 0.1, -43.5, y => edge(min(y, 20)) + 5.5, y => mix(14, 21, smooth(-5, 5, y)));
-  padding(G('pad'));
+  yield; sheetIn(G('chest'), 6, 0.54, 0.34, -5.5, y => 3.4 + max(0, y) * 0.24, () => 17.2, u => 6 * abs(2 * u - 1) ** 3); sheetIn(G('felt'), 7, 0.92, 0.62, -8, y => 2.8 + max(0, y) * 0.24, () => 17.8, u => 6.4 * abs(2 * u - 1) ** 3);
+  yield; sheetIn(G('lining'), 9, 1.58, 0.1, -43.5, y => edge(min(y, 20)) + 5.5, y => mix(14, 21, smooth(-5, 5, y)));
+  yield; padding(G('pad')); yield;
   for (const k of LAYERS.slice(1)) P[k].a = P[k].b = new Array(P[k].p.length / 3).fill(1);
   // pulled apart, the layers stand in a row beside the dummy with the same room between any two. off: how far each goes, for a gap of nothing
   const span = (...n) => { let a = 1e9, b = -1e9; for (const k of n) { const p = P[k].p; for (let i = 0; i < p.length; i += 3) { const u = p[i] * cos(FAN) - p[i + 2] * sin(FAN); a = min(a, u); b = max(b, u); } } return [a, b]; }, row = { from: span('form')[0], off: {} }; let end = span('form')[1]; for (const k of [...LAYERS].reverse()) { const [a, b] = span(...(k === 'cloth' ? ['fore+', 'lapel+'] : [k])); row.off[k] = end - a; end += b - a; } row.to = end;
   const B = G('baste'), upto = (y0, y1, f) => (u, o) => f(mix(y0, y1, u), o);
   for (const s of [-1, 1]) {
-    baste(B, upto(-44, -16, (y, o) => { const p = on(edge(y) + 1.7, y, s, o + 0.12); p[2] += flare(1.7, y); return p; })); baste(B, upto(-44, 2, (y, o) => skin(s, seamAt(23, y), y, o + 0.1))); baste(B, upto(-44, 4, (y, o) => skin(s, seamAt(36, y), y, o + 0.1)));
-    baste(B, upto(-38, 19, (y, o) => on(12.4 + 0.03 * y - 1.6 * smooth(4, 19, y), y, s, o + 0.12))); baste(B, (u, o) => { const q = mix(9, 20.6, u); return [s * q, top(q) + o + 0.05, 0.5]; });
+    baste(B, upto(-44, -16, (y, o) => { const p = on(edge(y) + 1.7, y, s, o + 0.12); p[2] += flare(1.7, y); return p; })); baste(B, upto(-44, 2, (y, o) => skin(s, seamAt(23, y), y, o + 0.1))); yield; baste(B, upto(-44, 4, (y, o) => skin(s, seamAt(36, y), y, o + 0.1))); yield;
+    baste(B, upto(-38, 19, (y, o) => on(12.4 + 0.03 * y - 1.6 * smooth(4, 19, y), y, s, o + 0.12))); baste(B, (u, o) => { const q = mix(9, 20.6, u); return [s * q, top(q) + o + 0.05, 0.5]; }); yield;
   }
   baste(B, (u, o) => { const y = mix(6, 22, u); return on(16.7 - 2.1 * sin(PI * clamp((y - 3.8) / 20.5)) + 0.08 * (y - 3.8), y, 1, o + 0.12); }, 1.6, 0.8); baste(B, (u, o) => { const p = ringAt(3, mix(0.3, 1.5, u), -1), q = ringAt(3, mix(0.3, 1.5, u), -1); return [p[0] - o * 0.8, p[1], q[2] + o + 0.2]; }, 1.6, 0.8);
   B.a = B.b = new Array(B.p.length / 3).fill(1);
-  const make = G => { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', G.p, 3], ['normal', G.n, 3], ['aC', G.c, 2], ['aE', G.e, 2], ['aO', G.a, 1], ['aB', G.b, 1], ['aFlat', G.flat ?? G.p, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(G.idx); return g; };
-  return parts = { geo: Object.fromEntries(Object.entries(P).map(([k, g]) => [k, make(g)])), row, stitches: B.n_ };
+  const make = G => { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', G.p, 3], ['normal', G.n, 3], ['aC', G.c, 2], ['aE', G.e, 2], ['aO', G.a, 1], ['aB', G.b, 1], ['aFlat', G.flat ?? G.p, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(G.idx); g.userData.kept = true; return g; }; // the same for every cloth
+  const geo = {}; for (const k in P) { geo[k] = make(P[k]); yield; } parts = { geo, row, stitches: B.n_ };
 }
+let work; export const tailor = () => (work ??= cutting()); // one coat, cut once
+const cut = () => { while (!parts) tailor().next(); return parts; };
 
 // The weave, once: which yarn is on top (over, 40 by 40) for the shader that draws every yarn from close by, and the same surface drawn small (far) for the distance
 const PROUD = 0.33, rise = (a, b, t) => mix(a, b, smooth(0.02, 0.98, abs(t)));
+let woven = {}; // coat and board are of one cloth: its picture is worked out once
 export function weave(c) {
-  const N = 40, K = 12, S = N * K, d = new Uint8Array(S * S * 4), top = new Uint8Array(N * N), wa = c.warp.map(linear), we = c.weft.map(linear), up = (i, j) => (c.over((i + N) % N, (j + N) % N) ? 1 : -1);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = up(i, j), side = [up(i - 1, j), up(i + 1, j), up(i, j - 1), up(i, j + 1)]; top[j * N + i] = o > 0 ? 255 : 0;
+  const key = `${c.over}${c.warp}|${c.weft}`, known = woven.key === key, N = 40, K = 12, S = N * K, { d, top } = known ? woven : woven = { key, d: new Uint8Array(S * S * 4), top: new Uint8Array(N * N) }, wa = c.warp.map(linear), we = c.weft.map(linear), up = (i, j) => (c.over((i + N) % N, (j + N) % N) ? 1 : -1);
+  if (!known) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = up(i, j), side = [up(i - 1, j), up(i + 1, j), up(i, j - 1), up(i, j + 1)]; top[j * N + i] = o > 0 ? 255 : 0;
     for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) { const u = (a + 0.5) / K - 0.5, v = (b + 0.5) / K - 0.5, h = [PROUD * rise(o, side[v < 0 ? 2 : 3], v) + sqrt(max(0, 0.25 - u * u)), -PROUD * rise(o, side[u < 0 ? 0 : 1], u) + sqrt(max(0, 0.25 - v * v))], w = h[0] > h[1], z = max(...h), col = w ? wa[i % wa.length] : we[j % we.length], q = ((j * K + b) * S + i * K + a) * 4, dark = mix(0.3, 1, smooth(-0.1, 0.72, z));
       for (let k = 0; k < 3; k++) d[q + k] = 255 * (col[k] * dark) ** (1 / 2.2); d[q + 3] = 255 * clamp((z + 0.3) / 1.2); } }
   const far = new THREE.DataTexture(d, S, S); far.wrapS = far.wrapT = THREE.RepeatWrapping; far.magFilter = THREE.LinearFilter; far.minFilter = THREE.LinearMipmapLinearFilter; far.generateMipmaps = true; far.anisotropy = 8; far.needsUpdate = true;
