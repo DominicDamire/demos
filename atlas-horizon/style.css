@@ -268,3 +268,6 @@ main>.talk{position:relative;margin-top:5.5rem;background:var(--blue);color:#fff
 /* the opt-in itself is in the head of each page: it must be there before this file is, or the browser drops the transition */
 @media(prefers-reduced-motion:no-preference){::view-transition-group(*){animation-duration:.32s;animation-timing-function:cubic-bezier(.23,1,.32,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scale:none!important}.bar nav a:not([aria-current])::after{display:none}}
+
+/* a finger needs more room than a mouse: taller links */
+@media(pointer:coarse){.foot nav,.foot address{gap:0}.foot nav a,.foot address a{padding-block:.6rem}.foot address span{padding-block:.25rem}.back:not([hidden]),.h-row .under:not([hidden]){display:inline-flex;padding-block:.7rem;margin-block:-.7rem}}

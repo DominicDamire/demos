@@ -159,3 +159,6 @@ details { border-top: 1px solid var(--line); } details:last-of-type { border-bot
   .shelf { gap: 2.2rem 0; } .shelf .card:nth-child(n) { grid-column: 1 / -1; } .shelf .card.shot.k-sofa:first-child .pic { aspect-ratio: 3 / 2; } .found { flex-wrap: wrap; } .measure .wrap { grid-template-columns: minmax(0, 1fr) 8.6rem; gap: 1.6rem 1.2rem; align-items: start; } .through { grid-template-columns: minmax(0, 1fr) 8rem; } .form { grid-template-columns: minmax(0, 1fr); } .floorplan { aspect-ratio: 756 / 1080; }
   .lines li { gap: .3rem .9rem; } .slip { width: calc(100vw - 2rem); justify-content: space-between; } .swatch { width: 4.6rem; } .foot::before { right: var(--edge); } .plan { padding: .8rem; }
 }
+
+/* --- a finger needs more room than a mouse: taller links --- */
+@media (pointer: coarse) { .foot li { margin: 0; } .foot li a, .foot .end a { display: inline-block; padding-block: .6rem; } .under:not([hidden]) { display: inline-block; padding-block: .6rem; margin-block: -.6rem; } }

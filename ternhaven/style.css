@@ -271,3 +271,6 @@ details p{color:var(--dim);font-size:1.1rem;max-width:40em;padding-bottom:1.5rem
   .flight{height:100svh}.hint,.second,[data-l=bank]{display:none}      /* one still picture, one line; the group is explained further down */
   .page{margin-top:0;padding-top:5rem}
 }
+
+/* a finger needs more room than a mouse: taller links */
+@media(pointer:coarse){.concept nav a{padding:.75rem .3rem;margin:-.75rem -.3rem}.under:not([hidden]){display:inline-block;padding-block:.7rem;margin-block:-.7rem}.result .under{margin-bottom:0}}
