@@ -2,18 +2,25 @@
 // a is the flavour's own colour, b the second colour of its world. facts are the two things in it you can point at: [the words on the page, the same thing in the ingredients list, one line].
 export const FLAVOURS = [
   { id: 'scald', name: 'Scald', a: '#ff3d0c', b: '#ffab1a', taste: 'Blood orange. Red chilli.', line: 'Starts sweet. Doesn’t stay that way.', list: 'Carbonated water, sugar, blood orange juice, citric acid, caffeine, chilli extract, natural flavouring.',
-    big: 'Blood orange', two: 'Red chilli', facts: [['Blood orange', 'blood orange juice,', 'Pressed dark. Tastes redder than it should.'], ['Red chilli', 'chilli extract,', 'Last to arrive. Last to leave.']] },
+    facts: [['Blood orange', 'blood orange juice,', 'Pressed dark. Tastes redder than it should.'], ['Red chilli', 'chilli extract,', 'Last to arrive. Last to leave.']] },
   { id: 'wince', name: 'Wince', a: '#ffd900', b: '#eef6ff', taste: 'Yuzu. Sea salt.', line: 'Sour enough to shut one eye.', list: 'Carbonated water, sugar, yuzu juice, citric acid, sea salt, caffeine, natural flavouring.',
-    big: 'Yuzu', two: 'Sea salt', facts: [['Yuzu', 'yuzu juice,', 'A small hard lemon with a temper.'], ['Sea salt', 'sea salt,', 'Turns the sour up, not down.']] },
+    facts: [['Yuzu', 'yuzu juice,', 'A small hard lemon with a temper.'], ['Sea salt', 'sea salt,', 'Turns the sour up, not down.']] },
   { id: 'bruise', name: 'Bruise', a: '#8f45ff', b: '#ff3ea5', taste: 'Black grape. Sour plum.', line: 'Dark, heavy, in no hurry to leave.', list: 'Carbonated water, sugar, black grape juice, plum juice, malic acid, caffeine, natural flavouring.',
-    big: 'Black grape', two: 'Sour plum', facts: [['Black grape', 'black grape juice,', 'Skins in. The colour lives there.'], ['Sour plum', 'plum juice,', 'The sore spot under the sweet.']] },
+    facts: [['Black grape', 'black grape juice,', 'Skins in. The colour lives there.'], ['Sour plum', 'plum juice,', 'The sore spot under the sweet.']] },
   { id: 'numb', name: 'Numb', a: '#12d9e6', b: '#d8ffe0', taste: 'Lime. Menthol.', line: 'Cold on cold. Tongue goes first.', list: 'Carbonated water, sugar, lime juice, citric acid, caffeine, menthol, natural flavouring.',
-    big: 'Lime', two: 'Menthol', facts: [['Lime', 'lime juice,', 'Cut first, frozen after.'], ['Menthol', 'menthol,', 'You stop feeling your tongue. Normal.']] },
-  { id: 'flinch', name: 'Flinch', a: '#9df2bd', b: '#2fc48a', taste: 'Gooseberry. Garden mint.', line: 'You pull the face first. Then you like it.', list: 'Carbonated water, sugar, gooseberry juice, malic acid, caffeine, mint oil, natural flavouring.',
-    big: 'Gooseberry', two: 'Garden mint', facts: [['Gooseberry', 'gooseberry juice,', 'Picked before it was ready. On purpose.'], ['Garden mint', 'mint oil,', 'Clean, cold, gone.']] },
+    facts: [['Lime', 'lime juice,', 'Cut first, frozen after.'], ['Menthol', 'menthol,', 'You stop feeling your tongue. Normal.']] },
+  { id: 'flinch', name: 'Flinch', a: '#9df2bd', b: '#2fc48a', say: '#c8ffdc', taste: 'Gooseberry. Garden mint.', line: 'You pull the face first. Then you like it.', list: 'Carbonated water, sugar, gooseberry juice, malic acid, caffeine, mint oil, natural flavouring.',
+    facts: [['Gooseberry', 'gooseberry juice,', 'Picked before it was ready. On purpose.'], ['Garden mint', 'mint oil,', 'Clean, cold, gone.']] },
   { id: 'welt', name: 'Welt', a: '#ff4f9a', b: '#ffcf73', taste: 'Rhubarb. Burnt custard.', line: 'Soft for a second. Then it leaves a mark.', list: 'Carbonated water, sugar, rhubarb juice, malic acid, caffeine, burnt sugar, natural flavouring.',
-    big: 'Rhubarb', two: 'Burnt custard', facts: [['Rhubarb', 'rhubarb juice,', 'Raw stalk. It bites back.'], ['Burnt custard', 'burnt sugar,', 'Sugar, taken one shade too far.']] },
+    facts: [['Rhubarb', 'rhubarb juice,', 'Raw stalk. It bites back.'], ['Burnt custard', 'burnt sugar,', 'Sugar, taken one shade too far.']] },
 ];
+// The film. The scene has twelve chapters, 0 to 11. The scroll has seventeen stops: the six flavours are six stops inside one chapter, WORLD.
+export const CLOSE = 1, MACRO = 2, RING = 3, WORLD = 4, BACKS = 5, OPEN = 9, ROW = 10, LAST = 11, FALL = 0.24; // FALL: seconds a can falls before it lands. The word falls just as long
+export const SIX = FLAVOURS.length, LONG = [0, 95, 95, 100, 80, ...FLAVOURS.slice(1).map(() => 66), 95, 85, 85, 85, 100, 95, 105], FROM = LONG.map((_, i) => LONG.slice(0, i + 1).reduce((a, b) => a + b)); // LONG: how much scroll leads to each stop, in hundredths of the window
+export const STOPS = LONG.length - 1, SCROLL = FROM.at(-1), partOf = stop => FROM[stop] / SCROLL; // the height of .film in home.css is SCROLL + 160
+export const stopAt = part => { const y = Math.min(1, Math.max(0, part)) * SCROLL; let i = 0; while (i < STOPS - 1 && y >= FROM[i + 1]) i++; return i + (y - FROM[i]) / LONG[i + 1]; };
+export const chapter = stop => stop <= WORLD ? stop : Math.max(WORLD, stop - SIX + 1), stopOf = ch => ch <= WORLD ? ch : ch + SIX - 1, inWorld = stop => stop >= WORLD && stop < WORLD + SIX, flavourAt = stop => Math.min(SIX - 1, Math.max(0, stop - WORLD));
+
 export const TABLE = ['Energy', 'Sugars', 'Salt', 'Caffeine']; // nobody has measured this drink, so the label says [placeholder] beside each
 // The four things the back of the can points at, top of the label first: [place on the label, headline, amount, line].
 export const facts = f => [['fruit', f.facts[0][0], '[placeholder] % juice', f.facts[0][2]], ['kick', f.facts[1][0], 'Amount [placeholder]', f.facts[1][2]], ['sugars', 'Sugar', '[placeholder] g in 100 ml', 'Real sugar. We put it where you can find it.'], ['caffeine', 'Caffeine', '[placeholder] mg in 100 ml', 'The reason you are here. Not for children.']];

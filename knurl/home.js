@@ -1,58 +1,83 @@
-// The scroll is a film of eleven stages, 0 to 10. The same place in the scroll gives the same picture, both ways.
+// The scroll is a film of seventeen stops, 0 to 16 (data.mjs). The same stop gives the same picture, both ways: six of them are the flavours, and the scroll alone says which one it is.
 import { loading, stops } from './loading.js';
-import { FLAVOURS, CANS, START, add, lift, packed, mixed, facts } from './data.mjs';
+import { FLAVOURS, CANS, START, add, lift, packed, mixed, facts, MACRO, RING, WORLD, BACKS, ROW, LAST, FALL, STOPS, partOf, stopAt, chapter, stopOf, inWorld, flavourAt } from './data.mjs';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), root = document.documentElement, body = document.body, calm = matchMedia('(prefers-reduced-motion: reduce)');
-const film = $('.film'), stage = $('.stage'), RING = 2, WORLD = 3, BACKS = 4, ROW = 9, LAST = 10, REST = 0.25, HOLD = 0.6, N = FLAVOURS.length; // REST: how much of a stage, at each end, stands still
+const film = $('.film'), stage = $('.stage'), REST = 0.25, HOLD = 0.6, N = FLAVOURS.length; // REST: how much of a stage, at each end, stands still
 body.classList.remove('flat');
 let scene, p = 0, raf = 0, last = 0, top = 0, run = 1, W = 1, H = 1, now = 0, was = -1, gone = false, aim = null;
-let far = 1; // how far the film may run. The later parts are still being made: it waits by the grip, then at the line-up, and never shows a part that is not ready
+let far = MACRO; // the last stop the film may run to. The later parts are still being made: it waits by the grip, then at the line-up, and never shows a part that is not ready
 const steps = $$('.step').map(e => ({ e, from: +e.dataset.at, to: +(e.dataset.to ?? e.dataset.at) })), tabs = $$('.tabs li button'), cards = $$('.fact'), lead = $('.lead'), wire = lead.querySelector('path'), dot = lead.querySelector('circle');
 const box = e => { const a = e.getBoundingClientRect(), b = stage.getBoundingClientRect(); return { left: a.left - b.left, right: a.right - b.left, top: a.top - b.top, bottom: a.bottom - b.top }; };
-function fit() { // the two big words fill their column, whatever the flavour is called
-  for (const e of $$('.fit')) { const b = e.firstElementChild; e.style.fontSize = '100px'; e.style.fontSize = `${Math.min(e.parentElement.clientWidth / b.offsetWidth * 100, H * (W < H * 0.85 ? 0.13 : 0.27)).toFixed(1)}px`; }
+const big = $('.fit'), name = big.firstElementChild, under = $('.two b');
+function fit() { // the name fills its column, whatever the flavour is called
+  big.style.fontSize = '100px'; big.style.fontSize = `${Math.min(big.parentElement.clientWidth / name.offsetWidth * 100, H * (W < H * 0.85 ? 0.13 : 0.27)).toFixed(1)}px`;
+}
+let clear = [], crack; function widths() { // where the words of each flavour end, in the scene's own measure: no fruit floats behind them
+  const said = [name.textContent, under.textContent], tall = W < H * 0.85, end = e => { const r = document.createRange(); r.selectNodeContents(e); return (r.getBoundingClientRect().right - stage.getBoundingClientRect().left - W / 2) / H * 10; };
+  crack = tall ? undefined : Math.max(...$$('.s8 h2 b').map(end)); clear = tall ? [] : FLAVOURS.map(f => { name.textContent = f.name; under.textContent = f.taste; fit(); return Math.max(end(name), end(under)); }); [name.textContent, under.textContent] = said;
 }
 function room() { // the words are laid out by the page. The cans take the height they leave
   if (!scene) return; const tall = W < H * 0.85, y = px => (H / 2 - px) / H * 10, head = box($('header')).bottom, tab = box($('.tabs ul')).top, low = q => Math.min(...$$(q).map(e => box(e).top));
-  scene.room = { ring: [y(head + H * 0.01), y(low('.s2 h2') - H * 0.012)], world: [y(head), y(tall ? low('.s3 h2') - 6 : tab - 6)], back: [y(tall ? box($('.over h2')).bottom + 8 : Math.min(head, H * 0.07)), y(tall ? low('.fact h3') - 10 : H * 0.96)], open: [y(head), y(tall ? low('.s8 h2') : H)], row: [y(box($('.s9 h2')).bottom + H * 0.01), y(H * (tall ? 0.955 : 0.93))], crate: [y(tall ? box($('.said')).bottom + 4 : head), y((tall ? box($('.act')).top : box($('.shelf')).top) - 8)] }; scene.fit();
+  scene.room = { clear, crack, ring: [y(head + H * 0.01), y(low('.s2 h2') - H * 0.012)], world: [y(head), y(tall ? low('.s3 h2') - 6 : tab - 6)], back: [y(tall ? box($('.over h2')).bottom + 8 : Math.min(head, H * 0.07)), y(tall ? low('.fact h3') - 10 : H * 0.96)], open: [y(head), y(tall ? low('.s8 h2') : H)], row: [y(box($('.s9 h2')).bottom + H * 0.01), y(H * (tall ? 0.955 : 0.93))], crate: [y(tall ? box($('.said')).bottom + 4 : head), y((tall ? box($('.act')).top : box($('.shelf')).top) - 8)] }; scene.fit();
 }
-const measure = () => { top = film.getBoundingClientRect().top + scrollY; W = stage.offsetWidth; H = stage.offsetHeight; run = film.offsetHeight - H * (1 + HOLD); fit(); room(); };
-const place = () => { const all = clamp((scrollY - top) / run) * LAST, v = Math.min(all, far); body.classList.toggle('waits', all > far + 0.3); if (calm.matches) return Math.round(v); const i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2); };
-const goTo = (i, soft = true) => scrollTo({ top: top + run * i / LAST + 1, behavior: soft && !calm.matches ? 'smooth' : 'instant' });
+const measure = () => { top = film.getBoundingClientRect().top + scrollY; W = stage.offsetWidth; H = stage.offsetHeight; run = film.offsetHeight - H * (1 + HOLD); widths(); fit(); room(); };
+const place = () => { const all = stopAt((scrollY - top) / run), v = Math.min(all, far); body.classList.toggle('waits', all > far + 0.3); if (calm.matches) return Math.round(v); const i = Math.min(STOPS - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2); };
+const goTo = (i, soft = true) => scrollTo({ top: top + run * partOf(i) + 1, behavior: soft && !calm.matches ? 'smooth' : 'instant' });
 function tell() { // the words slam in when their stage is near, and go before the next
   const at = Math.round(p); if (at === was) return; was = at; for (const s of steps) { const on = at >= s.from && at <= s.to; s.e.classList.toggle('on', on); s.e.inert = !on; if (on && s.e === aim) { aim = null; s.e.focus({ preventScroll: true }); } }
 }
-function draw(t) { raf = 0; const to = place(), dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t; p = calm.matches || Math.abs(to - p) < 0.0008 ? to : p + (to - p) * (1 - Math.exp(-dt * 15)); tell(); scene?.film(p); if (p !== to) ask(); else last = 0; }
+let stop = -1; function follow(at, t) { // the scroll came to another flavour. From above, or from the next flavour, it falls in
+  const f = flavourAt(at), from = stop; stop = at; if (from < 0 || !scene || calm.matches) { scene?.slam(null); return f === now || set(f); } if (at === from || (f === flavourAt(from) && inWorld(at) === inWorld(from))) return;
+  if (inWorld(at) && from < WORLD + N) { way = from < WORLD ? 1 : Math.sign(f - flavourAt(from)); fall(f, scene.slam(f, way, t), inWorld(from)); } else { scene.slam(null); still2(); if (f !== now) set(f); }
+}
+const set = i => scene ? scene.pick(i) : words(i);
+function draw(t) { raf = 0; const at = place(), to = chapter(at), dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t; p = calm.matches || Math.abs(to - p) < 0.0008 ? to : p + (to - p) * (1 - Math.exp(-dt * 15)); follow(Math.round(at), t); tell(); scene?.film(p); if (p !== to) ask(); else last = 0; }
 const ask = () => { if (!gone) raf ||= requestAnimationFrame(draw); }, fresh = () => { measure(); ask(); };
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', fresh); calm.addEventListener('change', fresh); document.fonts.ready.then(fresh); measure(); ask();
-for (const [q, i] of [['a[href="#flavours"]', RING], ['a[href="#crate"]', LAST], ['a[href="#top"]', 0]]) $(q).addEventListener('click', e => { if (gone) return; e.preventDefault(); const to = i && $(q.slice(8, -2)); if (to) { if (to.inert) aim = to; else to.focus({ preventScroll: true }); } goTo(i, false); ask(); });
+for (const [q, i] of [['a[href="#flavours"]', RING], ['a[href="#crate"]', STOPS], ['a[href="#top"]', 0]]) $(q).addEventListener('click', e => { if (gone) return; e.preventDefault(); const to = i && $(q.slice(8, -2)); if (to) { if (to.inert) aim = to; else to.focus({ preventScroll: true }); } goTo(i, false); ask(); });
 
 // ---- the flavours
 let way = 1;
 function words(i) { // the page takes the names, the figures and the colour of the flavour
-  now = i; const f = FLAVOURS[i], told = facts(f); root.style.setProperty('--a', f.a); root.style.setProperty('--b', f.b); for (const e of $$('[data-word]')) e.textContent = f[e.dataset.word];
+  now = i; const f = FLAVOURS[i], told = facts(f); root.style.setProperty('--a', f.a); root.style.setProperty('--b', f.b); root.style.setProperty('--say', f.say ?? f.b); for (const e of $$('[data-word]')) e.textContent = f[e.dataset.word];
   cards.forEach((c, n) => ['h3 b', '.amount span', '.why span'].forEach((q, k) => { c.querySelector(q).textContent = told[n][k + 1]; })); tabs.forEach((b, n) => b.setAttribute('aria-current', n === i));
-  if (!calm.matches && !gone) for (const e of $$('.on:is(.s2, .s3) :is(h2 b, p span)')) e.animate([{ transform: `translateX(${way * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
+  if (!calm.matches && !gone) for (const e of $$('.on.s2 :is(h2 b, p span)')) e.animate([{ transform: `translateX(${way * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
   fit(); if (gone) print(); else room();
 }
-const choose = i => { let d = (i - now + N) % N; if (d > N / 2) d -= N; if (!d) return; way = Math.sign(d); if (scene) scene.turn(d); else words(i); };
+// The slam. The name falls as long as the can does and hits on the same frame (scene.slam says when the fall began). The old name stays till then
+const kill = e => e.getAnimations().forEach(a => a.cancel()), still2 = () => { $('.s3').classList.remove('wait'); big.querySelector('.ghost')?.remove(); kill(name); };
+function fall(i, t0, over) {
+  if (over && !big.querySelector('.ghost')) { const g = name.cloneNode(true); g.className = 'ghost'; g.removeAttribute('data-word'); g.setAttribute('aria-hidden', 'true'); Object.assign(g.style, { fontSize: getComputedStyle(big).fontSize, top: `${name.offsetTop}px`, left: `${name.offsetLeft}px` }); big.append(g); }
+  $('.s3').classList.toggle('wait', !over); kill(name); name.textContent = FLAVOURS[i].name; fit(); const how = { duration: FALL * 1000, easing: 'cubic-bezier(.33, 0, .67, .33)', fill: 'both' }, g = big.querySelector('.ghost'), way2 = box(big).bottom; // the easing is free fall
+  const drop = name.animate(W < H * 0.85 ? [{ transform: 'scale(2.7)', opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1, offset: 0.5 }, { transform: 'none' }] : [{ transform: `translateY(${-Math.round(way2)}px) rotate(${-3 * way}deg)` }, { transform: 'none' }], how); drop.startTime = t0;
+  if (g) { kill(g); g.animate(W < H * 0.85 ? [{ opacity: 1 }, { opacity: 0, offset: 0.25 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'none', offset: Math.max(0.3, 1 - name.offsetHeight * 0.8 / way2) }, { transform: 'scale(1.06, 0)' }], how).startTime = t0; } // the old name is crushed under the new one
+}
+function hit(i) { // the can is down: the page takes the colour, the old name is knocked out from under the new one, and the words jump with the floor
+  still2(); words(i); const jump = (e, frames, duration) => e.animate(frames, { duration, easing: 'ease-out' });
+  jump(name, [{ transform: 'scale(1.05, .8)' }, { transform: 'scale(1.05, .8)', offset: 0.14 }, { transform: 'scale(.985, 1.06)', offset: 0.42 }, { transform: 'scale(1.004, .985)', offset: 0.7 }, { transform: 'none' }], 320); for (const [e, d] of [[under, 26], [$('.s3 > p span'), 40]]) jump(e, [{ transform: `translateY(${d}px)`, opacity: 0 }, { transform: 'translateY(-7px)', opacity: 1, offset: 0.4 }, { transform: 'none' }], 300);
+}
+const choose = i => { way = Math.sign(i - now) || 1; if (!scene) return words(i); goTo(WORLD + i, false); ask(); }; // every way to pick a flavour goes to its place in the scroll
+const step = d => choose(((scene ? flavourAt(stop) : now) + d + N) % N); // from the flavour on its way down, not the one it is about to knock out: two quick presses are two steps
 tabs.forEach((b, i) => { b.style.setProperty('--f', FLAVOURS[i].a); b.addEventListener('click', () => choose(i)); });
-$('.prev').addEventListener('click', () => choose((now + N - 1) % N)); $('.next').addEventListener('click', () => choose((now + 1) % N));
-const picking = () => scene && p > RING - 0.4 && p < WORLD + 0.4, end = () => scene && p > LAST - 0.1;
-addEventListener('keydown', e => { const d = { ArrowLeft: N - 1, ArrowRight: 1 }[e.key]; if (d && picking() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); choose((now + d) % N); } });
+$('.prev').addEventListener('click', () => step(-1)); $('.next').addEventListener('click', () => step(1));
+const picking = () => scene && p > RING - 0.4 && p < WORLD + 0.4, ring = () => p < RING + 0.5, end = () => scene && p > LAST - 0.1;
+addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && picking() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); step(d); } });
 // drag the cans, or push them sideways on a trackpad: they follow, and settle on the nearest
-const pitch = () => W * (W < H * 0.85 ? 0.5 : 0.24), spot = e => [e.clientX / W * 2 - 1, 1 - e.clientY / H * 2]; let held = null, grip = null, speed = 0, moved = 0, rest = 0;
+const pitch = () => W * (W < H * 0.85 ? 0.5 : 0.24), spot = e => [e.clientX / W * 2 - 1, 1 - e.clientY / H * 2]; let held = null, grip = null, speed = 0, moved = 0, rest = 0, first = null;
+const push = d => { first ??= [ring(), now]; if (first[0]) scene.drag(d); else { scene.tug = clamp(scene.tug + d, -0.6, 0.6); scene.ask(); } }; // among the cans the whole ring turns. A can that stands in its world only leans, and gives way to the next
+function letGo(flick = 0, keep = true) { if (!first) return; const [turned, from] = first, d = scene.tug + flick; first = null; scene.tug = 0; const i = turned ? scene.drop(flick) : Math.abs(d) > 0.2 ? clamp(from - Math.sign(d), 0, N - 1) : from; if (i === from) scene.ask(); else if (keep) choose(i); else scene.pick(from); }
 stage.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button, a, .shelf')) return; if (end()) grip = [e.clientX, 0]; else if (picking()) { held = [e.clientX, e.timeStamp]; speed = moved = 0; clearTimeout(rest); } else return; stage.setPointerCapture(e.pointerId); stage.classList.add('held'); });
 stage.addEventListener('pointermove', e => {
   if (grip) { const d = e.clientX - grip[0]; grip = [e.clientX, grip[1] + Math.abs(d)]; if (grip[1] > 6) scene.spin(d / Math.min(W, 900) * 2.6); }
-  else if (held) { const d = e.clientX - held[0], t = Math.max(1, e.timeStamp - held[1]); if (d) { speed = speed * 0.5 + d / t * 0.5; held = [e.clientX, e.timeStamp]; moved += Math.abs(d); way = -Math.sign(d); scene.drag(d / pitch()); } }
+  else if (held) { const d = e.clientX - held[0], t = Math.max(1, e.timeStamp - held[1]); if (d) { speed = speed * 0.5 + d / t * 0.5; held = [e.clientX, e.timeStamp]; moved += Math.abs(d); way = -Math.sign(d); push(d / pitch()); } }
   else if (e.pointerType === 'mouse' && scene) { scene.look(...spot(e)); const on = !e.target.closest('button, a, .shelf'); stage.classList.toggle('tap', on && end() && scene.over(...spot(e)) >= 0); stage.classList.toggle('grab', on && (end() || picking())); }
 });
 for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => {
   if (!grip && !held) return; stage.classList.remove('held'); const up = n === 'pointerup';
   if (grip) { const tap = up && grip[1] <= 6; grip = null; if (tap) { const i = scene.over(...spot(e)); if (i >= 0) take(i); if (e.pointerType !== 'mouse') scene.over(null); } return; }
-  const flick = up && e.timeStamp - held[1] < 90 ? speed * 130 / pitch() : 0, tap = up && moved < 6; held = null; scene.drop(flick); if (tap && p < RING + 0.4) { const d = scene.onto(...spot(e)); if (d) choose((now + d + N) % N); }
+  const flick = up && e.timeStamp - held[1] < 90 ? speed * 130 / pitch() : 0, tap = up && moved < 6; held = null; if (tap && ring()) { if (first) scene.drop(); first = null; choose((now + scene.onto(...spot(e)) + N) % N); } else letGo(flick, up);
 });
-stage.addEventListener('wheel', e => { if (!picking() || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); way = Math.sign(e.deltaX); scene.drag(clamp(-e.deltaX / pitch(), -0.6, 0.6)); clearTimeout(rest); rest = setTimeout(() => scene.drop(), 110); }, { passive: false });
+stage.addEventListener('wheel', e => { if (!picking() || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); way = Math.sign(e.deltaX); push(clamp(-e.deltaX / pitch(), -0.6, 0.6)); clearTimeout(rest); rest = setTimeout(letGo, 110); }, { passive: false });
 let drawn = ''; function point() { // the thin line from the words to the marked line on the can. The can never stands quite still, so the line follows it
   const n = clamp(Math.round(p) - BACKS, 0, 3), k = 1 - clamp((Math.abs(p - BACKS - n) - 0.1) / 0.22), at = k > 0 && scene.spotAt(['fruit', 'kick', 'sugars', 'caffeine'][n]); let s = '';
   if (at) { const c = box(cards[n].querySelector('h3 b')), x = at[0] - 12, y = at[1], way2 = W < H * 0.85 ? [[c.left + 2, c.top - 2], [c.left + 2, y], [x, y]] : [[c.right + 18, (c.top + c.bottom) / 2], [Math.max(c.right + 30, x - 70), (c.top + c.bottom) / 2], [x, y]]; s = way2.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(''); dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1)); wire.style.strokeDashoffset = 1 - k; dot.style.opacity = clamp(k * 4 - 3); }
@@ -76,13 +101,13 @@ $('.mix').addEventListener('click', () => pack(mixed(), 'Your problem now.')); $
 order.addEventListener('click', () => count(order.getAttribute('aria-disabled') === 'true' ? `Not yet. ${CANS - packed(crate)} to go.` : 'Not for sale. This is a concept, so nothing was ordered or paid.')); count();
 
 // ---- start. The loading screen (loading.js) fills with what is really made: the first picture, then the rest, then every chapter drawn once unseen. After 8 seconds it leaves anyway, and the film waits at `far` for the parts still to come
-const still = $('.still'), img = still.querySelector('img'), FIRST = 19, ALL = 63; let made = 0; // FIRST and ALL: how many steps the scene takes to the first picture, and to the last part. window.made says so at #still
-let goal = 0; const upTo = to => { if (calm.matches || clamp((scrollY - top) / run) * LAST <= far) { far = to; return ask(); } goal = to; let t = performance.now(); const roll = n => { if (goal !== to) return; far = Math.min(to, far + Math.min(50, Math.max(0, n - t)) / 1000 * 7); t = n; ask(); if (far < to) requestAnimationFrame(roll); }; requestAnimationFrame(roll); }; // someone who scrolled ahead sees the film run up to them, not jump
+const still = $('.still'), img = still.querySelector('img'), FIRST = 19, ALL = 64; let made = 0; // FIRST and ALL: how many steps the scene takes to the first picture, and to the last part. window.made says so at #still
+let goal = 0; const upTo = to => { if (calm.matches || stopAt((scrollY - top) / run) <= far) { far = to; return ask(); } goal = to; let t = performance.now(); const roll = n => { if (goal !== to) return; far = Math.min(to, far + Math.min(50, Math.max(0, n - t)) / 1000 * 7); t = n; ask(); if (far < to) requestAnimationFrame(roll); }; requestAnimationFrame(roll); }; // someone who scrolled ahead sees the film run up to them, not jump
 const flat = why => { if (gone) return; console.info('No 3D here, showing the still page.', why?.message ?? why); gone = true; scene = null; body.classList.remove('live', 'waits'); body.classList.add('gone', 'whole'); loading.done(); steps.forEach(s => { s.e.classList.add('on'); s.e.inert = false; }); tabs.forEach((b, i) => { const e = new Image; e.loading = 'lazy'; e.alt = ''; e.src = `img/${FLAVOURS[i].id}.webp`; b.parentElement.append(e); }); words(now); };
 try {
   await img.decode().then(() => still.classList.add('sharp'), () => {}); // the first picture has the line to itself, then everything for the 3D is asked for at once
   for (const f of ['vendor/three.core.min.js', 'vendor/three.module.min.js', 'scene.js', 'shapes.js', 'label.js']) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: f }));
-  const { Scene } = await import('./scene.js'), s = new Scene($('canvas'), { calm, step: () => { made++; loading.to(Math.min(0.84, made <= FIRST ? 0.5 * made / FIRST : 0.5 + 0.34 * (made - FIRST) / (ALL - FIRST))); } }); s.onlost = () => flat('The graphics card let go.'); s.onwhole = () => upTo(ROW); s.oncrate = () => { upTo(LAST); body.classList.add('whole'); }; await s.ready;
-  if (location.hash === '#still') { window.scene = s; window.made = () => made; } scene = s; s.onflavour = words; s.onplaced = point; s.pick(now); s.pack(crate); room(); if (['#crate', '#flavours'].includes(location.hash)) goTo(location.hash === '#crate' ? LAST : RING, false); p = place(); s.film(p); tell(); body.classList.add('live');
-  new IntersectionObserver(([e]) => s.show(e.isIntersecting)).observe(stage); document.addEventListener('visibilitychange', () => s.ask()); s.full.catch(flat); await loading.until(s.full); if (!loading.over && scene) { await loading.each(stops(LAST), q => s.look1(q)); s.film(p = place()); } await loading.done($('canvas')); if (scene && p < 0.5) s.burst(0.9);
+  const { Scene } = await import('./scene.js'), s = new Scene($('canvas'), { calm, step: () => { made++; loading.to(Math.min(0.84, made <= FIRST ? 0.5 * made / FIRST : 0.5 + 0.34 * (made - FIRST) / (ALL - FIRST))); } }); s.onlost = () => flat('The graphics card let go.'); s.onwhole = () => upTo(stopOf(ROW)); s.oncrate = () => { upTo(STOPS); body.classList.add('whole'); }; await s.ready;
+  if (location.hash === '#still') { window.scene = s; window.made = () => made; } scene = s; s.onflavour = words; s.onhit = hit; s.onplaced = point; s.pack(crate); room(); if (['#crate', '#flavours'].includes(location.hash)) goTo(location.hash === '#crate' ? STOPS : RING, false); stop = -1; const at = place(); follow(Math.round(at)); s.film(p = chapter(at)); tell(); body.classList.add('live');
+  new IntersectionObserver(([e]) => s.show(e.isIntersecting)).observe(stage); document.addEventListener('visibilitychange', () => s.ask()); s.full.catch(flat); await loading.until(s.full); if (!loading.over && scene) { await loading.each(stops(LAST), q => s.look1(q)); s.film(p = chapter(place())); } await loading.done($('canvas')); if (scene && p < 0.5) s.burst(0.9);
 } catch (e) { flat(e); }
