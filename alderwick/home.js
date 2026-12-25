@@ -32,6 +32,7 @@ addEventListener('scroll', go, { passive: true }); addEventListener('resize', go
 const names = $$('[data-marks]').map(box => ({ n: +box.dataset.marks, box, tags: Object.fromEntries($$('span', box).map(e => [e.dataset.id, e])) })), wires = $('.marks svg');
 const LEAD = { 3: 0.8, 4: 0.16, 5: 0.6, 7: 0.3, 9: 0.2 }; // how long before the rest a chapter may name its parts: as soon as each has come to its place
 const BOARD = { forepart: 'left', side: 'left', back: 'left', under: 'left', top: 0, flap: 0, collar: 0, facing: 1, welt: 1 }; // the pattern in a wide picture: over it, under it, or left of the piece
+const CROWD = ['top', 'flap', 'collar', 'welt']; // a phone on its side has no room over and under the pieces: these four go without a name there, their cards still say it
 const TALL = { forepart: 0, top: 0, flap: 0, collar: 0 }; // in a tall one: these on the left, the others on the right
 const name = () => {
   let lines = ''; for (const { n, box, tags } of names) {
@@ -43,7 +44,7 @@ const name = () => {
     const T = box.top + 4, B = words.offsetTop + steps[n].offsetTop - 20, from = rows ? pad : T, till = rows ? W - pad : B; // free of the head and of the words
     const wire = (q, x, y) => { q.e.style.cssText = `visibility:visible;opacity:${q.lit};transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }, thread = (q, a) => { if (!q.lit) return; const l = 'M' + [a, ...[...q.via].reverse(), [q.x, q.y]].map(v => v.map(c => c.toFixed(1))).join('L'); lines += `<g opacity="${(on * q.lit).toFixed(3)}"><path class="dark" d="${l}"/><path d="${l}"/><circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3"/></g>`; };
     const plan = () => {
-      const pts = at.map(([id, x, y, lit, via]) => ({ id, k: ids.indexOf(id), e: tags[id], x, y, lit, via, w: tags[id].offsetWidth, h: tags[id].offsetHeight })).filter(q => rows || !wide || W > 420 || q.w < W / 2 - H * 0.32 - pad), beside = n === 3 && wide ? pts.filter(q => BOARD[q.id] === 'left') : [], rest = pts.filter(q => !beside.includes(q));
+      const pts = at.map(([id, x, y, lit, via]) => ({ id, k: ids.indexOf(id), e: tags[id], x, y, lit, via, w: tags[id].offsetWidth, h: tags[id].offsetHeight })).filter(q => (rows || !wide || W > 420 || q.w < W / 2 - H * 0.32 - pad) && !(n === 3 && wide && H < 460 && !box.classList.contains('short') && CROWD.includes(q.id))), beside = n === 3 && wide ? pts.filter(q => BOARD[q.id] === 'left') : [], rest = pts.filter(q => !beside.includes(q));
       const size = q => (rows ? q.w : q.h), full = row => row.reduce((a, q) => a + size(q) + gap, -gap) > till - from;
       const mid = rest.reduce((a, q) => a + (rows ? q.y : q.x), 0) / rest.length, line = n === 5 && !full(rest), side = q => (n === 3 ? (wide ? BOARD[q.id] : TALL[q.id] ?? 1) : +(!line && (n === 5 ? !(q.k % 2) : (rows ? q.y : q.x) > mid))); // the layers are named in one line if there is room
       return { size, full, pts, beside, sides: [0, 1].map(s => rest.filter(q => side(q) === s)) }; };

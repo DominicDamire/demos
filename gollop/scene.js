@@ -148,7 +148,7 @@ void main(){ float z = saturate(vN.z), side = smoothstep(-1.,.2,vN.x)*.5+.5; vec
 export const RING = 10, LAST = 7, MANY = 24; // ten cans in the ring, every flavour twice. After the row comes one more part, the crate: twelve cans, and those on their way out
 const SIDE = [-1, 1, -1, 1]; // where the words of each fact stand, the can leans the other way
 export class Scene {
-  #r; #cam; #scene = new T.Scene; #calm; #p = 0; #v = 0; #arc = 0; #to = 0; #speed = 0; #held = null; #now = 0; #t = 0; #last = 0; #raf = 0; #seen = true; #dead = false; #look = [0, 0]; #lookTo = [0, 0]; #fruit = []; #tall = false; #wide = 16; #ground = new T.Color('#ff6a9c'); #ground2 = new T.Color; #posing; #warm; #stale = true; #sheet; #crate; #want; #pairs = new Map; #hue = -1; #sip; #born = 0; #made = false; /* no drawing before every shader is ready: a draw asked for too early is what held a first visit up for half a second */ #main = new T.Matrix4; #marks = [];
+  #r; #cam; #scene = new T.Scene; #calm; #p = 0; #v = 0; #arc = 0; #to = 0; #speed = 0; #held = null; #now = 0; #t = 0; #last = 0; #raf = 0; #seen = true; #dead = false; #look = [0, 0]; #lookTo = [0, 0]; #fruit = []; #tall = false; #wide = 16; #low = -9; #ground = new T.Color('#ff6a9c'); #ground2 = new T.Color; #posing; #warm; #stale = true; #sheet; #crate; #want; #pairs = new Map; #hue = -1; #sip; #born = 0; #made = false; /* no drawing before every shader is ready: a draw asked for too early is what held a first visit up for half a second */ #main = new T.Matrix4; #marks = [];
   ready; full;
   constructor(canvas, { calm, first = 0, sip }) {
     this.#sip = () => { sip?.(); return breathe(); }; // the page counts every step, for its progress
@@ -219,7 +219,7 @@ export class Scene {
     const s = this.#sheet; if (s) { back(FLAVOURS[this.#now], s.image.width, s.image); s.needsUpdate = true; } else { const t = this.#sheet = new T.CanvasTexture(back(FLAVOURS[this.#now], FINE ? 1536 : 1024)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; BACKS.value = t; } SHARP.value = 1; this.#stale = false; }
 
   // ---------------------------------------------------------------- for the page
-  fit() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h || this.#posing) return; const k = min(devicePixelRatio, 2, Math.sqrt(2.5e6 / (w * h))); this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#cam.aspect = w / h; this.#cam.updateProjectionMatrix(); this.#wide = VIEW * w / h; this.#tall = w / h < 0.8; this.uni.wide.value = this.#wide; this.ask(); }
+  fit() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h || this.#posing) return; const k = min(devicePixelRatio, 2, Math.sqrt(2.5e6 / (w * h))); this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#cam.aspect = w / h; this.#cam.updateProjectionMatrix(); this.#wide = VIEW * w / h; this.#tall = w / h < 0.8; this.#low = this.#tall ? 174 * VIEW / h - 3.55 : -9; /* where the line of words under the crate begins on an upright phone: it stands on so many pixels */ this.uni.wide.value = this.#wide; this.ask(); }
   pack(want) { this.#want = want; if (!this.#crate) return; this.#crate.pack(want, this.#calm.matches || this.#p < LAST + 0.9); this.#pair(); this.ask(); } // twelve places, each a flavour or null
   spin(by) { this.#crate?.spin(by * (this.#calm.matches ? 1 : 1.15)); this.ask(); }
   pick(x, y, hover) { if (!this.#crate) return -1; Ray.setFromCamera(Point.set(x, y), this.#cam); const i = this.#crate.pick(Ray.ray); if (hover) { this.#crate.over = i; this.ask(); } return i; }
@@ -275,8 +275,8 @@ export class Scene {
     this.uni.time.value = calm ? 3 : t;
   }
   #stand(crate, c) { // the crate comes up with the colour, and stands on the page
-    if (this.#hue !== this.#now) crate.paint(FLAVOURS[this.#hue = this.#now]); if (this.#pairs.lead !== Math.round(this.#arc)) this.#pair(); const W = this.#wide, up = part(c, 0, 0.56), size = min(0.62, W * (this.#tall ? 0.97 : 0.5) / 11.1), key = this.key;
-    crate.group.visible = crate.solid.visible = true; Y.set(-5, 6, 8); crate.place(0, lerp(-VIEW / 2 - 7 * size, (this.#tall ? 0.45 : -1.05) + Math.abs(crate.turn) * 0.35, up), size, -0.5 + (1 - up) * 0.8 + this.#look[0] * 0.05, 0.64 - this.#look[1] * 0.03, Y); const u = crate.shade.material.uniforms; u.up.value = (1 - up) * 2.5; u.power.value = up;
+    if (this.#hue !== this.#now) crate.paint(FLAVOURS[this.#hue = this.#now]); if (this.#pairs.lead !== Math.round(this.#arc)) this.#pair(); const W = this.#wide, up = part(c, 0, 0.56), size = min(0.62, W * (this.#tall ? 0.97 : 0.5) / 11.1, (3.1 - this.#low) / 8.23), /* in a short window the crate fits between the title and the words */ key = this.key;
+    crate.group.visible = crate.solid.visible = true; Y.set(-5, 6, 8); crate.place(0, lerp(-VIEW / 2 - 7 * size, (this.#tall ? max(0.45, this.#low + 3.34 * size) : -1.05) + Math.abs(crate.turn) * 0.35, up), size, -0.5 + (1 - up) * 0.8 + this.#look[0] * 0.05, 0.64 - this.#look[1] * 0.03, Y); const u = crate.shade.material.uniforms; u.up.value = (1 - up) * 2.5; u.power.value = up;
     key.target.position.copy(crate.group.position); key.position.copy(key.target.position).add(Y); key.shadow.intensity = part(c, 0.15, 0.5); this.#r.shadowMap.needsUpdate = true; }
   #fly(k, d, c) { // a can on its way from the row into the crate: O holds its place in the row
     const crate = this.#crate; if (Array.isArray(d)) { crate.seat(d[0], d[1], O.position, O.quaternion); return; } const i = this.#pairs.get(d); if (i === undefined) { O.position.x += (Math.sign(d) || 1) * ease(clamp(c * 1.6)) * this.#wide * 1.3; return; }
