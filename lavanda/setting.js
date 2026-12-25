@@ -1,0 +1,101 @@
+// Where the bouquet stands: an old wooden table in a lavender field, the sun low on the left. One unit is 10 cm, the top of the table is y = 0.
+import * as THREE from './vendor/three.module.min.js';
+import { KEY, rng } from './flora.js';
+
+export const HIGH = 1.65, NEAR = 42; // metres: how high over the ground img/field.webp was drawn from; how far the plants of setting() reach, behind them the rows are in that picture
+const EYE = 2, GROUND = HIGH * 10, FAR = 150, BOARD = [24, .42, 12.2], MID = 2.45, TILE = 13; // EYE: the same height, over the table
+// Where the plants stand: [x, z, size] in metres, in rows that run away behind the table
+export function rows(from, to) {
+  const R = rng(5), L = [], turn = -.07, gap = 1.85, n = Math.ceil(to / gap); for (let i = -n; i < n; i++) for (let z = -to; z < to; ) { const x = (i + .5) * gap + (R() - .5) * .1, d0 = Math.hypot(x, z), size = .88 + .26 * R(); const X = x * Math.cos(turn) + z * Math.sin(turn), Z = z * Math.cos(turn) - x * Math.sin(turn); if (d0 >= from && d0 < to) L.push([X, Z, size]); z += (d0 < 15 ? .55 : d0 < 45 ? .7 : 1) * (.85 + .3 * R()); } return L;
+}
+const load = (src, set) => new THREE.TextureLoader().loadAsync(new URL(src, import.meta.url).href).then(t => { t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return Object.assign(t, set); });
+const LOOK = 'vec2 look(vec3 e) { return vec2(atan(e.z, e.x) / 6.2831853 + .5, asin(clamp(e.y, -1., 1.)) / 3.14159265 + .5); }', RAY = 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+
+// The garden in front of the table: grass, and long beds of one kind of flower each, running towards the lavender
+export const TERRACE = -8, BEDS = ['rose', 'cream', 'carnation', 'hydrangea', 'delphinium', 'tulip', 'ranunculus', 'mum'], CELL = 6; // BEDS: the pictures in img/garden.webp, left to right, each CELL wide and high
+const EDGE = [-4.6, 96], WIDE = 135, LINES = [[3.7, 0, 1], [7.7, 4, 3], [11.8, 2, 5], [15.9, 6, 0], [20, 7, 4], [24.2, 3, 2], [28.5, 0, 1], [33, 4, 6], [37.5, 5, 7], [42, 2, 3], [47, 1, 4]]; // how far from the path; what grows on the left and on the right
+const paint = (n, draw) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); draw(g, n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+function terrace() {
+  const R = rng(21), round = (g, n, x, y, f) => { for (const dx of [0, -n, n]) for (const dy of [0, -n, n]) if (Math.abs(x + dx - n / 2) < n * .6 && Math.abs(y + dy - n / 2) < n * .6) f(x + dx, y + dy); };
+  // dry earth: crumbs of every size, each lit from the left, and small cracks
+  const soil = paint(512, (g, n) => { g.fillStyle = '#7a5a41'; g.fillRect(0, 0, n, n); for (let i = 0; i < 5200; i++) { const q = R(), a = 1 + 15 * q ** 7, x = R() * n, y = R() * n, l = 24 + R() * 24, t = R() * 6; round(g, n, x, y, (x, y) => { g.fillStyle = 'rgba(38,22,14,.55)'; g.beginPath(); g.ellipse(x + a * .4, y + a * .2, a, a * .75, t, 0, 7); g.fill(); g.fillStyle = `hsl(${22 + R() * 9} ${24 + R() * 14}% ${l}%)`; g.beginPath(); g.ellipse(x, y, a, a * .72, t, 0, 7); g.fill(); if (a > 2) { g.fillStyle = `hsl(28 32% ${l + 13}% / .6)`; g.beginPath(); g.ellipse(x - a * .3, y - a * .15, a * .5, a * .36, t, 0, 7); g.fill(); } }); } });
+  // a mown path: thousands of blades from above, some of them dry
+  const turf = paint(512, (g, n) => { g.fillStyle = '#3c4a1d'; g.fillRect(0, 0, n, n); g.lineCap = 'round'; for (let i = 0; i < 9000; i++) { const x = R() * n, y = R() * n, a = R() * 6.28, l = 5 + R() * 15, dry = R() < .08, c = dry ? `hsl(${44 + R() * 10} 30% ${32 + R() * 14}%)` : `hsl(${74 + R() * 20} ${26 + R() * 16}% ${15 + 15 * i / 9000 + R() * 8}%)`, b = (R() - .5) * 8; round(g, n, x, y, (x, y) => { g.strokeStyle = c; g.lineWidth = .8 + R() * 1.3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5 + b, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }); } });
+  const mat = new THREE.MeshStandardMaterial({ map: soil, roughness: 1, envMapIntensity: .5 }), at = LINES.map(l => l[0].toFixed(2));
+  mat.onBeforeCompile = s => {
+    s.uniforms.uTurf = { value: turf }; s.uniforms.uFocus = terrace.lens.focus; s.uniforms.uTable = terrace.lens.table; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform sampler2D uTurf; uniform float uFocus, uTable; float spot(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9, 78.2)), dot(i + vec2(1., 0.), vec2(12.9, 78.2)), dot(i + vec2(0., 1.), vec2(12.9, 78.2)), dot(i + 1., vec2(12.9, 78.2)))) * 437.58); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }').replace('#include <map_fragment>', `
+      vec2 g = vAt.xz; float far = length(vAt - cameraPosition), more = log2(1. + 9. * abs(far - uFocus) / uFocus), bed = 1e3; const float at[${at.length}] = float[](${at.join(', ')}); for (int i = 0; i < ${at.length}; i++) bed = min(bed, abs(abs(g.x) - at[i]));
+      vec3 earth = texture2D(map, g / 3.1, more).rgb, grass = texture2D(uTurf, g / 3.7, more).rgb, wide = texture2D(uTurf, g / 41., 3.).rgb; float edge = dot(texture2D(map, g / 5.3 + .4).rgb, vec3(1.)) - 1.05 + .5 * sin(g.y * .9 + g.x) * .3;
+      float lie = smoothstep(-.16, .16, bed - 1.3 - edge * .8 - .16 * sin(g.y * .47 + g.x * .6)); if (g.y < 11. && uTable > .5) lie = 1.; vec3 c = mix(earth * mix(.62, 1.05, smoothstep(.1, 1.3, bed)), grass * (.75 + 1.7 * wide.g), lie);
+      float line = g.x + .35 * sin(g.y * .31) + .2 * sin(g.y * .83 + 1.), patchy = .6 * spot(g * vec2(1.1, .55)) + .28 * spot(g * 2.7 + 9.) + .22 * spot(g * 7.), worn = smoothstep(.5, .72, patchy + .42 * exp(-line * line * 1.3) - .12); if (abs(g.x) < 3.) { c *= .72 + .62 * spot(g * 1.7 + 4.) * (.6 + .8 * spot(g * 9.)); c = mix(c, mix(vec3(dot(earth, vec3(.34))), earth, .72) * vec3(1.16, 1.1, 1.), .8 * worn * lie); } // where people walk, the grass is worn through to the earth, here and there
+      c *= mix(1., mix(.34, 1., smoothstep(-1.5, 3.5, max(abs(g.x) - 11.5, max(g.y - 7., -3. - g.y)))), uTable); diffuseColor.rgb = mix(c, vec3(.36, .27, .24), .5 * smoothstep(30., 190., far));`); // under the table the light does not reach the grass
+  };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(WIDE * 2, EDGE[1] - EDGE[0], 1, 1), mat); m.rotation.x = -Math.PI / 2; m.position.set(0, TERRACE, (EDGE[0] + EDGE[1]) / 2); m.receiveShadow = true; m.renderOrder = -1.9; m.frustumCulled = false; return m;
+}
+function beds() { // [x, z, size, cell, phase, tone, back to front]. A size below 0: it stands where the table will be, and is there only until the basket is carried off (lens.table)
+  const R = rng(8), L = []; for (const [x, l, r] of LINES) for (const s of [-1, 1]) for (let z = EDGE[0] + 1.6; z < (x < 4 ? 24.4 : x < 9 ? 31.5 : 37); z += (x < 13 ? 1.5 : 2.1) * (.8 + .4 * R())) L.push([s * x + (R() - .5) * .9, z, CELL * (.82 + .26 * R()) * (x < 13.5 && z < 12.4 ? -1 : 1), s < 0 ? l : r, R() * 6.28, R(), R() < .5 ? -1 : 1]); return L;
+}
+
+export async function setting(gl, scene) {
+  const [sky, leaf, wood, bump, bloom] = await Promise.all([load('img/field.webp', { colorSpace: THREE.SRGBColorSpace }), load('img/bush.webp', { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true }), load('img/wood.webp', { colorSpace: THREE.SRGBColorSpace, wrapT: THREE.RepeatWrapping }), load('img/wood-bump.webp', { wrapT: THREE.RepeatWrapping }), load('img/garden.webp', { colorSpace: THREE.SRGBColorSpace, premultiplyAlpha: true })]);
+  // the field: a picture already out of focus, on a shell whose lower half lies flat on the ground, so the rows shift as they should when the eye moves
+  const ball = new THREE.SphereGeometry(1, 96, 64), p = ball.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = y < 0 ? Math.min(FAR, GROUND / -y) : FAR; p.setXYZ(i, p.getX(i) * k, y * k, p.getZ(i) * k); }
+  const lens = { focus: { value: 9 }, soft: { value: 0 }, table: { value: 0 } }; // focus: how far away the bouquet is; soft: how much more the field is blurred when the eye is close
+  const field = new THREE.Mesh(ball, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, toneMapped: false, uniforms: { sky: { value: sky }, soft: lens.soft }, vertexShader: RAY, fragmentShader: `
+    varying vec3 d; uniform sampler2D sky; uniform float soft; ${LOOK} float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+    void main() { vec3 e = normalize(d); float near = max(dot(e, normalize(vec3(-.46, .046, -.888))), 0.); vec3 c = textureLod(sky, look(e), soft).rgb; c += smoothstep(-.012, .02, e.y) * (vec3(.9, .55, .24) * .34 * pow(near, 160.) + vec3(1., .85, .6) * .5 * smoothstep(.5, .72, c.g) * smoothstep(.99975 - .0002 * soft, .99992, near)); gl_FragColor = linearToOutputTexel(vec4(min(c, vec3(1.)), 1.)); gl_FragColor.rgb += (grain(gl_FragCoord.xy) - .5) / 90.; }` })); // the grain hides the steps a soft picture shows when it is stretched
+  field.position.y = EYE; field.frustumCulled = false; field.renderOrder = -2; scene.add(field);
+
+  // the rows nearest to the table: a picture of a plant each, always turned to the eye, softer the further it stands. The air sways them a little while anything on the stage moves
+  const L = rows(1.7, NEAR).filter(([x, z]) => Math.abs(x) > WIDE / 10 || z < EDGE[0] / 10 - .15 || z > EDGE[1] / 10), quad = new THREE.PlaneGeometry(1, 1), herb = new THREE.InstancedBufferGeometry(), R = rng(12), at = new Float32Array(L.length * 4), own = new Float32Array(L.length * 4); herb.index = quad.index; herb.setAttribute('position', quad.attributes.position); herb.setAttribute('uv', quad.attributes.uv); herb.instanceCount = L.length;
+  L.forEach((l, i) => { l.push(Math.floor(R() * 4), R() * 6.28, R(), R()); }); const aAt = new THREE.InstancedBufferAttribute(at, 4), aOwn = new THREE.InstancedBufferAttribute(own, 4); herb.setAttribute('aAt', aAt); herb.setAttribute('aOwn', aOwn); lens.time = { value: 0 };
+  const G = beds(), herb2 = new THREE.InstancedBufferGeometry(), at2 = new THREE.InstancedBufferAttribute(new Float32Array(G.length * 4), 4), own2 = new THREE.InstancedBufferAttribute(new Float32Array(G.length * 4), 4); herb2.index = quad.index; herb2.setAttribute('position', quad.attributes.position); herb2.setAttribute('uv', quad.attributes.uv); herb2.setAttribute('aAt', at2); herb2.setAttribute('aOwn', own2); herb2.instanceCount = G.length;
+  const order = (L, x, z, put) => { for (const l of L) l.far = l[0] * x + l[1] * z; L.sort((a, b) => a.far - b.far); L.forEach(put); };
+  let seen = 9; lens.turn = yaw => { if (Math.abs(yaw - seen) < .12) return; seen = yaw; const x = Math.sin(yaw), z = Math.cos(yaw); // drawn from the furthest to the nearest, as the eye stands now
+    order(L, x, z, (l, i) => { at.set([l[0] * 10, EYE - GROUND, l[1] * 10, l[2] * 11.6], i * 4); own.set(l.slice(3, 7), i * 4); }); order(G, x, z, (l, i) => { at2.array.set([l[0], TERRACE, l[1], l[2]], i * 4); own2.array.set(l.slice(3, 7), i * 4); }); aAt.needsUpdate = aOwn.needsUpdate = at2.needsUpdate = own2.needsUpdate = true; }; lens.turn(0);
+  const plants = new THREE.Mesh(herb, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { leaf: { value: leaf }, soft: lens.soft, time: lens.time }, vertexShader: `
+    attribute vec4 aAt, aOwn; uniform float time; varying vec2 vU; varying float vFar; varying vec4 vOwn;
+    void main() { vec3 to = cameraPosition - aAt.xyz; vFar = length(to); vec3 side = normalize(vec3(to.z, 0., -to.x)), up = normalize(mix(vec3(0., 1., 0.), cross(to / vFar, side), .75)); float h = uv.y; vU = uv; vOwn = aOwn;
+      vec3 p = aAt.xyz + (side * (uv.x - .5) + up * (h - .333)) * aAt.w; p += side * h * h * aAt.w * .022 * (sin(time * 1.3 + aAt.x * .06 + aAt.z * .03) + .5 * sin(time * 2.9 + aOwn.y)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, fragmentShader: `
+    uniform sampler2D leaf; uniform float soft; varying vec2 vU; varying float vFar; varying vec4 vOwn;
+    void main() { float blur = mix(.0016, .0052, smoothstep(25., 230., vFar)) * exp2(soft), lod = clamp(log2(blur * vFar / 11.6 * 384.), 0., 5.); // the width of the blur as the eye sees it, in points of the picture
+      vec2 room = smoothstep(vec2(0.), vec2(.02 + .02 * lod), min(vU, 1. - vU)); vec4 c = textureLod(leaf, vec2((vU.x + vOwn.x) / 4., vU.y), lod) * room.x * room.y; if (c.a < .004) discard;
+      c.rgb *= mix(vec3(.95, .93, 1.), vec3(1.5, 1.38, 1.34), vOwn.z) * mix(.4, 1., smoothstep(.3, .62, vU.y)); c.rgb = mix(c.rgb, vec3(.42, .27, .4) * c.a, .55 * smoothstep(90., 420., vFar)); gl_FragColor = linearToOutputTexel(vec4(c.rgb / c.a, 1.)); gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a); }` }));
+  plants.frustumCulled = false; plants.renderOrder = -1.5; scene.add(plants);
+
+  // the garden, made the same way from pictures of our own flowers (stills.html). Blurred as a lens would: by how much nearer or further it is than what the eye looks at
+  terrace.lens = lens; scene.add(terrace());
+  const crops = new THREE.Mesh(herb2, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { leaf: { value: bloom }, focus: lens.focus, time: lens.time, table: lens.table }, vertexShader: `
+    attribute vec4 aAt, aOwn; uniform float time, table; varying vec2 vU; varying float vFar; varying vec4 vOwn;
+    void main() { vec3 to = cameraPosition - aAt.xyz; vFar = length(to); vec3 side = normalize(vec3(to.z, 0., -to.x)), up = normalize(mix(vec3(0., 1., 0.), cross(to / vFar, side), .4)); vU = uv; vOwn = aOwn; float h = uv.y, size = aAt.w < 0. ? -aAt.w * (1. - table) : aAt.w;
+      vec3 p = aAt.xyz + (side * (uv.x - .5) + up * (h - .035)) * size; p += side * h * h * size * .02 * (sin(time * 1.2 + aAt.x * .2 + aAt.z * .13) + .4 * sin(time * 2.7 + aOwn.y)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, fragmentShader: `
+    uniform sampler2D leaf; uniform float focus; varying vec2 vU; varying float vFar; varying vec4 vOwn;
+    void main() { float lod = clamp(log2(max(1., .075 * abs(vFar / focus - 1.) * ${(384 / CELL).toFixed(1)})), 0., 5.4); vec2 room = smoothstep(vec2(0.), vec2(.02 + .02 * lod), min(vU, 1. - vU)); float x = vOwn.w < 0. ? 1. - vU.x : vU.x; if (vOwn.w < 0. && vOwn.z < .0) x = vU.x;
+      vec4 c = textureLod(leaf, vec2((x + vOwn.x) / ${BEDS.length}., vU.y), lod) * room.x * room.y * smoothstep(3.5, 7., vFar); if (c.a < .004) discard; c.rgb *= mix(.8, 1.12, vOwn.z) * mix(.5, 1., smoothstep(.03, .4, vU.y)); c.rgb = mix(c.rgb, vec3(.46, .3, .3) * c.a, .5 * smoothstep(20., 130., vFar));
+      gl_FragColor = linearToOutputTexel(vec4(c.rgb / c.a, 1.)); gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a); }` })); crops.frustumCulled = false; crops.renderOrder = -.5; scene.add(crops); lens.crops = crops;
+
+  // the table. What is far behind or in front of the bouquet is softer, and so is the edge of the wood
+  const stuff = new THREE.MeshStandardMaterial({ map: wood, normalMap: bump, normalScale: new THREE.Vector2(1.1, 1.1), roughness: .82, transparent: true, envMapIntensity: .13, color: new THREE.Color(1.75, 1.62, 1.5) });
+  stuff.onBeforeCompile = s => {
+    s.uniforms.uFocus = lens.focus; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float uFocus;')
+      .replace('#include <map_fragment>', `float soft = .16 * abs(length(vAt - cameraPosition) - uFocus) / uFocus, more = log2(1. + soft * 90.); diffuseColor *= texture2D(map, vMapUv, more); if (vAt.y < -.02) { float g1 = texture2D(map, vMapUv * .31 + .17, 3.).r, g2 = texture2D(map, vMapUv.yx * 2.3, 1.).r, low = smoothstep(-5., -8., vAt.y + g1 * 2.); diffuseColor.rgb *= mix(.62, 1., smoothstep(.2, .6, g1 * .7 + g2 * .4)) * mix(1., .66, smoothstep(-1.6, -.42, vAt.y) * step(-1.7, vAt.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .085, .045), .7 * low); } // below the top it is older: stained, damp at the foot, dirt in the corners
+         vec3 ray = normalize(vAt - cameraPosition);
+        vec2 rim = (vec2(${(BOARD[0] / 2).toFixed(2)}, ${(BOARD[2] / 2).toFixed(2)}) - abs(vAt.xz - vec2(0., ${MID.toFixed(2)}))) * vec2(sqrt(1. - ray.x * ray.x), abs(ray.y)) / max(soft, .01); if ((vAt.z - ${MID.toFixed(2)}) * (cameraPosition.z - vAt.z) > 0.) rim.y = 9.; if (vAt.y > -.01) diffuseColor.a *= smoothstep(0., 2., min(rim.x, rim.y)); else if (cameraPosition.y > 0.) { vec2 over = mix(cameraPosition, vAt, cameraPosition.y / (cameraPosition.y - vAt.y)).xz; if (abs(over.x) < ${(BOARD[0] / 2).toFixed(2)} && abs(over.y - ${MID.toFixed(2)}) < ${(BOARD[2] / 2).toFixed(2)}) discard; }`)
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'texture2D( normalMap, vNormalMapUv, more )'));
+  };
+  const wood3 = []; const box = new THREE.BoxGeometry(...BOARD), P = box.attributes.position, U = box.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / TILE + .31, (-P.getZ(i) + P.getY(i) - BOARD[1] / 2 - MID) / TILE + .105);
+  for (const [w, h, d, x, y, z] of [...[-1, 1].flatMap(i => [-1, 1].map(j => [.95, -TERRACE - BOARD[1], .95, i * (BOARD[0] / 2 - 1.1), (TERRACE - BOARD[1]) / 2, MID + j * (BOARD[2] / 2 - 1.1)])), ...[-1, 1].map(j => [BOARD[0] - 2.6, .72, .3, 0, -BOARD[1] - .35, MID + j * (BOARD[2] / 2 - 1.1)])]) { const g = new THREE.BoxGeometry(w, h, d), P = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P.count; i++) h > w ? U.setXY(i, P.getY(i) / TILE + .2, (P.getX(i) + P.getZ(i)) / TILE + .3) : U.setXY(i, P.getX(i) / TILE, (P.getY(i) + P.getZ(i)) / TILE + .5); const m = new THREE.Mesh(g, stuff); m.position.set(x, y, z); m.receiveShadow = true; m.renderOrder = -1; wood3.push(m); scene.add(m); } // legs, and the boards that join them
+  const table = new THREE.Mesh(box, stuff); table.position.set(0, -BOARD[1] / 2, MID); table.receiveShadow = true; table.renderOrder = -1; scene.add(table); wood3.push(table); let there = 0; lens.table = { get value() { return there; }, set value(v) { there = v; for (const m of wood3) m.visible = v > 0; } };
+
+  mirror(gl, scene, sky); return lens;
+}
+// what steel, satin and glaze see: the same field, the sun, and the wood they stand on
+function mirror(gl, scene, sky, pm = new THREE.PMREMGenerator(gl)) {
+  const room = new THREE.Scene(), wide = new THREE.Mesh(new THREE.SphereGeometry(40, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { sky: { value: sky } }, vertexShader: RAY, fragmentShader: `varying vec3 d; uniform sampler2D sky; ${LOOK} void main() { vec3 c = textureLod(sky, look(normalize(d)), 1.).rgb; gl_FragColor = vec4(c / (1.12 - c) * 1.05, 1.); }` }));
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, .72, .42).multiplyScalar(14) })); sun.position.copy(KEY).setLength(30);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(BOARD[0], 8.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.36, .23, .145) })); top.rotation.x = -Math.PI / 2; top.position.y = -.9; room.add(wide, sun, top);
+  scene.environment = pm.fromScene(room, .015).texture; scene.environmentIntensity = .8; pm.dispose();
+}
+export const around = async (gl, scene, pm) => { const sky = await load('img/field.webp', { colorSpace: THREE.SRGBColorSpace }); mirror(gl, scene, sky, pm); sky.dispose(); }; // only that light, for a bouquet alone
