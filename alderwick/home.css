@@ -74,7 +74,7 @@ fieldset { min-width: 0; padding: 0; border: 0; display: grid; grid-template-col
 .tile .pick { margin-top: 14px; color: var(--mist); } .tile .pick::after { content: 'Choose'; } .tile:has(:checked) .pick { color: var(--brass); } .tile:has(:checked) .pick::after { content: 'Chosen'; } .tile:has(:focus-visible) { outline: 1px solid var(--brass); outline-offset: 6px; }
 
 /* what lies under the cloth */
-.stuff { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(48px, 10svh, 130px) clamp(16px, 2vw, 44px); margin-top: clamp(84px, 16svh, 190px); } .stuff > .head { grid-column: 1 / -1; margin: 0; }
+.stuff { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(48px, 10svh, 130px) clamp(16px, 2vw, 44px); margin-top: clamp(84px, 16svh, 190px); } .stuff > .head { grid-column: 1 / -1; margin: 0; } .stuff > .note { grid-column: 1 / -1; margin: 0; }
 figure { grid-column: span 5; } figure.big { grid-column: span 7; } figure.full { grid-column: 1 / -1; } .full div { margin-inline: calc(var(--edge) * -1); } figure div { overflow: hidden; } figure img { width: 100%; height: clamp(320px, 74svh, 1000px); object-fit: cover; }
 figcaption { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px 24px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hair); } figcaption p { font-size: 15px; line-height: 1.6; color: var(--dim); }
 

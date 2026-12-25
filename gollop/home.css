@@ -106,3 +106,4 @@ footer { position: relative; background: var(--ink); color: #fffdf6; padding: 40
 @media (max-height: 480px) and (min-aspect-ratio: 3/2) { /* a phone on its side: the can and the name get the room */
   .open { display: none; } .named { bottom: 1%; } .names { margin-bottom: 0; } .named h2 { font-size: 23px; } .named p { margin-top: 0; font-size: 15px; } .price { top: 48%; font-size: 14px; }
 }
+@media (max-width: 380px) and (max-aspect-ratio: 4/5) { .live .tools { gap: 6px; } .live .tools .pill, .live #order { font-size: 15px; padding-inline: .72em; } }
