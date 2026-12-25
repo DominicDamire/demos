@@ -265,9 +265,10 @@ export const WHITE = { value: new THREE.Vector3(1, 1, 1) }; // the balance of th
 export const SHOP = { value: 0 }, HEADS = { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, MANY = { value: 0 }; // SHOP: 1 in the shop's window, where the light has one side and the shade is deep. HEADS: middle and radius of every bloom in the bouquet, MANY of them: what stands close to another one is darker there
 export const KEY = new THREE.Vector3(-7.6, 4.6, 2.4), BACK = new THREE.Vector3(-1.6, 3.2, -6); // KEY: the low sun. BACK: the bright sky over the horizon behind the bouquet
 // kind: PETAL, LEAF or SHEET. core: middle and size of the bouquet, near which it is dark. gloss: how much it shines, sharp: how small the light on it is. through: light let through
+export const crease = () => tile(tiles.crumple ?? crumple()); // the folds of a squeezed sheet, as a picture of its own
 export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color = '#fff', skin = [.4, .4, 0, .5], peel } = {}) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, lights: true, defines: { [kind]: 1, ...(peel && { PEEL: 1 }), GLOSS: kind === 'PETAL' ? '.55' : '1.' },
-  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uTex: { value: kind === 'SHEET' ? tile(tiles.crumple ?? crumple()) : tex ??= tile(tiles.grain ?? grain()) }, uScan: { value: scan('skin') }, uCore: core, uKey: { value: KEY.clone().normalize() }, uBack: { value: BACK.clone().normalize() }, uGloss: { value: new THREE.Vector3(gloss, sharp, through) }, uColor: { value: new THREE.Color(color) }, uWhite: WHITE, uShop: SHOP, uHeads: HEADS, uMany: MANY, uSkin: { value: new THREE.Vector4(...skin) } },
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uTex: { value: kind === 'SHEET' ? tile(tiles.crumple ?? crumple()) : tex ??= tile(tiles.grain ?? grain()) }, uScan: { value: kind === 'SHEET' ? scan('kraft', true) : scan('skin') }, uCore: core, uKey: { value: KEY.clone().normalize() }, uBack: { value: BACK.clone().normalize() }, uGloss: { value: new THREE.Vector3(gloss, sharp, through) }, uColor: { value: new THREE.Color(color) }, uWhite: WHITE, uShop: SHOP, uHeads: HEADS, uMany: MANY, uSkin: { value: new THREE.Vector4(...skin) } },
   vertexShader: `
     attribute vec4 aP; varying vec4 vP; varying vec2 vLeaf; varying vec3 vN, vW, vOwn; uniform vec4 uCore, uHeads[48]; uniform int uMany; varying float vDeep, vWave, vNear, vSide; uniform vec3 uKey; varying vec3 vRaw;
     #ifdef USE_INSTANCING
@@ -358,7 +359,7 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         bump = g.r * .25 + g.g * .2; thin = .25;
       #endif
       #ifdef SHEET
-        thin = 1.2; pass = .2; ao = mix(1., ao, .7); vec2 at = vLeaf * vec2(7., 1.1); float fold = texture2D(uTex, at).r + .45 * texture2D(uTex, at * 2.7 + .3).r; c *= .95 + .05 * fold; bump = fold * 8.;
+        thin = uSkin.y; pass = uSkin.z; ao = mix(1., ao, .7 + .2 * uSkin.w); vec2 at = vLeaf * vec2(7., 1.1); float fold = texture2D(uTex, at).r + .45 * texture2D(uTex, at * 2.7 + .3).r; c *= .95 + .05 * fold; bump = fold * uSkin.x; if (uSkin.w > 0.) { vec3 fibre = texture2D(uScan, vLeaf * vec2(5., 1.6)).rgb; float grain = dot(fibre, vec3(0.50)); c *= uSkin.w == 1. ? fibre : vec3(mix(1., grain, uSkin.w)); bump += grain * 1.2; }
       #endif
       vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), E = normalize(cameraPosition - vW), dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
       N = normalize(abs(det) * N - sign(det) * .0035 * (dFdx(bump) * r1 + dFdy(bump) * r2));
