@@ -2,92 +2,14 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Gollop, fizzy pop for people who can’t sip</title>
-<meta name="description" content="Five loud fizzy drinks in cans with faces. Pick a flavour, read the back of the can, open it, then fill a crate.">
-<meta name="theme-color" content="#0d0713">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="img/can-rhubarb.webp" as="image" fetchpriority="high">
-<link rel="stylesheet" href="home.css">
-<link rel="modulepreload" href="data.mjs">
-<script type="module" src="home.js"></script>
+<meta name="color-scheme" content="dark">
+<title>Knurl</title>
+<link rel="canonical" href="https://dominicdamire.github.io/demos/knurl/">
+<meta http-equiv="refresh" content="0; url=../knurl/">
 </head>
-<body class="flat night pouring">
-<a class="skip" href="#crate">Skip to the crate</a>
-<header>
-  <a class="name" href="#top" aria-label="Gollop, back to the top"><svg class="mark pour sip" viewBox="0 0 520 100" aria-hidden="true"><defs><pattern id="sip" patternUnits="userSpaceOnUse" x="-20" width="140" height="100"><rect class="dry" x="-20" width="140" height="100"/><g class="drink"><path d="M-20 6Q-2.5 -4 15 6T50 6T85 6T120 6V130H-20Z"/><g class="fizz"><circle cx="20" cy="30" r="3.5"/><circle cx="74" cy="42" r="5"/><circle cx="46" cy="60" r="3"/><circle cx="84" cy="78" r="3.5"/><circle cx="14" cy="84" r="5"/></g></g></pattern></defs><g transform="translate(0 0)"><path class="line" d="M66 20.5C61 17.8 55 16.5 49 16.5C29 16.5 16.5 31 16.5 50C16.5 69 29 83.5 49 83.5C65 83.5 77.5 76 77.5 60L57 60"/></g><g transform="translate(97 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(197 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(265 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(333 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(433 0)"><path class="line" d="M16.5 83.5L16.5 16.5L46 16.5C62 16.5 70 26 70 38.5C70 51 62 60 46 60L22 60"/></g></svg></a>
-  <nav aria-label="Main"><a href="#flavours">Flavours</a><a href="#crate">Fill a crate</a></nav>
-</header>
-<main id="top">
-<div id="film"><span id="flavours"></span>
-  <div class="stage">
-    <div class="bed dark"></div>
-    <div class="flood"><svg viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path class="film" d="M0 40C120 70 240 74 360 44S600 2 720 40S960 74 1080 44S1320 2 1440 40V121H0Z"/><path d="M0 60C120 10 240 10 360 60S600 110 720 60S960 10 1080 60S1320 110 1440 60V121H0Z"/><path class="lip" transform="translate(0 3)" d="M0 60C120 10 240 10 360 60S600 110 720 60S960 10 1080 60S1320 110 1440 60"/><path class="lip low" transform="translate(0 12)" d="M0 60C120 10 240 10 360 60S600 110 720 60S960 10 1080 60S1320 110 1440 60"/></svg></div>
-    <div class="back" aria-hidden="true">
-      <div class="move sign" data-at="0" data-out="0,-60"><svg class="mark hero pour gulp" viewBox="0 0 520 100" aria-hidden="true"><defs><pattern id="gulp" patternUnits="userSpaceOnUse" x="-20" width="140" height="100"><rect class="dry" x="-20" width="140" height="100"/><g class="drink"><path d="M-20 6Q-2.5 -4 15 6T50 6T85 6T120 6V130H-20Z"/><g class="fizz"><circle cx="20" cy="30" r="3.5"/><circle cx="74" cy="42" r="5"/><circle cx="46" cy="60" r="3"/><circle cx="84" cy="78" r="3.5"/><circle cx="14" cy="84" r="5"/></g></g></pattern></defs><g transform="translate(0 0)"><path class="line" d="M66 20.5C61 17.8 55 16.5 49 16.5C29 16.5 16.5 31 16.5 50C16.5 69 29 83.5 49 83.5C65 83.5 77.5 76 77.5 60L57 60"/></g><g transform="translate(97 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(197 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(265 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(333 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(433 0)"><path class="line" d="M16.5 83.5L16.5 16.5L46 16.5C62 16.5 70 26 70 38.5C70 51 62 60 46 60L22 60"/></g></svg></div>
-      <p class="move word one" data-at="1" data-in="105,0" data-out="-105,0"><span data-word="one">Rhubarb</span></p>
-      <div class="move pop" data-at="6" data-in="0,-60" data-out="0,-70"><svg viewBox="0 0 1000 400"><path id="arch" d="M40 340Q500 100 960 340" fill="none"/><text><textPath href="#arch" startOffset="50%" text-anchor="middle">Kssshht!</textPath></text></svg></div>
-      <p class="move word twelve" data-at="7" data-in="0,-60" data-out="0,-60"><span>Line them up</span></p>
-      <p class="move word fillup" data-at="8" data-in="0,-60"><span>Fill a crate</span></p>
-    </div>
-    <div class="cans" aria-hidden="true"><img class="can c0" src="img/can-rhubarb.webp" width="900" height="900" alt="" fetchpriority="high" style="background-image:url(data:image/webp;base64,UklGRpYAAABXRUJQVlA4WAoAAAAQAAAADwAADwAAQUxQSDgAAAARL6CQjSQ4thRr8ULcRURgJz7URJKkHGi4/CQ8OlgDT/7FUPQCIvo/AfQYAN3aWraNteqfHJDtDFZQOCA4AAAAEAIAnQEqEAAQAAdAliWwAnQBDK1xO/U/AAD+i89wP/53depUjxWBM3oLSVsmCooUgy2KN71AAAA=)"><img class="can c1" loading="lazy" src="img/can-orange.webp" width="480" height="480" alt="" style="background-image:url(data:image/webp;base64,UklGRq4AAABXRUJQVlA4WAoAAAAQAAAADwAADwAAQUxQSEoAAAARL6CgbRs2VETdvxERkHc2WEW21eYlCrqA+t8VhCeAcvyLeYCGiP5PgFR27h3MCZ/xoI2IBKCgJoJKVYKvqktwGGpmk3Ky/K41eVZQOCA+AAAA0AEAnQEqEAAQAAdAliWwAnQBCpcG1QAA/ourqGcRsAoAJPe2J5giPKkCszEPwvhYXjcAqfCYsHuGkQ+DgAA=)"><img class="can c2" loading="lazy" src="img/can-gooseberry.webp" width="480" height="480" alt="" fetchpriority="low" style="background-image:url(data:image/webp;base64,UklGRqwAAABXRUJQVlA4WAoAAAAQAAAADwAADwAAQUxQSEgAAAARL6CgbRsWF9HbjYgA6/NgFEm2kwEF+Z7vWQF8AYTx7+ZpiOj/BBAs7qMCWDQBPJoy4FVjnyZCv56hQp1DndoCxa8NQH/dOUFWUDggPgAAANABAJ0BKhAAEAAHQJYlsAACO0ZH30gAAP6vlzwkDyoOnk7aUxSaMhiYS3iUHbpk9GswoP7Y2XxaduQVYAAA)"><img class="can c3" loading="lazy" src="img/can-currant.webp" width="480" height="480" alt="" fetchpriority="low" style="background-image:url(data:image/webp;base64,UklGRqYAAABXRUJQVlA4WAoAAAAQAAAADwAADwAAQUxQSEkAAAARL6CgbRsWF9HbjYgA6/NgFUmyk3lgIP9nByAgCnjA+HdzGiL6PwEEx+tOAL+WQPVrD1TqGuLXPfbpE3vVFMpqARz6JGC4t4YgAFZQOCA2AAAAEAIAnQEqEAAQAAdAliWQAnQAya3J5o4AAAD+VAaM2CLG1r0YBlFp2AAJzMODYy2sCBOmKsgA)"><img class="can c4" loading="lazy" src="img/can-lemon.webp" width="480" height="480" alt="" style="background-image:url(data:image/webp;base64,UklGRqwAAABXRUJQVlA4WAoAAAAQAAAADwAADwAAQUxQSEoAAAARL6CgbRs2VETdvxERkHc2WEW21eYxMdD/u4NEQXgCKMe/mPdAQ0T/J0A6jz8GU2AQkbHCZoDHVE8qfH0FtC+DBg+TetTs8Z2lE1ZQOCA8AAAA8AEAnQEqEAAQAAdAliWwAAI6yva8RFwAAP6NIB2We5AL/iywdgKQ0gmg6rOoUOcbh8aPo2gVUymZQAAA)"></div>
-    <canvas id="soda" role="img" aria-label="Gollop cans with faces, in a wide arc on a dark stage. As you scroll, the one in front steps out, turns its back to show the label, opens, joins the others in a row, and lands with them in a crate."></canvas>
-    <svg class="leads" aria-hidden="true"><g><path pathLength="1"/><path pathLength="1"/><circle r="9"/></g><g><path pathLength="1"/><path pathLength="1"/><circle r="9"/></g><g><path pathLength="1"/><path pathLength="1"/><circle r="9"/></g><g><path pathLength="1"/><path pathLength="1"/><circle r="9"/></g></svg>
-    <div class="front">
-      <p class="wait" role="progressbar" aria-label="Pouring the cans" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">Still pouring. Hold your gulp.</p>
-      <section class="step" data-at="0" aria-label="Pick a flavour">
-        <h1 class="hide">Gollop</h1>
-        <p class="move open" data-at="0" data-out="0,-30">Fizzy pop for people who can’t sip.</p>
-        <div class="move named" data-at="0" data-out="0,45">
-          <div class="names"><button type="button" class="turn prev" aria-label="Previous flavour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12L15 20"/></svg></button><div aria-live="polite"><h2 data-word="full">Rhubarb &amp; custard</h2><p data-word="line">Pudding, but it fights back.</p></div><button type="button" class="turn next" aria-label="Next flavour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L17 12L9 20"/></svg></button></div>
-          <div class="dots" role="group" aria-label="Flavour"><button type="button" data-flavour="0" aria-pressed="true" aria-label="Rhubarb &amp; custard"></button><button type="button" data-flavour="1" aria-pressed="false" aria-label="Orange &amp; chilli"></button><button type="button" data-flavour="2" aria-pressed="false" aria-label="Gooseberry &amp; mint"></button><button type="button" data-flavour="3" aria-pressed="false" aria-label="Blackcurrant &amp; liquorice"></button><button type="button" data-flavour="4" aria-pressed="false" aria-label="Lemon &amp; sea salt"></button></div>
-        </div>
-      </section>
-      <section class="step" data-at="1">
-        <h2 class="hide" data-word="full">Rhubarb &amp; custard</h2>
-        <p class="move word two" data-at="1" data-in="-105,0" data-out="105,0" aria-hidden="true"><span data-word="two">Custard</span></p>
-        <p class="move tag" data-at="1" data-in="60,-20" data-out="-80,-20" data-word="line">Pudding, but it fights back.</p>
-      </section>
-      <div class="read">
-        <section class="step" data-at="2"><h2 class="hide">The back of the can</h2><p class="move fact left f0" data-at="2" data-in="-70,0" data-out="-70,0"><b>12%</b> <span>real rhubarb juice, squashed hard</span></p></section>
-        <section class="step" data-at="3"><p class="move fact right f1" data-at="3" data-in="70,0" data-out="70,0"><b>63</b> <span>kcal in the whole can</span></p></section>
-        <section class="step" data-at="4"><p class="move fact left f2" data-at="4" data-in="-70,0" data-out="-70,0"><b>4.6 g</b> <span>sugar in 100 ml, and no sweeteners. Not one.</span></p></section>
-        <section class="step" data-at="5"><p class="move fact right f3" data-at="5" data-in="70,0" data-out="70,0"><b>0 mg</b> <span>caffeine. The bubbles do that job.</span></p></section>
-      </div>
-      <section class="step" data-at="6">
-        <h2 class="hide">Kssshht!</h2>
-        <p class="move tag good" data-at="6" data-in="-80,20" data-out="-80,20">Best opened away from a good shirt.</p>
-      </section>
-      <section class="step" data-at="7">
-        <h2 class="hide">Line them up</h2>
-        <p class="move price" data-at="7" data-in="60,-30" data-out="90,-30"><svg viewBox="0 0 200 200" aria-hidden="true"><path d="M198.0 100.0L180.4 116.0L190.5 137.5L168.2 145.6L169.3 169.3L145.6 168.2L137.5 190.5L116.0 180.4L100.0 198.0L84.0 180.4L62.5 190.5L54.4 168.2L30.7 169.3L31.8 145.6L9.5 137.5L19.6 116.0L2.0 100.0L19.6 84.0L9.5 62.5L31.8 54.4L30.7 30.7L54.4 31.8L62.5 9.5L84.0 19.6L100.0 2.0L116.0 19.6L137.5 9.5L145.6 31.8L169.3 30.7L168.2 54.4L190.5 62.5L180.4 84.0Z"/></svg><span>£18 <small>a crate, any mix</small></span></p>
-        <div class="move buy" data-at="7" data-in="0,50" data-out="0,120"><p>Twelve cans, any mix.</p><a class="pill big" href="#crate">Fill a crate</a></div>
-      </section>
-<section id="crate" class="step" data-at="8" tabindex="-1"><div class="move fill" data-at="8" data-in="0,42">
-  <h2>Fill a crate</h2>
-  <p class="lead">Twelve cans, any mix, £18. Swap them about until it looks like trouble.</p>
-  <ul class="shelf">
-    <li data-i="0"><img src="img/can-rhubarb.webp" width="480" height="480" loading="lazy" alt="A can of Rhubarb &amp; custard Gollop"><h3>Rhubarb &amp; custard</h3><div class="count"><button type="button" class="less" aria-label="One less Rhubarb &amp; custard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg></button><output>2</output><button type="button" class="more" aria-label="One more Rhubarb &amp; custard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg></button></div></li>
-    <li data-i="1"><img src="img/can-orange.webp" width="480" height="480" loading="lazy" alt="A can of Orange &amp; chilli Gollop"><h3>Orange &amp; chilli</h3><div class="count"><button type="button" class="less" aria-label="One less Orange &amp; chilli"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg></button><output>2</output><button type="button" class="more" aria-label="One more Orange &amp; chilli"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg></button></div></li>
-    <li data-i="2"><img src="img/can-gooseberry.webp" width="480" height="480" loading="lazy" alt="A can of Gooseberry &amp; mint Gollop"><h3>Gooseberry &amp; mint</h3><div class="count"><button type="button" class="less" aria-label="One less Gooseberry &amp; mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg></button><output>2</output><button type="button" class="more" aria-label="One more Gooseberry &amp; mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg></button></div></li>
-    <li data-i="3"><img src="img/can-currant.webp" width="480" height="480" loading="lazy" alt="A can of Blackcurrant &amp; liquorice Gollop"><h3>Blackcurrant &amp; liquorice</h3><div class="count"><button type="button" class="less" aria-label="One less Blackcurrant &amp; liquorice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg></button><output>2</output><button type="button" class="more" aria-label="One more Blackcurrant &amp; liquorice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg></button></div></li>
-    <li data-i="4"><img src="img/can-lemon.webp" width="480" height="480" loading="lazy" alt="A can of Lemon &amp; sea salt Gollop"><h3>Lemon &amp; sea salt</h3><div class="count"><button type="button" class="less" aria-label="One less Lemon &amp; sea salt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19"/></svg></button><output>2</output><button type="button" class="more" aria-label="One more Lemon &amp; sea salt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg></button></div></li>
-  </ul>
-  <div class="tools"><p class="hint">Tap a can to lift it out. Drag the crate to turn it.</p><button type="button" class="pill" id="surprise">Surprise me</button><button type="button" class="pill" id="empty">Empty it</button></div>
-  <div class="order"><div class="slots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button type="button" class="pill big" id="order" aria-disabled="true">Order for £18</button><p role="status" id="said">10 of 12 cans in the crate. Room for 2 more.</p></div>
-</div></section>
-    </div>
-  </div>
-</div>
-<div class="strip" aria-hidden="true"><div><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i><span>Gulp it</span><i></i><span>Burp it</span><i></i><span>Blame the dog</span><i></i></div></div>
-</main>
-<footer>
-  <svg class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C120 10 240 10 360 60S600 110 720 60S960 10 1080 60S1320 110 1440 60V121H0Z"/></svg>
-  <svg class="mark " viewBox="0 0 520 100" aria-hidden="true"><g transform="translate(0 0)"><path class="line" d="M66 20.5C61 17.8 55 16.5 49 16.5C29 16.5 16.5 31 16.5 50C16.5 69 29 83.5 49 83.5C65 83.5 77.5 76 77.5 60L57 60"/></g><g transform="translate(97 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(197 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(265 0)"><path class="line" d="M16.5 16.5L16.5 83.5L50 83.5"/></g><g transform="translate(333 0)"><ellipse class="hole" cx="49" cy="50" rx="20" ry="22"/><path class="tongue" d="M31 62C36 53 43 52 49 56C55 52 62 53 67 62C62 72 36 72 31 62Z"/><path class="line" d="M49 16.5C68 16.5 81.5 31 81.5 50C81.5 69 68 83.5 49 83.5C30 83.5 16.5 69 16.5 50C16.5 31 30 16.5 49 16.5Z"/></g><g transform="translate(433 0)"><path class="line" d="M16.5 83.5L16.5 16.5L46 16.5C62 16.5 70 26 70 38.5C70 51 62 60 46 60L22 60"/></g></svg>
-  <p>Concept site by 101 Solutions. The drink, the flavours and the prices are made up, and nothing can be ordered.</p>
-</footer>
+<body>
+<p>This page has moved: <a href="../knurl/">Knurl</a></p>
 </body>
 </html>
