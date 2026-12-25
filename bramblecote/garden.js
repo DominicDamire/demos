@@ -39,7 +39,10 @@ uniform highp sampler3D tNoise;                      // 32 random numbers a side
 float noise(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return texture(tNoise,(i+f+.5)/32.).r; }
 float fbm(vec3 p){ return noise(p)*.5+noise(p*2.1+7.)*.27+noise(p*4.3+3.)*.15+noise(p*8.9)*.08; }
 vec3 bump(vec3 pos, vec3 n, float h, float face){ vec3 sx=dFdx(pos), sy=dFdy(pos), r1=cross(sy,n), r2=cross(n,sx); float det=dot(sx,r1)*face; vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*n-g); }
-float fine(vec3 p){ return 1.-smoothstep(.25,.9,length(fwidth(p))); }`;   // small things fade out before they flicker
+float fine(vec3 p){ return 1.-smoothstep(.25,.9,length(fwidth(p))); }     // small things fade out before they flicker
+float band(float s, float w, float a, float b){ return clamp(min(s+w*.5,b)-max(s-w*.5,a),0.,w)/w; } // how much of a pixel a line covers
+vec3 lawn(vec2 g){ float b=noise(vec3(g*3.,9.)), d=noise(vec3(g*17.,1.)), e=noise(vec3(g*70.,4.)); // measured on photographs of real lawns: a little yellower than one thinks. It changes from blade to blade; over a hand's width hardly at all, or the mown stripes drown
+  return mix(vec3(.108,.198,.036),vec3(.146,.222,.047),smoothstep(.1,.9,b*.3+d*.25+e*.45))*(.76+.07*d+.32*e); }`;
 const MAPS = /* glsl */`
 vec3 onto(vec3 pos, vec3 n, vec2 uv, vec3 m, float str){ // a normal map without uv coordinates of its own
   vec3 dx=dFdx(pos), dy=dFdy(pos), a=cross(dy,n), b=cross(n,dx); vec2 ux=dFdx(uv), uy=dFdy(uv); vec3 T=a*ux.x+b*uy.x, B=a*ux.y+b*uy.y; float l=max(dot(T,T),dot(B,B)); if(l<=0.) return n;
@@ -49,7 +52,7 @@ vec3 onto(vec3 pos, vec3 n, vec2 uv, vec3 m, float str){ // a normal map without
 const TOP = { x: -8.2, z: -4.3, w: 14.6, d: 8.6, lo: -1.75, hi: 1.75 };                // everything above `hi` (rafters, roof) is left out: it would count as solid to the ground
 const FLIP = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }; // the shadow map draws the other side
 const HOLLOW = /* glsl */`
-uniform sampler2D tTop; uniform int uRays; uniform vec4 uHaze; uniform float uFar;
+uniform sampler2D tTop; uniform int uRays; uniform float uRest; uniform vec4 uHaze; uniform float uFar;
 float above(vec3 q, float lod){ vec2 u=(q.xz-vec2(${TOP.x},${TOP.z}))/vec2(${TOP.w},${TOP.d}); return mix(${TOP.lo},${TOP.hi},textureLod(tTop,1.-u,lod).r)-q.y; }
 float hollow(vec3 p, vec3 n){
   vec3 a=normalize(cross(n,abs(n.y)>.7?vec3(1,0,0):vec3(0,1,0))), b=cross(n,a); float s=0., f=float(uRays);
@@ -63,7 +66,7 @@ const LAMPS = THREE.ShaderChunk.lights_fragment_begin.replace('IncidentLight dir
   if(uLit>.5) for(int i=0;i<${BULBS};i++){ vec3 lv=(viewMatrix*vec4(uLampAt[i].xyz,1.)).xyz-geometryPosition; float ld=length(lv); if(ld>=uLampAt[i].w) continue;
     directLight.direction=lv/ld; directLight.color=uLampCol[i]*getDistanceAttenuation(ld,uLampAt[i].w,1.7); directLight.visible=true; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }`);
 // thin leaves and petals let the sun through: seen against the light they glow
-const THROUGH = LAMPS.replace(/(NUM_DIR_LIGHTS > 0[\s\S]*?)(RE_Direct\()/, '$1reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(.20,.22,.10)*sqrt(max(0.,-dot(leafN,directLight.direction)*dot(leafN,geometryViewDir))); $2');
+const THROUGH = LAMPS.replace(/(NUM_DIR_LIGHTS > 0[\s\S]*?)(RE_Direct\()/, '$1reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(.30,.34,.11)*sqrt(max(0.,-dot(leafN,directLight.direction)*dot(leafN,geometryViewDir))); $2');
 const lamplit = (mat, u) => { mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${BULB}`).replace('#include <lights_fragment_begin>', LAMPS); }; mat.customProgramCacheKey = () => 'lamplit'; return mat; }; // for a material with nothing else of its own
 const TIME = /* glsl */`
 uniform float uP,uLay,uFlat; uniform mat4 uPV; uniform vec3 uWay; // the camera; what counts as the side: x or z, and how far across
@@ -101,10 +104,10 @@ function patch(mat, kind, surf = '', uni, o = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uP,uDusk; varying vec3 vL,vW; ${kind === 'block' ? 'varying vec3 vSz,vNl;' : ''} ${kind ? 'varying float vSeed;' : ''} ${o.soft ? 'varying float vAo;' : ''} ${o.head || ''} ${BULB} uniform sampler2D tC,tN; uniform vec3 tMean;\n${CLOSE}\n${NOISE}\n${HOLLOW}\n${MAPS.replace('*faceDirectionOf', '')}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n float hgt=0., rgh=roughness; vec3 tan3=vec3(.5,.5,1.); vec2 tuv=vec2(0.); float tStr=0.; vec3 c=diffuseColor.rgb; ${surf.replace(/texture2D\((t[A-Z]\w*),([^()]*)\)\.rgb/g, 'close($1,$2)')} diffuseColor.rgb=c;`)
       .replace('#include <lights_fragment_begin>', o.soft ? THROUGH : LAMPS).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rgh,.05,1.);')
-      .replace('#include <aomap_fragment>', o.soft || o.key === 'pad' ? '' : 'float dim=hollow(cameraPosition-vViewPosition*mat3(viewMatrix),nonPerturbedNormal*mat3(viewMatrix)); reflectedLight.indirectDiffuse*=dim; reflectedLight.indirectSpecular*=dim; reflectedLight.directDiffuse*=mix(1.,dim,.55); reflectedLight.directSpecular*=dim;')
+      .replace('#include <aomap_fragment>', o.soft || o.key === 'pad' ? '' : 'float dim=hollow(cameraPosition-vViewPosition*mat3(viewMatrix),nonPerturbedNormal*mat3(viewMatrix)); reflectedLight.indirectDiffuse*=dim; reflectedLight.indirectSpecular*=dim; reflectedLight.directDiffuse*=mix(1.,dim,.55*(1.-uRest)); reflectedLight.directSpecular*=dim;')
       .replace('#include <opaque_fragment>', o.key === 'pad' ? '#include <opaque_fragment>' : 'outgoingLight=mix(outgoingLight,uHaze.rgb,uHaze.a*smoothstep(-3.,9.,vViewPosition.z-uFar));\n#include <opaque_fragment>')
       .replace('#include <normal_fragment_maps>', o.soft ? '' : 'normal=bump(-vViewPosition,normal,hgt,faceDirection); if(tStr>0.) normal=onto(-vViewPosition,normal,tuv,tan3,tStr);');
-    if (o.soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))), normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
+    if (o.soft) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))), normal=normalize(normalize(vNormal)+leafN*.55); vec3 nonPerturbedNormal=normal;');
     if (o.glow) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', o.glow);
   };
   mat.customProgramCacheKey = () => [o.key, kind, surf.length, surf.slice(-60)].join();
@@ -114,22 +117,27 @@ function patch(mat, kind, surf = '', uni, o = {}) {
 const CLOSE = `vec3 close(sampler2D t,vec2 uv){ vec3 a=texture2D(t,uv).rgb; vec2 w=fwidth(uv)*float(textureSize(t,0).x); float m=max(w.x,w.y); if(m<.8){ vec2 q=uv*3.7+.31; float l=max(log2(m*3.7),0.); a*=mix(vec3(1.),textureLod(t,q,l).rgb/max(textureLod(t,q,l+3.).rgb,vec3(.02)),.85*smoothstep(.8,.4,m)); } return a; }`;
 const FRONT = `float q=(uAxis<.5?(vL.x+.5):(vL.z+.5)); q+=.07*(noise(vW*5.)-.5)+.03*(noise(vW*17.)-.5); if(uP<1.?uP>mix(uTime.x,uTime.x+.16,1.-q):uP<mix(uTime.y,uTime.z,q)||q>uLay*1.2) discard;`;
 const SURF = {
-  stone: `vec3 an=abs(vNl); vec2 fc=an.y>.6?vL.zx:an.x>.6?vL.zy:vL.xy; tuv=fc*.55*(vSeed>.5?1.:-1.)+vec2(vSeed*7.3,vSeed*3.9); vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv*2.).xyz; tStr=.16;
+  stone: `vec3 an=abs(vNl); vec2 fc=an.y>.6?vL.zx:an.x>.6?vL.zy:vL.xy; tuv=fc*.55*(vSeed>.5?1.:-1.)+vec2(vSeed*7.3,vSeed*3.9); vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv*2.).xyz; tStr=.42;
     float n=fbm(vW*2.6+vSeed*31.), f=fine(vW*70.); c*=mix(vec3(1.),tx,1.5)*(.86+.26*n); c=mix(c,c*vec3(1.10,.95,.78),smoothstep(.48,.75,noise(vW*1.7+vSeed*53.))*.5); c*=1.+f*.13*(noise(vW*80.)-.5); hgt=f*.0006*noise(vW*70.); rgh=.74+.18*n;
-    vec2 se=.5*vSz.xz-abs(vL.xz); float rim=min(se.x,se.y), old=noise(vW*vec3(9.,3.,9.)+3.), wet=smoothstep(.52,.78,fbm(vW*.8+4.)); if(an.y>.6){ c*=mix(1.,mix(.70,1.,smoothstep(0.,.02+.05*old,rim)),.85); c*=mix(vec3(1.),vec3(.80,.80,.79),wet*.8); rgh-=.26*wet; }`,
+    vec2 se=.5*vSz.xz-abs(vL.xz); float rim=min(se.x,se.y), old=noise(vW*vec3(9.,3.,9.)+3.), wet=smoothstep(.52,.78,fbm(vW*.8+4.)); if(an.y>.6){ c*=mix(1.,mix(.70,1.,smoothstep(0.,.02+.05*old,rim)),.85); c*=mix(vec3(1.),vec3(.80,.80,.79),wet*.8); rgh-=.20*wet; float rag=.001+.0085*old*noise(vW*31.)+.004*noise(vW*95.), off=smoothstep(rag+.0015,rag-.0015,rim); c=mix(c,c*vec3(.62,.58,.52),off*.8); hgt-=.004*off; }`,
   smoothstone: `float n=fbm(vW*2.+vSeed*31.); c*=.93+.13*n; c*=1.+fine(vW*90.)*.10*(noise(vW*95.)-.5); rgh=.40+.26*n; vec2 se=.5*vSz.xz-abs(vL.xz); c*=mix(.84,1.,smoothstep(0.,.03,min(se.x,se.y)));`,
-  brick: `float n=fbm(vW*9.+vSeed*31.), f=fine(vW*60.); c*=.84+.32*n; c=mix(c,c*.62,smoothstep(.60,.80,noise(vW*6.+vSeed*77.))*.35); hgt=f*.0022*noise(vW*62.); rgh=.92;`,
+  brick: `float n=fbm(vW*9.+vSeed*31.), f=fine(vW*60.); c*=.84+.32*n; c=mix(c,c*.62,smoothstep(.60,.80,noise(vW*6.+vSeed*77.))*.35); hgt=f*.0022*noise(vW*62.); rgh=.92;
+    vec3 ab=abs(vNl); if(ab.y<.6){ vec2 bj=ab.x>.6?.5*vSz.zy-abs(vL.zy):.5*vSz.xy-abs(vL.xy); float bm=smoothstep(.0068,.0042,min(bj.x,bj.y)+.0026*(noise(vW*85.)-.5)); c=mix(c,vec3(.56,.49,.38)*(.72+.4*noise(vW*13.)),bm); hgt-=.004*bm*fine(vW*60.); }`,
   wood: `vec3 q=vL, an=abs(vNl); if(vSz.y>max(vSz.x,vSz.z)){ q=vL.yxz; an=an.yxz; } else if(vSz.z>vSz.x){ q=vL.zyx; an=an.zyx; } tuv=(an.y>.6?q.xz:q.xy)*vec2(.8,1.5)+vec2(vSeed*17.,vSeed*5.7); if(an.x>.6) tuv=q.yz*2.; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=.8;
-    c*=mix(vec3(1.),tx,.9)*(.90+.2*noise(q*vec3(1.4,9.,9.)+vSeed*9.)); if(an.x>.6){ vec2 rc=q.yz-vec2(vSeed-.5,-.35-.5*fract(vSeed*7.))*.16; float rr=length(rc)+.003*noise(vec3(q.yz*45.,vSeed)); c*=.74+.15*sin(rr*1150.)*fine(vec3(rr*300.,0.,0.))-.12*smoothstep(.55,.8,noise(vec3(atan(rc.y,rc.x)*14.,rr*6.,vSeed*9.))); } rgh=.62+.15*tx.g+.22*noise(q*vec3(2.,14.,14.)+vSeed*5.); c*=mix(vec3(1.),vec3(.86,.87,.88),smoothstep(.45,.8,fbm(vW*1.1+vSeed*3.))*.8);`,
-  plain: `float n=fbm(vW*2.3+vSeed*13.), f=fine(vW*45.); c*=.90+.18*n+f*.09*(noise(vW*48.)-.5); c*=mix(1.,.92,smoothstep(.55,.8,noise(vW*vec3(1.1,.5,1.1)+vSeed*7.))); hgt=f*.0007*noise(vW*52.); rgh=clamp(roughness+.3*(n-.5),.2,1.);`,
-  leaf: `c*=mix(.42,1.12,smoothstep(.0,.42,vAo))*(.80+.42*fract(vSeed*13.)); c=mix(c,c*vec3(1.25,1.12,.62),fract(vSeed*29.)*.28); c*=mix(.70,1.12,clamp(vL.y,0.,1.))*mix(vec3(.86,.90,.90),vec3(1.06,1.02,.90),noise(vW*.8)); rgh=.72;`,
-  leafy: `c*=mix(.42,1.12,smoothstep(.0,.42,vAo))*(.80+.42*fract(vSeed*13.)); c=mix(c,c*vec3(1.25,1.12,.62),fract(vSeed*29.)*.28); c*=mix(.70,1.12,clamp(vL.y,0.,1.)); rgh=.62;
-    float lf=1.-smoothstep(.04,.22,fwidth(vL.y)), ax=abs(vL.x); c*=1.+lf*(.10*sign(vL.x)+.10*sin((vL.y-ax*.9)*46.)*smoothstep(.02,.08,ax)); c=mix(c,c*vec3(1.35,1.3,1.1),lf*(1.-smoothstep(.015,.045,ax)));`, // midrib and veins, once near enough
+    c*=mix(vec3(1.),tx,.9)*(.90+.2*noise(q*vec3(1.4,9.,9.)+vSeed*9.)); if(an.x>.6){ vec2 rc=q.yz-vec2(vSeed-.5,-.35-.5*fract(vSeed*7.))*.16; float rr=length(rc)+.003*noise(vec3(q.yz*45.,vSeed)); c*=.74+.15*sin(rr*1150.)*fine(vec3(rr*300.,0.,0.))-.12*smoothstep(.55,.8,noise(vec3(atan(rc.y,rc.x)*14.,rr*6.,vSeed*9.))); } rgh=.62+.15*tx.g+.22*noise(q*vec3(2.,14.,14.)+vSeed*5.); float gr=smoothstep(.30,.78,fbm(vW*1.1+vSeed*3.)+.25*(noise(q*vec3(3.,40.,40.))-.5))*(vNl.y>.6?.24:.12); c=mix(c,vec3(dot(c,vec3(.32,.5,.18)))*vec3(1.12,1.02,.90),gr);`,
+  plain: `float n=fbm(vW*2.3+vSeed*13.), f=fine(vW*45.); c*=.90+.18*n+f*.09*(noise(vW*48.)-.5); c*=mix(1.,.92,smoothstep(.55,.8,noise(vW*vec3(1.1,.5,1.1)+vSeed*7.))); hgt=f*.0007*noise(vW*52.); rgh=clamp(roughness+.3*(n-.5),.2,1.);
+    float zw=max(fwidth(vW.z),1e-4), zs=(fract(vW.z/.42+.5)-.5)*.42; if(vSz.z>7.9&&vSz.x>1.5&&vSz.y<.1&&vNl.y>.6) c*=1.+.16*band(zs,zw,-.013,.013)-.46*band(zs,zw,.013,.040);`, // the seams of the zinc roof: a lit ridge and its shade
+  leaf: `c*=mix(.42+.28*uRest,1.12,smoothstep(.0,.42,vAo))*(.74+.52*fract(vSeed*13.)); c=mix(c,c*vec3(1.35,1.14,.60),fract(vSeed*29.)*.34); c*=mix(.70,1.12,clamp(vL.y,0.,1.))*mix(vec3(.86,.90,.90),vec3(1.06,1.02,.90),noise(vW*.8)); rgh=.72;`,
+  leafy: `c*=mix(.42+.28*uRest,1.12,smoothstep(.0,.42,vAo))*(.74+.52*fract(vSeed*13.)); c=mix(c,c*vec3(1.35,1.14,.60),fract(vSeed*29.)*.34); c*=mix(.70,1.12,clamp(vL.y,0.,1.)); rgh=.50; if(!gl_FrontFacing){ c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.02,1.10,.86),.35)*1.12; rgh=.8; }
+    c*=texture(tLeaf,(vec2(step(.5,fract(vSeed*3.7)),step(.5,fract(vSeed*7.1)))+clamp(vec2(vL.x*1.05+.5,vL.y),.07,.95))*.5).rgb*4.63;`, // the skin of four real leaves, each stretched to fill its quarter of the picture
+  blade: `c*=lawn(vW.xz)*mix(.45,1.75,vL.y*vL.y*.6+vL.y*.4)*(.68+.64*fract(vSeed*13.)); c=mix(c,vec3(.30,.26,.13),step(.955,fract(vSeed*41.))*.8); rgh=.75;`, // a blade is as green as the turf it stands in, dark at the foot
+  inner: `float ia=noise(vW*46.), ib=noise(vW*110.+5.), il=smoothstep(.40,.80,ia*.6+ib*.4); c*=.35+2.6*il; hgt=.012*il*fine(vW*40.); rgh=.9;`, // the body behind the leaves: more leaves, further in
+  bark: `c*=.80+.4*fbm(vW*14.); float pale=smoothstep(.30,.50,diffuseColor.g); c*=mix(1.,mix(.22,1.,smoothstep(.30,.42,noise(vW*vec3(13.,70.,13.)))),pale*.85)*mix(1.,mix(.45,1.,smoothstep(0.,.5,vW.y+.55+.2*noise(vW*20.))),pale); rgh=.85;`,
   bloom: `float br=length(vL.xz)*2.; c*=mix(.62,1.12,smoothstep(0.,.42,vAo+.18))*(.86+.3*fract(vSeed*13.)); c*=mix(.72,1.10,smoothstep(.15,1.,br)); c=mix(vec3(.50,.33,.05),c,smoothstep(.14,.30,br)); rgh=.7;`,
-  pad: `vec2 pe=(.5-abs(vL.xz/vSz.xz))*vSz.xz; float pa=smoothstep(0.,vSz.y,pe.x)*smoothstep(0.,vSz.y,pe.y); diffuseColor.a=.55*pa*pa; c=vec3(.03,.028,.02);`, // the soft dark where a thing meets the ground. height: how wide it fades
+  pad: `vec2 pe=(.5-abs(vL.xz/vSz.xz))*vSz.xz; float pa=smoothstep(0.,vSz.y,pe.x)*smoothstep(0.,vSz.y,pe.y); diffuseColor.a=(.55-.35*uRest)*pa*pa; c=vec3(.03,.028,.02);`, // the soft dark where a thing meets the ground. height: how wide it fades
   round: `c*=.8+.4*fbm(vW*14.); rgh=.85; hgt=.004*noise(vW*40.)*fine(vW*30.);`,
   // the ground: tired grass, clay where it is dug, topsoil; on the cut sides the layers lie where they always lay
-  ground: `float n=fbm(vW*1.5), f1=noise(vW*7.); vec3 gn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); vec2 g=gn.y>.72?vW.xz:gn.x>gn.z?vW.zy:vW.xy; /* cut faces take the soil from the side, or it smears into planks */ vec3 dirt=texture2D(tSoil,g*.62).rgb*vec3(.80,1.02,1.45)*1.05, clay=texture2D(tClay,g*.42).rgb*vec3(.74,.86,1.02)*(.78+.4*n);
+  ground: `float n=fbm(vW*1.5), f1=noise(vW*7.); vec3 gn=abs(normalize(cross(dFdx(vW),dFdy(vW)))); vec2 g=gn.y>.72?vW.xz:gn.x>gn.z?vW.zy:vW.xy; /* cut faces take the soil from the side, or it smears into planks */ vec3 dirt=texture2D(tSoil,g*.62).rgb*vec3(.80,1.02,1.45)*.74, clay=texture2D(tClay,g*.42).rgb*vec3(.74,.86,1.02)*(.78+.4*n);
     if(vSide>.5){ vec2 h=abs(vNs.z)>.5?vec2(vW.x,vW.y):vec2(vW.z+3.,vW.y); tuv=h*.62; float wob=.05*sin(vW.x*1.3+vW.z)+.06*f1, d=vH.x-.36+wob-vW.y; vec3 sub=texture2D(tC,tuv).rgb, top=texture2D(tSoil,h*.8).rgb*vec3(.42,.46,.55); tan3=texture2D(tN,tuv).xyz; tStr=1.1;
       sub=mix(sub*vec3(.62,.55,.50),sub*vec3(.80,.76,.72),smoothstep(.35,.85,d+.3*n)); c=mix(top,sub,smoothstep(-.05,.07,d));                 // dark topsoil, then subsoil, a little paler further down
       vec2 sg=h/.21, id=floor(sg), sr=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453), sq=sg-id-.3-.4*sr; float sz=fract(sr.x*17.+sr.y*31.);        // a few stones sit in it
@@ -138,9 +146,9 @@ const SURF = {
     else { tuv=g*.5; vec3 old=texture2D(tTired,g*.36).rgb*vec3(1.05,1.,.85); old=mix(old,clay*.85,smoothstep(.58,.76,noise(vW*1.6+11.)+.18*(f1-.5))); c=mix(old,clay,vState.x); c=mix(c,dirt,vState.y); tan3=mix(mix(texture2D(tTiredN,g*.36).xyz,texture2D(tClayN,g*.42).xyz,vState.x),texture2D(tSoilN,g*.62).xyz,vState.y); tStr=1.3; hgt=.010*f1; float wet=smoothstep(.46,.70,fbm(vW*vec3(.7,0.,.7)+2.))*max(vState.x,vState.y); c*=mix(vec3(1.),vec3(.60,.56,.54),wet); rgh=.97-.30*wet; }`,
   // loose stuff: spread behind a ragged front
   sheet: `${FRONT}
-    tuv=(abs(vN.y)>.5?vW.xz:abs(vN.x)>.5?vW.zy:vW.xy)*uGrain; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=uGrain<1.?.3:1.3; c*=mix(vec3(1.),tx,uGrain<1.?.12:.95)*(.88+.24*noise(vW*2.)); if(uGrain<1.) c*=.9+.2*noise(vW*vec3(60.,60.,14.)); rgh=.95;`,
+    tuv=(abs(vN.y)>.5?vW.xz:abs(vN.x)>.5?vW.zy:vW.xy)*uGrain; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=uGrain<1.?.3:1.3; c*=mix(vec3(1.),tx,uGrain<1.?.12:.95)*(.88+.24*noise(vW*2.)); if(uGrain<1.) c*=.9+.2*noise(vW*vec3(60.,60.,14.)); if(uGrain<1.) c=mix(c,vec3(.085,.105,.040),smoothstep(.56,.74,fbm(vW*1.4+2.))*.45); rgh=.95;`,
   turf: `if(vK<=0.) discard; if(uShape.w>0.){ if(vCoil<.5&&length(vG-uShape.xy)>uShape.w) discard; } if(vCoil<.5&&vG.x>${(DECKED[0] - .06).toFixed(2)}&&vG.y<${(DECKED[3] + .06).toFixed(2)}) discard;
-    float n=noise(vec3(vG*2.,vSeed)); tuv=vG*.9; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=1.; c=vec3(.115,.200,.040)*(.82+.32*n)*mix(vec3(1.),tx,.8)*(1.+.12*vStripe)*(.97+.06*fract(vSeed*7.7))*mix(vec3(.84,.88,.90),vec3(1.10,1.05,.86),noise(vW*.8)); if(!gl_FrontFacing) c=vec3(.10,.066,.042)*(.5+.6*tx.g); rgh=.92;`,
+    float ed=uShape.w>0.?uShape.w-length(vG-uShape.xy):min(min(vG.x-uEdge.x,uEdge.y-vG.x),min(vG.y-uEdge.z,uEdge.w-vG.y)); if(vCoil<.5&&ed<.055*noise(vec3(vG*8.,1.))) discard; tuv=vG*.9; vec3 tx=texture2D(tC,tuv).rgb/tMean; tan3=texture2D(tN,tuv).xyz; tStr=1.; c=lawn(vG)*mix(vec3(1.),tx,.9)*(1.+.115*vStripe)*mix(.62,1.,smoothstep(0.,.10,ed)); if(!gl_FrontFacing) c=vec3(.10,.066,.042)*(.5+.6*tx.g); rgh=.92;`,
 };
 
 // ---------------------------------------------------------------- lists of pieces, one draw call each
@@ -155,9 +163,10 @@ export class Pieces {
     Q.setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)); M4.compose(AT.set(x, y, z), Q, S.set(1, 1, 1)); this.m.push(...M4.elements);
     this.s.push(a, b, d); this.t.push(...T); this.x.push(this.rnd(), o.order || 0, ...(o.at ?? [x, z])); this.tone(c, o.vary); return this;
   }
-  // a leaf, stick or bead: foot, direction, width, length, thickness; mid: the middle of what it belongs to; root: where it grows from
+  // a leaf, stick or bead: foot, direction, width, length, thickness; mid: the middle of what it belongs to; root: where it grows from; face: where its upper side looks, give or take `loose`
   leaf([x, y, z], dir, w, l, c, T, mid, root, o = {}) {
-    D.set(...dir).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, o.roll ?? this.rnd() * TAU); Q.multiply(Q2);
+    if (this.grow) { w *= this.grow; l *= this.grow; } // fewer leaves, each a little larger
+    D.set(...dir).normalize(); Q.setFromUnitVectors(UP, D); let roll = o.roll ?? this.rnd() * TAU; if (o.face) { S.set(...o.face).applyQuaternion(Q2.copy(Q).invert()); roll = Math.atan2(S.x, S.z) + (this.rnd() - 0.5) * (o.loose ?? 1); } Q2.setFromAxisAngle(UP, roll); Q.multiply(Q2);
     M4.compose(AT.set(x, y, z), Q, S.set(w, l, o.d ?? w)); this.m.push(...M4.elements); this.r.push(...root); this.t.push(...T); this.x.push(...mid, this.rnd()); this.tone(c, o.vary); return this;
   }
   mesh(geo, mat, kind, depth, o = {}) {
@@ -182,12 +191,12 @@ function softBox(b) {                                // corners at ±.5, aIn pul
 }
 const shape = (p, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
 const GEO = {
-  leaf: () => shape([0, 0, 0, -0.42, 0.28, 0.1, 0.42, 0.28, 0.1, -0.36, 0.62, 0.12, 0.36, 0.62, 0.12, 0, 1, -0.05], [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]),
+  leaf: low => { const half = low ? [[0.42, 0.28], [0.36, 0.64]] : [[0.34, 0.20], [0.45, 0.46], [0.29, 0.77]], n = half.length, p = [0, 0.48, 0, 0, 0, 0], ix = []; for (const s of [1, -1]) for (const [x, y] of s > 0 ? half : [...half].reverse()) p.push(s * x, y, 0.26 * x - 0.22 * (y - 0.4) ** 2); p.splice((2 + n) * 3, 0, 0, 1, -0.12); for (let i = 1; i < 2 * n + 3; i++) ix.push(0, i, i === 2 * n + 2 ? 1 : i + 1); return shape(p, ix); }, // folded along its midrib and curled at the tip
   bloom: () => { const p = [], ix = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, at = (r, w, y) => p.push(cos(a) * r - sin(a) * w, y, sin(a) * r + cos(a) * w), o = i * 4; at(0, 0, 0); at(0.36, 0.2, 0.24); at(0.36, -0.2, 0.24); at(0.5, 0, 0.2); ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } return shape(p, ix); }, // five petals, open upwards
   plume: () => new THREE.LatheGeometry([[0, -0.5], [0.42, -0.22], [0.34, 0.15], [0, 0.5]].map(p => new THREE.Vector2(...p)), 5),
   pad: () => new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2),
   blade: () => shape([-0.5, 0, 0, 0.5, 0, 0, -0.42, 0.42, 0.06, 0.42, 0.42, 0.06, -0.28, 0.78, 0.24, 0.28, 0.78, 0.24, 0, 1, 0.52], [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6]),
-  grass: () => shape([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0.3], [0, 1, 2]),
+  grass: low => (low ? shape([-0.5, 0, 0, 0.5, 0, 0, 0, 1, 0.3], [0, 1, 2]) : shape([-0.5, 0, 0, 0.5, 0, 0, -0.36, 0.55, 0.5, 0.36, 0.55, 0.5, 0, 0.92, 2.2], [0, 1, 2, 2, 1, 3, 2, 3, 4])),
   bead: () => new THREE.IcosahedronGeometry(0.5, 1),
   core: () => new THREE.IcosahedronGeometry(0.5, 3),
   clod: () => new THREE.IcosahedronGeometry(0.5, 0),
@@ -198,15 +207,15 @@ const GEO = {
 // ---------------------------------------------------------------- the garden, piece by piece
 const COLOUR = {
   sandstone: ['#c7b08c', '#bfa684', '#d2bf9d', '#b59d7f', '#c9b9a0', '#ad9a83'], porcelain: ['#a3a7a6', '#9b9f9f', '#abaeac'], brick: ['#96503a', '#7f4232', '#a65f45', '#8a4b3b', '#6f3c31'],
-  house: ['#a0634a', '#985a43', '#a86e53', '#8f5441', '#a4684f', '#875041'], cedar: ['#b07a4c', '#a26d42', '#bd8a5a', '#97643d'], oak: ['#a98a62', '#9b7d57', '#b39670'], deck: ['#9c7c5a', '#8f7050', '#a88866'],
+  house: ['#ab6549', '#a05b41', '#b57555', '#96543c', '#ad6b4b', '#8b4e39'], cedar: ['#b07a4c', '#a26d42', '#bd8a5a', '#97643d'], oak: ['#a98a62', '#9b7d57', '#b39670'], deck: ['#9c7c5a', '#8f7050', '#a88866'],
 };
 const inRect = (x, z, [a, b, c, d], m = 0) => x > a - m && x < b + m && z > c - m && z < d + m;
 
 export function paving(b, style, [x0, x1, z0, z1], y, t0, t1, rnd, falls = false) {      // courses go from the house outwards, the picture of a hand laying row after row
   const lay = (a0, a1, c0, c1) => {
     a0 = max(a0, x0); a1 = min(a1, x1); c0 = max(c0, z0); c1 = min(c1, z1); if (a1 - a0 < 0.035 || c1 - c0 < 0.035) return;
-    const order = ((a0 - x0) + (c0 - z0) / (z1 - z0) * 0.6) / (x1 - x0 + 0.6), j = { brick: 0.004, porcelain: 0.005, sandstone: 0.008 }[style], th = { brick: 0.05, porcelain: 0.02, sandstone: 0.03 }[style];
-    b.block([(a0 + a1) / 2, y + (falls ? top((a0 + a1) / 2) : 0) - th / 2 + (rnd() - 0.5) * 0.002, (c0 + c1) / 2], [a1 - a0 - j, th, c1 - c0 - j], COLOUR[style], built(t0 > 2.5 || order < 0.68 ? mix(t0, t1, order) : 3.03 + (order - 0.68) * 0.4, 0.10, 2.9), { order, rz: falls ? TILT : 0, vary: style === 'porcelain' ? 0.03 : 0.07 });
+    const order = ((a0 - x0) + (c0 - z0) / (z1 - z0) * 0.6) / (x1 - x0 + 0.6), j = { brick: 0.004, porcelain: 0.005, sandstone: 0.011 }[style], th = { brick: 0.05, porcelain: 0.02, sandstone: 0.03 }[style];
+    b.block([(a0 + a1) / 2, y + (falls ? top((a0 + a1) / 2) : 0) - th / 2 + (rnd() - 0.5) * (style === 'sandstone' ? 0.005 : 0.002), (c0 + c1) / 2], [a1 - a0 - j, th, c1 - c0 - j], COLOUR[style], built(t0 > 2.5 || order < 0.68 ? mix(t0, t1, order) : 3.03 + (order - 0.68) * 0.4, 0.10, 2.9), { order, rz: (falls ? TILT : 0) + (style === 'sandstone' ? (rnd() - 0.5) * 0.005 : 0), ry: style === 'sandstone' ? (rnd() - 0.5) * 0.007 : 0, vary: style === 'porcelain' ? 0.03 : 0.07 });
   };
   if (style === 'brick') {                            // herringbone, 200 x 100
     const w = 0.1; for (let i = -90; i < 90; i++) for (let j = -90; j < 90; j++) { const k = ((i - j) % 4 + 4) % 4, x = x0 + i * w, z = z0 + j * w; if (k === 0) lay(x, x + 2 * w, z, z + w); if (k === 3) lay(x, x + w, z, z + 2 * w); }
@@ -225,7 +234,7 @@ function bricks(b, along, at, out, from, to, y0, y1, colour, time, holes = [], p
   for (let r = 0; r < n; r++) for (let a = from - (r % 2) * L / 2; a < to - 0.01; a += L) {
     let parts = [[max(a, from), min(a + L, to)]]; const y = y0 + (r + 0.5) * (y1 - y0) / n;
     for (const [h0, h1, k0, k1] of holes) if (y > k0 && y < k1) parts = parts.flatMap(([p, q]) => [[p, min(q, h0)], [max(p, h1), q]]).filter(([p, q]) => q > p);
-    for (const [p, q] of parts) if (q - p > 0.03) { const m = (p + q) / 2, l = q - p - 0.010, h = (y1 - y0) / n - 0.010, T = time(r / n, (m - from) / (to - from)); b.block(along === 'z' ? [at - out * th / 2, y, m] : [m, y, at - out * th / 2], along === 'z' ? [th, h, l] : [l, h, th], colour, T, { vary: 0.12 }); }
+    for (const [p, q] of parts) if (q - p > 0.03) { const m = (p + q) / 2, l = q - p, h = (y1 - y0) / n, /* half a mortar joint all round, drawn by the shader */ T = time(r / n, (m - from) / (to - from)); b.block(along === 'z' ? [at - out * th / 2, y, m] : [m, y, at - out * th / 2], along === 'z' ? [th, h, l] : [l, h, th], colour, T, { vary: 0.10 }); }
   }
 }
 
@@ -248,7 +257,7 @@ function layoutOf(layout) {                          // where lawn, beds and ste
 
 // ---------------------------------------------------------------- plants
 const PAL = {
-  cottage: { green: ['#4f7a35', '#5d8a3f', '#3f6a33', '#6a9147'], flower: ['#7a5bb0', '#b7527f', '#e9e4ee', '#6a6fc2', '#d98fae'], grass: ['#a7a45a', '#8fa050', '#c2b06a'], tree: ['#6d9a3e', '#7da84a', '#5c8a38'] },
+  cottage: { stem: ['#7f8d6c', '#72835e', '#8b9779', '#5d7a48'], green: ['#4f7a35', '#5d8a3f', '#3f6a33', '#6a9147'], flower: ['#7a5bb0', '#b7527f', '#e9e4ee', '#6a6fc2', '#d98fae'], grass: ['#a7a45a', '#8fa050', '#c2b06a'], tree: ['#6d9a3e', '#7da84a', '#5c8a38'] },
   green: { green: ['#2f5c33', '#3b6b38', '#4a7a3c', '#28502f'], flower: ['#eef0e6', '#dfe8c8', '#f4f4ee'], grass: ['#6f9a48', '#87ab55', '#5d8a42'], tree: ['#4f8238', '#5f9242', '#447434'] },
   dry: { green: ['#7e8f68', '#93a17c', '#6c8058', '#a0a886'], flower: ['#d9b23c', '#6f78bd', '#8a5fa8', '#e3d9b0'], grass: ['#cdb678', '#d8c48a', '#b89f60', '#c7a963'], tree: ['#879a6c', '#97a87c', '#76895e'] },
 };
@@ -259,11 +268,11 @@ class Planter {
     this.cores.leaf([mid[0], mid[1], mid[2]], [0, 1, 0], rx * 1.66, ry * 1.66, core, T, mid, root, { d: rz * 1.66, roll: 0 });
     n = floor(n * this.dense); const rnd = this.rnd;
     for (let i = 0; i < n; i++) { const u = 1 - 2 * (i + 0.5) / n, a = i * 2.39996 + rnd(), s = sqrt(1 - u * u), d = [s * cos(a), u, s * sin(a)], k = 0.78 + rnd() * 0.24;
-      this.leaves.leaf([mid[0] + d[0] * rx * k, mid[1] + d[1] * ry * k, mid[2] + d[2] * rz * k], [d[0] + (rnd() - 0.5) * 1.5, d[1] + rnd() * 0.9, d[2] + (rnd() - 0.5) * 1.5], w * (0.7 + rnd() * 0.6), l * (0.7 + rnd() * 0.6), col, T, mid, root); }
+      this.leaves.leaf([mid[0] + d[0] * rx * k, mid[1] + d[1] * ry * k, mid[2] + d[2] * rz * k], [d[0] * 0.55 + (rnd() - 0.5) * 1.7, d[1] * 0.55 + rnd() * 1.1 - 0.3, d[2] * 0.55 + (rnd() - 0.5) * 1.7], w * (0.65 + rnd() * 0.7), l * (0.65 + rnd() * 0.7), col, T, mid, root, { face: [d[0], d[1] + 0.45, d[2]], loose: 1.3 }); }
   }
-  ball(x, y, z, r, col = this.pal.green, T = this.T(x)) { this.cloud([x, y + r * 0.92, z], [r, r, r], 2300 * r * r + 160, 0.035, 0.055, col, T, [x, y, z]); }
+  ball(x, y, z, r, col = this.pal.green, T = this.T(x)) { this.cloud([x, y + r * 0.92, z], [r, r, r], 5200 * r * r + 260, 0.026, 0.036, col, T, [x, y, z]); }
   mound(x, y, z, r, h, flower, T = this.T(x)) {
-    const g = this.pal.green[floor(this.rnd() * this.pal.green.length)]; this.cloud([x, y + h * 0.42, z], [r, h * 0.55, r], 900 * r + 60, 0.045, 0.085, [g, g, this.pal.green[0]], T, [x, y, z]);
+    const g = this.pal.green[floor(this.rnd() * this.pal.green.length)]; this.cloud([x, y + h * 0.42, z], [r, h * 0.55, r], 1000 * r + 70, 0.044, 0.080, [g, g, this.pal.green[0]], T, [x, y, z]);
     if (flower) for (let i = 0, n = 90 * r + 12; i < n; i++) { const a = this.rnd() * TAU, q = sqrt(this.rnd()), s = 0.028 + this.rnd() * 0.03; this.blooms.leaf([x + cos(a) * q * r, y + h * (0.47 + 0.58 * sqrt(1 - q * q * 0.9)), z + sin(a) * q * r], [cos(a) * q, 0.9, sin(a) * q], s * 1.35, s * 0.9, flower, T, [x, y, z], [x, y, z]); }
   }
   tuft(x, y, z, h, col = this.pal.grass, plume = true, T = this.T(x)) {
@@ -272,9 +281,9 @@ class Planter {
     if (plume) for (let i = 0; i < 12; i++) { const a = this.rnd() * TAU, t = 0.1 + this.rnd() * 0.28, d = V(cos(a) * t, 1, sin(a) * t).normalize(), l = h * (0.95 + this.rnd() * 0.3); this.sticks.leaf([x, y, z], d.toArray(), 0.006, l, '#b9a467', T, mid, [x, y, z]); this.plumes.leaf([x + d.x * l * 0.86, y + d.y * l * 0.86, z + d.z * l * 0.86], d.toArray(), 0.028, h * 0.32, '#d3bd86', T, mid, [x, y, z]); }
   }
   spires(x, y, z, r, h, flower, T = this.T(x)) {
-    this.cloud([x, y + h * 0.18, z], [r, h * 0.26, r], 260 * r + 40, 0.03, 0.09, this.pal.green, T, [x, y, z]);
+    this.cloud([x, y + h * 0.18, z], [r, h * 0.26, r], 520 * r + 60, 0.018, 0.085, this.pal.stem ?? this.pal.green, T, [x, y, z]);
     for (let i = 0, n = floor(70 * r + 5); i < n; i++) { const a = this.rnd() * TAU, q = sqrt(this.rnd()) * r, X = x + cos(a) * q, Z = z + sin(a) * q, l = h * (0.72 + this.rnd() * 0.34), dx = cos(a) * q * 0.5, dz = sin(a) * q * 0.5; this.sticks.leaf([X, y, Z], [dx, l, dz], 0.007, l, '#61783f', T, [x, y, z], [x, y, z]);
-      for (let j = 0; j < 17; j++) { const t = 0.46 + j / 17 * 0.54, s = 0.040 * (1.3 - t * 0.8), b = j * 2.4, u = 0.013 * (1.5 - t); this.blooms.leaf([X + dx * t + cos(b) * u, y + l * t, Z + dz * t + sin(b) * u], [cos(b), 0.35, sin(b)], s, s * 0.9, flower, T, [x, y, z], [x, y, z]); } }
+      for (let j = 0; j < 20; j++) { const t = 0.46 + j / 20 * 0.54, s = 0.033 * (1.3 - t * 0.8), b = j * 2.4, u = 0.013 * (1.5 - t); this.blooms.leaf([X + dx * t + cos(b) * u, y + l * t, Z + dz * t + sin(b) * u], [cos(b), 0.35, sin(b)], s, s * 0.9, flower, T, [x, y, z], [x, y, z]); } }
   }
   globes(x, y, z, h, flower, T = this.T(x)) {        // alliums
     for (let i = 0; i < 6; i++) { const a = this.rnd() * TAU, q = this.rnd() * 0.24, X = x + cos(a) * q, Z = z + sin(a) * q, l = h * (0.75 + this.rnd() * 0.35), s = 0.05 + this.rnd() * 0.018; this.sticks.leaf([X, y, Z], [0, 1, 0], 0.009, l, '#6f8a4a', T, [x, y, z], [x, y, z]);
@@ -282,28 +291,36 @@ class Planter {
   }
   fern(x, y, z, r, col = this.pal.green, T = this.T(x)) {
     for (let i = 0; i < 13; i++) { const a = i / 13 * TAU + this.rnd() * 0.4, up = 0.7 + this.rnd() * 0.7, l = r * (0.8 + this.rnd() * 0.4), c = col[floor(this.rnd() * col.length)];
-      for (let j = 1; j < 11; j++) { const t = j / 11, px = x + cos(a) * l * t, pz = z + sin(a) * l * t, py = y + up * l * (t - t * t * 0.72), w = l * 0.30 * sin(PI * (0.15 + t * 0.82)); for (const s of [-1, 1]) this.leaves.leaf([px, py, pz], [-sin(a) * s + cos(a) * 0.6, 0.12, cos(a) * s + sin(a) * 0.6], l * 0.10, w, c, T, [x, y - r * 0.4, z], [x, y, z]); } }
+      for (let j = 1; j < 11; j++) { const t = j / 11, px = x + cos(a) * l * t, pz = z + sin(a) * l * t, py = y + up * l * (t - t * t * 0.72), w = l * 0.30 * sin(PI * (0.15 + t * 0.82)); for (const s of [-1, 1]) this.leaves.leaf([px, py, pz], [-sin(a) * s + cos(a) * 0.6, 0.12, cos(a) * s + sin(a) * 0.6], l * 0.10, w, c, T, [x, y - r * 0.4, z], [x, y, z], { face: [0, 1, 0], loose: 0.6 }); } }
   }
   tree(x, y, z, h, r, col = this.pal.tree, T = this.T(x), stems = 3, bark = '#cfc8ba') {
     this.marks.push([x, z, r]); const root = [x, y, z], rnd = this.rnd, limb = (p, d, l, w, dep) => {
       let q = p.clone(), v = d.clone(); for (let i = 0; i < 3; i++) { const s = l / 3, e = q.clone().addScaledVector(v, s); this.sticks.leaf(q.toArray(), v.toArray(), w * (1 - i * 0.18), s * 1.03, bark, T, [q.x - 0.1, q.y, q.z], root, { vary: 0.12 }); q = e; v.add(V((rnd() - 0.5) * 0.28, 0.10, (rnd() - 0.5) * 0.28)).normalize(); if (dep < 2 && i > 0) for (let k = 0; k < 2; k++) { const a = rnd() * TAU; limb(q, V(cos(a) * 0.85, 0.75, sin(a) * 0.85).normalize(), l * 0.5, w * 0.5, dep + 1); } }
       if (dep) tips.push(q); }, tips = [];
     for (let i = 0; i < stems; i++) { const a = i / stems * TAU + 0.5, t = stems > 1 ? 0.20 : 0.02; limb(V(x + cos(a) * 0.05 * stems / 3, y, z + sin(a) * 0.05 * stems / 3), V(cos(a) * t, 1, sin(a) * t).normalize(), h * 0.68, stems > 1 ? 0.062 : 0.09, 0); }
-    const mid = [x, y + h * 0.56, z], n = floor(5200 * this.dense), g = k => (rnd() + rnd() + rnd() - 1.5) * r * k;
-    for (let i = 0; i < n; i++) { const q = tips[i % tips.length]; this.leaves.leaf([q.x + g(0.36), q.y + g(0.26), q.z + g(0.36)], [(rnd() - 0.5) * 2, -0.3 + rnd() * 0.8, (rnd() - 0.5) * 2], 0.048, 0.078, col, T, mid, root); }
+    const mid = [x, y + h * 0.56, z], per = 8, n = floor(4600 * max(0.7, this.dense) / per); // thin twigs round every tip, the leaves sit along them, loose enough for the sun to come through (tested: 42% of it)
+    for (let i = 0; i < n; i++) { const q = tips[i % tips.length], a = rnd() * TAU, d = V(cos(a), rnd() * 1.7 - 0.75, sin(a)).normalize(), l = r * (0.22 + 0.40 * rnd()); this.sticks.leaf(q.toArray(), d.toArray(), 0.004, l * 0.82, '#86735c', T, mid, root);
+      for (let j = 0; j < per; j++) { const t = 0.10 + 0.95 * j / per, b = j * 2.4 + i, droop = 0.10 * t * t; this.leaves.leaf([q.x + d.x * l * t, q.y + d.y * l * t - droop, q.z + d.z * l * t], [d.x * 0.5 + cos(b) * 0.9, d.y * 0.4 - 0.45 + 0.5 * rnd(), d.z * 0.5 + sin(b) * 0.9], 0.044, 0.062, col, T, mid, root, { face: [rnd() - 0.5, 1, rnd() - 0.5], loose: 1.4 }); } }
   }
   hedge([x0, x1, z0, z1], y, h, col = this.pal.green) {
     const l = z1 - z0, k = Math.round(l / 0.5);
     for (let i = 0; i < k; i++) { const a = z0 + i * l / k, b = a + l / k, cx = (x0 + x1) / 2, cz = (a + b) / 2, T = this.T(5 + i / k), root = [cx, y, cz], c = [cx, y + h * 0.45, cz];
-      this.hearts.block([cx, y + h * 0.48, cz], [x1 - x0 - 0.06, h * 0.93, b - a + 0.0], '#1d3319', T, { order: ((cx * 7.3 + cz * 3.1) % 1 + 1) % 1 });
-      for (let j = 0, n = floor(620 * this.dense); j < n; j++) { const f = this.rnd() * 3, u = this.rnd(), v = this.rnd(); let p, d; if (f < 1.15) { p = [mix(x0, x1, u), y + h, mix(a, b, v)]; d = [0, 1, 0]; } else if (f < 2.4) { const s = this.rnd() < 0.5; p = [s ? x0 : x1, y + h * u, mix(a, b, v)]; d = [s ? -1 : 1, 0.2, 0]; } else { const s = this.rnd() < 0.5; if (s ? i : i < k - 1) continue; p = [mix(x0, x1, v), y + h * u, s ? z0 : z1]; d = [0, 0.2, s ? -1 : 1]; }
-        this.leaves.leaf(p, [d[0] + (this.rnd() - 0.5) * 1.3, d[1] + (this.rnd() - 0.2), d[2] + (this.rnd() - 0.5) * 1.3], 0.032, 0.05, col, T, [p[0] - d[0] * 0.4, p[1] - d[1] * 0.4 - 0.1, p[2] - d[2] * 0.4], root); } }
+      this.hearts.block([cx, y + h * 0.48, cz], [x1 - x0 - 0.09, h * 0.90, b - a + 0.0], '#1d3319', T, { order: ((cx * 7.3 + cz * 3.1) % 1 + 1) % 1 });
+      for (let j = 0, n = floor(1350 * this.dense); j < n; j++) { const f = this.rnd() * 3, u = this.rnd(), v = this.rnd(); let p, d; if (f < 1.15) { p = [mix(x0, x1, u), y + h, mix(a, b, v)]; d = [0, 1, 0]; } else if (f < 2.4) { const s = this.rnd() < 0.5; p = [s ? x0 : x1, y + h * u, mix(a, b, v)]; d = [s ? -1 : 1, 0.2, 0]; } else { const s = this.rnd() < 0.5; if (s ? i : i < k - 1) continue; p = [mix(x0, x1, v), y + h * u, s ? z0 : z1]; d = [0, 0.2, s ? -1 : 1]; }
+        const w = 0.035 * noise2(p[2] * 5 + p[1] * 3, p[0] * 5 + p[1] * 6) - 0.025 + 0.02 * this.rnd() - 0.03 * smooth(h - 0.06, h, p[1] - y) * (1 - d[1] * (1 - 2 * abs(u - 0.5)) ** 0.3); // clipped by hand: never quite flat, the edges rounded
+        p = p.map((q, i) => q + (i === 1 && d[1] < 1 ? 0 : d[i] * w)); this.leaves.leaf(p, [d[0] * 0.5 + (this.rnd() - 0.5) * 1.6, d[1] * 0.5 + this.rnd() * 1.1 - 0.3, d[2] * 0.5 + (this.rnd() - 0.5) * 1.6], 0.026 * (0.7 + 0.6 * this.rnd()), 0.038 * (0.7 + 0.6 * this.rnd()), col, T, [p[0] - d[0] * 0.4, p[1] - d[1] * 0.4 - 0.1, p[2] - d[2] * 0.4], root, { face: [d[0], d[1] + 0.35, d[2]], loose: 1.3 }); } }
+  }
+  cover([a, b, c, d], y, ok, per = 34) {              // between the plants: small rosettes and old leaves on the soil, so no bed lies bare
+    const rnd = this.rnd, green = [...this.pal.green, '#5a6b3c', '#6f7b46'];
+    for (let i = 0, n = floor((b - a) * (d - c) * per * this.dense); i < n; i++) { const x = mix(a, b, rnd()), z = mix(c, d, rnd()); if (!ok(x, z, 0.035)) continue; const T = this.T(x), g = green[floor(rnd() * green.length)], k = 5 + floor(rnd() * 4), s = 0.55 + rnd() * 0.85, root = [x, y, z];
+      for (let j = 0; j < k; j++) { const q = j / k * TAU + rnd(); this.leaves.leaf([x + cos(q) * 0.008, y, z + sin(q) * 0.008], [cos(q), 0.30 + rnd() * 0.6, sin(q)], 0.034 * s, 0.066 * s, g, T, [x, y - 0.12, z], root, { face: [-cos(q) * 0.3, 1, -sin(q) * 0.3], loose: 0.6 }); }
+      for (let j = 0; j < 2; j++) this.leaves.leaf([x + (rnd() - 0.5) * 0.2, y + 0.006, z + (rnd() - 0.5) * 0.2], [rnd() - 0.5, 0.05, rnd() - 0.5], 0.022, 0.034, ['#6b4a2e', '#80623e', '#4a3524'], T, [x, y - 0.3, z], root, { face: [0, 1, 0], loose: 0.4 }); }
   }
   fill(area, y, ok, count, tall, kinds, pal) {       // a bed: big ones first, then smaller ones between them
     const put = [], [a, b, c, d] = area, rnd = this.rnd, fl = pal.flower;
     for (let i = 0; i < count * 14 && put.length < count; i++) {
       const x = mix(a, b, rnd()), z = mix(c, d, rnd()), kind = kinds[put.length % kinds.length], back = tall(x, z), r = kind === 'ball' ? 0.17 + back * 0.17 : 0.15 + back * 0.13 + rnd() * 0.05;
-      if (!ok(x, z, r * 0.75) || put.some(q => hypot(q[0] - x, q[1] - z) < (q[2] + r) * 0.70)) continue; put.push([x, z, r]); this.marks.push([x, z, r]); const f = fl[floor(rnd() * fl.length)];
+      if (!ok(x, z, r * 0.75) || put.some(q => hypot(q[0] - x, q[1] - z) < (q[2] + r) * 0.58)) continue; put.push([x, z, r]); this.marks.push([x, z, r]); const f = fl[floor(rnd() * fl.length)];
       if (kind === 'ball') this.ball(x, y, z, r); if (kind === 'mound') this.mound(x, y, z, r, 0.22 + back * 0.30, rnd() < 0.75 && f); if (kind === 'tuft') this.tuft(x, y, z, 0.36 + back * 0.55); if (kind === 'low') this.tuft(x, y, z, 0.26 + back * 0.16, pal.green, false);
       if (kind === 'spires') this.spires(x, y, z, r, 0.38 + back * 0.55, f); if (kind === 'globes') { this.mound(x, y, z, r, 0.2, null); this.globes(x, y, z, 0.6 + back * 0.4, '#8558b0'); } if (kind === 'fern') this.fern(x, y, z, r * 1.7);
     }
@@ -335,6 +352,8 @@ const REST = 8.3e6, MOVE = 1.8e6, HAND = [3.2e6, 0.63e6]; // the most pixels in 
 const FURTHEST = -0.5, NEAREST = 2.2, // explore mode: out to 60% of the opening size, in to 2.2 m from the thing looked at
   rested = () => ({ yaw: 0, pitch: 0, zoom: 0, x: 0, y: 0, z: 0 });
 const DAY = { sun: rgb('#fff0d8'), power: 4.1, sky: rgb('#cfdff0'), earth: rgb('#7d7052'), fill: 0.80, env: 0.34, back: 1.7, haze: [0.46, 0.53, 0.60, 0.09] }, DUSK = { sun: rgb('#6f93d6'), power: 1.15, sky: rgb('#6f8fc4'), earth: rgb('#2c3440'), fill: 1.55, env: 0.26, back: 0.25, haze: [0.02, 0.05, 0.13, 0.28] };
+// The picture at rest (#settle): how many drawings it is made of on a computer and on a phone, the light of the whole sky on open ground, how wide the sun's edge is, and what is left of the lights that stand in for the sky while things move
+const CALM = { n: [64, 40], sky: 1.15, wide: 0.0047, fill: 0.35, env: 0.60, back: 0.42, cast: 0.28 };
 const HIGH = [-4.6, 11, -6.4], EVENING = [-10, 6.5, -6.5];                 // where the sun stands by day, and as it goes down
 
 const MEAN = { wood: [0.201, 0.128, 0.077], stone: [0.739, 0.601, 0.412], gravel: [0.282, 0.273, 0.193], turf: [0.060, 0.109, 0.023], soil: [0.098, 0.052, 0.021], clay: [0.311, 0.183, 0.084], cut: [0.151, 0.076, 0.024], tired: [0.332, 0.308, 0.111] }; // the average colour of each surface, so that a tint stays the tint
@@ -342,7 +361,7 @@ const pause = () => globalThis.scheduler?.yield?.() ?? new Promise(ok => setTime
 
 export class Garden {
   #c; #r; #scene; #cam; #u; #p = 0; #choice = { ...FIRST }; #place = [0, 0, 1]; #fixed = null; #glide = null; #raf = 0; #off = []; #dead = false; #seen = true; #dirty = true; #moved = false; #stale = true; #last = 0; #slow = 0;
-  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #up = false; #shown = false; #soft = false; #rest = 0; #told = 0; #was = 0; #slack = 0; #heavy = 0;
+  #lay = null; #ease = 1; #low; #still; #parts; #mats; #lamps = []; #up = false; #shown = false; #soft = false; #rest = 0; #told = 0; #pass = -1; #fine = false; #size = ''; #at = ''; #jit = [0, 0]; #t0 = 0; #weary = 0; #px = 1; #was = 0; #slack = 0; #heavy = 0;
   // the visitor's hand on top of the chapter's camera: #want is where it asks to be, #hand follows softly. zoom is a logarithm. x y z: in parts of the stage's height on the page, in metres in explore mode
   #free = false; #hand = rested(); #want = rested(); #back = false; #letGo = 0; #touch = new Map(); #pan = false; #now = null; #whence = null;
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -354,45 +373,60 @@ export class Garden {
     const r = this.#r = new THREE.WebGLRenderer({ canvas: this.#c, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setPixelRatio(1); r.setClearColor(0, 0); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.#scene = new THREE.Scene(); this.#cam = new THREE.PerspectiveCamera(FOV, 1, 1, 100);
-    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] }, uFlat: { value: 1 }, uRays: { value: this.#low ? 4 : 8 }, uHaze: { value: new THREE.Vector4() }, uFar: { value: 33 }, tTop: { value: null } };
+    this.#u = { uP: { value: 0 }, uDusk: { value: 0 }, uOn: { value: 0 }, uPV: { value: new THREE.Matrix4() }, uWay: { value: V(1, 0, 3.2) }, uLit: { value: 0 }, uLampAt: { value: [] }, uLampCol: { value: [] }, uFlat: { value: 1 }, uRays: { value: this.#low ? 4 : 8 }, uHaze: { value: new THREE.Vector4() }, uFar: { value: 33 }, tTop: { value: null }, uRest: { value: 0 } };
     this.#overhead();
     // Nothing is drawn before every shader it needs is ready: a draw that meets an unfinished one stops the page until the driver is done. Shaders do not depend on what is in the pictures, so they are made while those are on the way
     const pictures = this.#pictures(FIRST_SEEN); pictures.catch(() => {}); this.skyPic = await this.#picture('sky.jpg', true); if (this.#dead) return; this.#tell(); this.#lights(); this.#materials(); const wait = [];
     await this.#bits(this.#base()); if (this.#dead) return; this.#tell(); await this.#shaders(this.#still, wait);
     for (let built; built !== this.#choice;) { built = this.#choice; await this.#bits(this.#build()); if (this.#dead) return; } // a choice made meanwhile counts
-    this.#tell(); await this.#shaders(this.#parts, wait); await Promise.all([pictures, ...wait]); if (this.#dead) return; this.#tell();
+    this.#tell(); await this.#shaders(this.#parts, wait); await Promise.all([pictures, ...wait]); await this.#made(this.asked, pause); if (this.#dead) return; this.#tell();
     this.#shoot(0, 64, 40, 1, [0, 0, 1]); const gl = r.getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); // drawn once in advance: the driver finishes its own part of the shaders here, unseen
     do await new Promise(ok => setTimeout(ok, 8)); while (!this.#dead && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED);
-    if (this.#dead) return; this.loading?.(1); this.#stale = this.#up = true; this.#listen(); this.#ask(); this.extra = this.#later().catch(e => console.warn('Some surfaces stay plain.', e));
+    if (this.#dead) return; this.loading?.(1); this.#stale = this.#up = true; this.#listen(); this.#ask(); this.extra = this.#later().catch(e => console.warn('Some surfaces stay plain.', e)); this.calm = this.extra.then(() => this.#polish()).catch(e => console.warn('The picture at rest stays as it moves.', e));
   }
   #tell() { this.loading?.(++this.#told / 17); }      // how far the start is, for the page's line: the 12 first pictures and 4 steps of the building, the last one is `ready`
   // runs a job that stops at every `yield`, and lets the page breathe about once a frame
   async #bits(job) { for (let t = performance.now(); !job.next().done;) if (performance.now() - t > 10) { await pause(); if (this.#dead) return; t = performance.now(); } }
   // asks for the shaders of everything in `group`, those of the shadows too, a few at a time. wait: the promises that they are ready
-  async #shaders(group, wait, all = false) {
-    const r = this.#r, dummy = this.dummy ??= new THREE.WebGLRenderTarget(1, 1), seen = this.asked ??= new Set(), list = []; group.traverse(m => m.material && list.push(m));
-    for (const m of list) for (const shade of [false, true]) {
-      const own = m.material, mat = shade ? m.castShadow && m.customDepthMaterial : own; if (!mat || seen.has(mat) || !all && (m === this.halos || this.plan?.includes(m))) continue; seen.add(mat);
-      if (shade) { mat.side = FLIP[own.side]; m.material = mat; r.setRenderTarget(dummy); } wait.push(r.compileAsync(m, this.#cam, this.#scene)); if (shade) { m.material = own; r.setRenderTarget(null); }
-      await pause(); if (this.#dead) return;
+  async #shaders(group, wait, all = false, into = null) {  // into: for drawing into this and not on the page, which takes other shaders
+    const r = this.#r, dummy = this.dummy ??= new THREE.WebGLRenderTarget(1, 1), seen = into ? this.askedTo ??= new Map() : this.asked ??= new Map(), list = []; group.traverse(m => m.material && list.push(m));
+    for (const m of list) for (const shade of into ? [false] : [false, true]) {
+      const own = m.material, mat = shade ? m.castShadow && m.customDepthMaterial : own, key = mat && [mat.uuid, !!m.isInstancedMesh, !!m.instanceColor].join(); if (!mat || seen.has(key) || !all && (m === this.halos || this.plan?.includes(m))) continue; seen.set(key, mat); // one material takes another shader on many pieces than on one
+      if (shade) { mat.side = FLIP[own.side]; m.material = mat; } r.setRenderTarget(shade ? dummy : into); wait.push(r.compileAsync(m, this.#cam, this.#scene)); if (shade) m.material = own; r.setRenderTarget(null);
+      await (into ? this.#lull() : pause()); if (this.#dead) return;
     }
   }
+  // compileAsync looks at the shader a material uses now, and a live picture in between puts another one there, so it can say yes too early: ask every shader itself.
+  // The first question to a new shader stops the page for a moment: one at a time, each after a `gap`, not forty in one picture
+  async #made(seen, gap) { for (const m of new Set(seen.values())) for (const q of [...this.#r.properties.get(m).programs?.values() ?? []]) { while (!this.#dead && !q.isReady()) await new Promise(ok => setTimeout(ok, 30)); await gap(); if (this.#dead) return; q.getUniforms(); } }
   // what the opening does not need, fetched while nobody waits for it: the old lawn and the clay under it, the shaders of the plan, the lamps' glow and the other paving
   async #later() {
     const wait = [], slabs = this.slabs, own = slabs.material; for (const m of Object.values(this.#mats.pave)) { slabs.material = m; const q = this.#shaders(slabs, wait); slabs.material = own; await q; }
-    await this.#shaders(this.#scene, wait, true); await Promise.all(wait);
+    await this.#shaders(this.#scene, wait, true); await Promise.all(wait); await this.#made(this.asked, () => (this.behind ? pause() : idle())); if (this.#dead) return;
     for (const p of [0.9, 5.9]) { await idle(); if (this.#dead) return; const was = this.#p; this.#p = p; this.#stale = true; this.#shoot(0, 64, 40, 1, [0, 0, 1]); this.#p = was; this.#stale = true; this.draw(); } // drawn over at once, so nobody sees it
-    await this.#pictures(Object.keys(MEAN).filter(k => !FIRST_SEEN.includes(k)));
+    await this.#pictures(Object.keys(MEAN).filter(k => !FIRST_SEEN.includes(k))); const t = await this.#picture('leaf.webp', true); if (this.#dead) return; this.#r.initTexture(t); this.skin.value.dispose(); this.skin.value = t; this.#moved = true; this.#ask();
+  }
+  // the shaders of the picture at rest, after everything else and one drawing in advance, as small as a stamp
+  async #lull() { if (this.behind) return pause(); let y = scrollY, at = 0; do { await new Promise(ok => setTimeout(ok, 30)); if (scrollY !== y) { y = scrollY; at = performance.now(); } } while (!this.#dead && performance.now() - Math.max(this.#last, at) < 300); await idle(); } // until nothing has moved for a moment, the page below the garden included. behind: the page's loading screen is still up, so there is nothing to disturb
+  async #polish() {
+    const r = this.#r, gl = r.getContext(); if (this.#dead || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return;
+    const to = this.#film(64, 40).one, wait = [], slabs = this.slabs, own = slabs.material; for (const m of Object.values(this.#mats.pave)) { slabs.material = m; const q = this.#shaders(slabs, wait, false, to); slabs.material = own; await q; if (this.#dead) return; }
+    await this.#shaders(this.#scene, wait, true, to);
+    for (const [k, into] of [['add', this.film.sum], ['show', null]]) { const q = this.#pane(k); r.setRenderTarget(into); wait.push(r.compileAsync(q, this.#cam)); r.setRenderTarget(null); this.askedTo.set(k, q.material); await this.#lull(); if (this.#dead) return; } await Promise.all(wait);
+    await this.#made(this.askedTo, () => this.#lull()); if (this.#dead) return;
+    for (const p of [0, 0.9, 2, 3, 4, 5.9, 7]) { await this.#lull(); if (this.#dead) return; const was = this.#p; this.#p = p; this.#expose(0, 64, 40, 1, [0, 0, 1]); this.#p = was; } // what a chapter shows is drawn once now, so the first rest there does not stop the scrolling
+    await this.#lull(); if (this.#dead) return; this.#print(1); this.#wipe(); this.#stale = this.#fine = this.#moved = true; this.draw(); this.#ask(); // the last shader, the one that fades it in; the live picture goes over it at once
   }
 
   // photographed surfaces, tex/ (README: credits). Until one is there its average colour stands in. tex/far is as fine as the whole garden in the picture can show, tex/small the same on a phone; tex/ is for a visitor who comes near
   async #pictures(names, near) {
-    this.tex ??= Object.fromEntries(Object.entries(MEAN).map(([k, m]) => { const plain = (v, space) => { const t = new THREE.DataTexture(new Uint8Array([...v, 255]), 1, 1); t.colorSpace = space; t.needsUpdate = true; return { value: t }; }; return [k, { tC: plain(tint.setRGB(...m).convertLinearToSRGB().toArray().map(x => x * 255), THREE.SRGBColorSpace), tN: plain([128, 128, 255], ''), tMean: { value: V(...m) } }]; }));
+    this.tex ??= Object.fromEntries(Object.entries(MEAN).map(([k, m]) => { const plain = (v, space) => ({ value: this.#plain(v, space) }); return [k, { tC: plain(tint.setRGB(...m).convertLinearToSRGB().toArray().map(x => x * 255), THREE.SRGBColorSpace), tN: plain([128, 128, 255], ''), tMean: { value: V(...m) } }]; }));
     await Promise.all(names.flatMap(k => ['tC', 'tN'].map(async slot => {
       const t = await this.#picture(`${near ? '' : SMALL ? 'small/' : 'far/'}${k}${slot === 'tN' ? '-n' : ''}.webp`, slot === 'tC'); if (this.#shown) await idle(); if (this.#dead) return;
       this.#r.initTexture(t); this.tex[k][slot].value.dispose(); this.tex[k][slot].value = t; if (!this.#up) this.#tell(); if (this.#shown) { this.#moved = true; this.#ask(); } // on the card before anything is drawn with it
     })));
   }
+  #plain(v, space) { const t = new THREE.DataTexture(new Uint8Array([...v, 255]), 1, 1); t.colorSpace = space; t.needsUpdate = true; return t; }
   async #picture(file, colour) {
     const t = new THREE.Texture(await picture(file));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.#low ? 4 : 16; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.needsUpdate = true; return t;
@@ -412,7 +446,10 @@ export class Garden {
   #lights() {
     const s = this.#scene, sun = this.sun = new THREE.DirectionalLight(), c = sun.shadow.camera; sun.castShadow = true; sun.shadow.mapSize.setScalar(this.#low ? 1536 : 2048); Object.assign(c, { near: 4, far: 44 }); sun.shadow.normalBias = 0.026; sun.shadow.bias = -0.0002; sun.shadow.radius = 1.6; s.add(sun, sun.target);
     this.sky = new THREE.HemisphereLight(); this.back = new THREE.DirectionalLight('#e9eef0'); this.back.position.set(9, 5, 8); s.add(this.sky, this.back); // back: what the bright surroundings throw on the shaded fronts
-    const pm = new THREE.PMREMGenerator(this.#r); s.environment = pm.fromEquirectangular(this.skyPic).texture; pm.dispose(); this.skyPic.dispose();
+    const pm = new THREE.PMREMGenerator(this.#r); s.environment = pm.fromEquirectangular(this.skyPic).texture; pm.dispose();
+    const cv = Object.assign(document.createElement('canvas'), { width: 24, height: 12 }), g2 = cv.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(this.skyPic.image, 0, 0, 24, 12); this.skyPic.dispose(); // the same photograph as single lights, for the picture at rest: evenly spread over the upper half, each with the colour and strength of its own part of the sky
+    const px = g2.getImageData(0, 0, 24, 12).data, N = CALM.n[+this.#low], n = N * 3 / 4; let sum = 0; this.dome = Array.from({ length: n }, (_, i) => { const y = 0.1 + 0.9 * (i + 0.5) / n, a = i * 2.39996, w = sqrt(1 - y * y), at = 4 * (floor((Math.asin(y) / PI + 0.5) * 12) * 24 + floor((a / TAU + 0.5) % 1 * 24)), c = new THREE.Color().setRGB(px[at] / 255, px[at + 1] / 255, px[at + 2] / 255, THREE.SRGBColorSpace); const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; sum += y * lum; c.lerp(new THREE.Color(lum * 1.05, lum, lum * 0.90), 0.75); return { d: V(cos(a) * w, y, sin(a) * w), c }; });
+    for (const q of this.dome) q.c.multiplyScalar(CALM.sky * N / sum);
     // [place, candela, colour, reach, when it is switched on]
     for (const [at, power, col, far, on] of [[[-6.9, 1.9, -0.1], 11, '#ffc078', 7, 5.40], [[-5.75, 1.78, 2.35], 5.4, '#ffb869', 5, 5.50], [[-5.75, 1.78, -2.45], 4.8, '#ffb869', 5, 5.54], [[-1.6, -0.12, 0.0], 0.9, '#ffbf7a', 2.6, 5.60], [[4.1, 1.75, -2.3], 8.5, '#ffb765', 6.5, 5.68], [[-0.7, -0.25, -3.1], 3.6, '#ffc98e', 4.2, 5.74], [[5.4, -0.2, 0.3], 1.6, '#ffc98e', 3.0, 5.78], [[0.4, -0.15, 3.45], 1.3, '#ffc98e', 3.0, 5.80]]) {
       this.#u.uLampAt.value.push(new THREE.Vector4(...at, far)); this.#u.uLampCol.value.push(V(0, 0, 0)); this.#lamps.push({ col: V(...rgb(col)), power, on: when(on) });
@@ -422,9 +459,9 @@ export class Garden {
     const u = this.#u, std = o => new THREE.MeshStandardMaterial({ roughness: 0.8, ...o }), lay = () => ({ ...u, uLay: { value: 1 } }), P = this.lays = { fixed: lay(), paving: lay(), plants: lay() };
     const depth = (kind, uni) => { const m = patch(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), kind, '', uni); m.defines = { SHADE: 1 }; return m; };
     const T = this.tex, block = (s, uni = P.fixed, o) => patch(std(o), 'block', SURF[s], uni, { map: s === 'wood' ? T.wood : T.stone }), soft = o => patch(std({ side: THREE.DoubleSide, ...o }), 'root', SURF.leaf, P.plants, { soft: 1 });
-    this.#mats = { stone: block('stone'), brick: block('brick'), wood: block('wood'), plain: block('plain'), metal: block('plain', P.fixed, { roughness: 0.5, metalness: 0.3 }), pave: { sandstone: block('stone', P.paving), porcelain: block('smoothstone', P.paving), brick: block('brick', P.paving) }, heart: block('plain', P.plants, { roughness: 1 }),
-      leaf: soft(), leafy: patch(std({ side: THREE.DoubleSide }), 'root', SURF.leafy, P.plants, { soft: 1, key: 'leafy' }), bloom: patch(std({ side: THREE.DoubleSide }), 'root', SURF.bloom, P.plants, { soft: 1, key: 'bloom' }),
-      pad: patch(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'block', SURF.pad, P.fixed, { key: 'pad', head: '\n#define roughness 1.\n' }), core: patch(std({ roughness: 1 }), 'root', SURF.round, P.plants), stick: patch(std(), 'root', SURF.round, P.plants), thing: patch(std(), 'root', SURF.round, P.fixed),
+    this.#mats = { stone: block('stone'), brick: block('brick'), wood: block('wood'), plain: block('plain'), metal: block('plain', P.fixed, { roughness: 0.5, metalness: 0.3 }), pave: { sandstone: block('stone', P.paving), porcelain: block('smoothstone', P.paving), brick: block('brick', P.paving) }, heart: block('inner', P.plants, { roughness: 1 }),
+      leaf: soft(), leafy: patch(std({ side: THREE.DoubleSide }), 'root', SURF.leafy, P.plants, { soft: 1, key: 'leafy', head: 'uniform sampler2D tLeaf;', map: { tLeaf: this.skin = { value: this.#plain([128, 128, 128], THREE.SRGBColorSpace) } } }), grass: patch(std({ side: THREE.DoubleSide }), 'root', SURF.blade, P.plants, { soft: 1, key: 'grass' }), bloom: patch(std({ side: THREE.DoubleSide }), 'root', SURF.bloom, P.plants, { soft: 1, key: 'bloom' }),
+      pad: patch(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'block', SURF.pad, P.fixed, { key: 'pad', head: '\n#define roughness 1.\n' }), core: patch(std({ roughness: 1 }), 'root', SURF.inner, P.plants), stick: patch(std(), 'root', SURF.bark, P.plants), thing: patch(std(), 'root', SURF.round, P.fixed),
       bulb: patch(std({ color: '#fff3dd', emissive: '#ffb45e' }), 'root', 'c*=1.;', P.fixed, { key: 'bulb', head: 'uniform float uOn;', glow: 'totalEmissiveRadiance*=5.*uOn;' }) };
     this.depth = { block: depth('block', P.fixed), blockPave: depth('block', P.paving), blockPlant: depth('block', P.plants), root: depth('root', P.plants), thing: depth('root', P.fixed) };
   }
@@ -450,7 +487,7 @@ export class Garden {
     // the house, cut off above the doors
     const doors = [-1.9, 1.7, DPC, 2.25], win = [2.62, 3.5, 1.05, 2.1];
     bricks(brick, 'z', -6, 1, -4, 4, -0.15, 3.0, COLOUR.house, still, [[...doors.slice(0, 2), DPC, 2.475], [win[0], win[1], win[2], 2.325]]);
-    for (const [a, b, y] of [[doors[0] - 0.1, doors[1] + 0.1, 2.36], [win[0] - 0.075, win[1] + 0.075, 2.21]]) for (let z = a; z < b - 0.03; z += 0.075) brick.block([-6.045, y, z + 0.0375], [0.1, 0.215, 0.065], COLOUR.house, ALWAYS, { vary: 0.12 });
+    for (const [a, b, y] of [[doors[0] - 0.1, doors[1] + 0.1, 2.36], [win[0] - 0.075, win[1] + 0.075, 2.21]]) for (let z = a; z < b - 0.03; z += 0.075) brick.block([-6.045, y, z + 0.0375], [0.1, 0.225, 0.075], COLOUR.house, ALWAYS, { vary: 0.12 });
     const wall = (z0, z1, y0, y1) => { plain.block([-6.053, (y0 + y1) / 2, (z0 + z1) / 2], [0.09, y1 - y0, z1 - z0 - 0.002], '#b7ab98', ALWAYS); plain.block([-6.135, (y0 + y1) / 2, (z0 + z1) / 2], [0.075, y1 - y0, z1 - z0], '#d8c27c', ALWAYS); plain.block([-6.24, (y0 + y1) / 2, (z0 + z1) / 2], [0.135, y1 - y0, z1 - z0], '#d9d9d2', ALWAYS); };
     wall(-4, doors[0], -0.15, 3); wall(doors[1], win[0], -0.15, 3); wall(win[1], 4, -0.15, 3); wall(doors[0], doors[1], 2.25, 3); wall(win[0], win[1], -0.15, win[2]); wall(win[0], win[1], win[3], 3);
     plain.block([-6.155, 3.02, 0], [0.33, 0.05, 8.02], '#77817b', ALWAYS); plain.block([-7.12, 2.86, 0], [1.6, 0.2, 7.98], '#e9e8e1', ALWAYS); plain.block([-7.12, 3.0, 0], [1.6, 0.09, 8.0], '#77817b', ALWAYS); plain.block([-7.87, 1.45, 0], [0.1, 2.7, 7.98], '#e6e2d8', ALWAYS); plain.block([-7.1, 1.45, -3.95], [1.5, 2.7, 0.1], '#e6e2d8', ALWAYS);
@@ -476,7 +513,7 @@ export class Garden {
     for (let i = 0; i < 10; i++) thing.leaf([EDGE - 0.45, pipe, -3.99 + i * 0.798], [0, 0.0001, 1], 0.11, 0.785, '#c9682f', built(1.68 + i * 0.012, 0.10, 3.4), [0, 0, 0], [EDGE - 0.45, pipe, -3.99 + i * 0.798]);
     for (const z of [1.7, 1.82]) thing.leaf([-5.9, 0.04 - UNDER, z], [1, -FALL, 0], 0.07, EDGE + 5.96, '#1d2122', built(1.5, 0.1, 2.8), [0, 0, 0], [-5.9, 0.04 - UNDER, z]);
     F.add(this.#sheet([-5.99, cut, ...L4], -UNDER, -BED, '#8f8c85', [0.36, 1.55, 1.95], 1.3, 0, undefined, true), this.#sheet([cut, back, ...L4], -UNDER, -BED, '#8f8c85', [0.36, 2.44, 2.52], 1.3, 0, undefined, true));
-    F.add(this.#sheet([-5.99, seam, ...L4], -BED, -0.014, '#b3aa97', [0.36, 2.001, 2.5], 0.5, 0, undefined, true), this.#sheet([seam, back, ...L4], -BED, -0.014, '#b3aa97', [0.36, 3.001, 3.12], 0.5, 0, undefined, true)); // mortar goes down just ahead of the slabs
+    F.add(this.#sheet([-5.99, seam, ...L4], -BED, -0.009, '#b3aa97', [0.36, 2.001, 2.5], 0.5, 0, undefined, true), this.#sheet([seam, back, ...L4], -BED, -0.009, '#b3aa97', [0.36, 3.001, 3.12], 0.5, 0, undefined, true)); // mortar goes down just ahead of the slabs
     F.add(this.#sheet([EDGE + 0.62, EDGE + 1.36, -1.05, 0.85], LOW - 0.12, LOW - 0.014, '#a39b8b', [0.36, 2.2, 2.4], 0.5), this.#sheet(DECKED, LOW - 0.10, LOW - 0.01, '#8f8c85', [0.36, 1.8, 2.0], 1.3));
 
     // the retaining wall and its steps
@@ -530,8 +567,8 @@ export class Garden {
     F.add(thing.mesh(GEO.stick(), M.thing, 'root', this.depth.thing), pots.mesh(GEO.pot(), M.thing, 'root', this.depth.thing), bulbs.mesh(GEO.bead(), M.bulb, 'root', this.depth.thing, { cast: false }));
     // under it the dark of the block itself, closest and deepest at its foot; over that the sun's own shadow, which moves with everything that moves
     const flat = (m, y, order) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(40, 34).rotateX(-PI / 2), m); q.position.set(-0.95, y, 0); q.renderOrder = order; return q; };
-    const foot = flat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float uDusk; void main(){ float d=length(max(abs(v)-vec2(7.05,4.1),0.)), e=length(max(abs(v-vec2(.5,.6))-vec2(6.6,3.7),0.)); float a=.50*exp(-d*5.)+.30*exp(-e*1.15)+.10*exp(-e*.42); a*=smoothstep(12.,5.,e); a+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.012*step(.002,a); gl_FragColor=vec4(vec3(.070,.060,.042),a); }' }), -1.765, -2);
-    const cast = flat(new THREE.ShadowMaterial({ color: '#221f14', opacity: 0.28, depthWrite: false }), -1.76, -1); cast.receiveShadow = true; cast.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('( 1.0 - getShadowMask() )', '(1.-getShadowMask())*smoothstep(8.,2.,length(max(abs(vF)-vec2(7.,4.),0.)))'); };
+    const foot = flat(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float uDusk,uRest; void main(){ float d=length(max(abs(v)-vec2(7.05,4.1),0.)), e=length(max(abs(v-vec2(.5,.6))-vec2(6.6,3.7),0.)); float a=.50*exp(-d*5.)+.30*exp(-e*1.15)+.10*exp(-e*.42); a*=smoothstep(12.,5.,e); a+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.012*step(.002,a); gl_FragColor=vec4(vec3(.070,.060,.042)*(1.-.9*uRest),a); }' }), -1.765, -2);
+    const cast = flat(new THREE.ShadowMaterial({ color: '#221f14', opacity: 0.28, depthWrite: false }), -1.76, -1); cast.receiveShadow = true; this.cast = cast.material; cast.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('( 1.0 - getShadowMask() )', '(1.-getShadowMask())*smoothstep(8.,2.,length(max(abs(vF)-vec2(7.,4.),0.)))'); };
     F.add(foot, cast, this.halos = this.#halos());
   }
   #halos() {                                         // the glow round every lamp, as the eye sees it
@@ -539,7 +576,7 @@ export class Garden {
     for (const z of [-3.2, -2.3, -1.4]) for (let i = 1; i < 12; i += 2) { const k = i / 12; at.push([mix(DECKED[0] + 0.1, DECKED[1] - 0.1, k), DECK + 2.14 - 0.64 * k * (1 - k), z, 0.42]); }
     at.forEach(([x, y, z, r]) => { p.push(x, y, z); s.push(r); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(s, 1));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...this.#u, uPx: { value: 1 } },
-      vertexShader: 'attribute float aR; uniform float uPx; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); q.xyz*=1.-.12/length(q.xyz); gl_Position=projectionMatrix*q; gl_PointSize=aR*uPx/gl_Position.w; }', fragmentShader: 'uniform float uOn; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),2.6)*.55*uOn; gl_FragColor=vec4(vec3(1.,.62,.26)*a,0.); }' })); m.frustumCulled = false; m.renderOrder = 5; return m;
+      vertexShader: 'attribute float aR; uniform float uPx; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); q.xyz*=1.-.12/length(q.xyz); gl_Position=projectionMatrix*q; gl_PointSize=aR*uPx/gl_Position.w; }', fragmentShader: 'uniform float uOn,uRest; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),2.6)*.55*uOn*(1.-.65*uRest); gl_FragColor=vec4(vec3(1.,.62,.26)*a,0.); }' })); m.frustumCulled = false; m.renderOrder = 5; return m;
   }
   #ground() {
     const nx = this.#low ? 96 : 150, nz = this.#low ? 56 : 88, X0 = -7.9, X1 = 6, bottom = -1.65, cut = EDGE - 0.62, beds = layoutOf('lawn').beds.map(b => [b[0], b[1], max(b[2], -3.6), b[3]]);
@@ -596,7 +633,7 @@ export class Garden {
     const slabs = new Pieces(rnd); paving(slabs, style, [-5.99, COPING, -3.985, 3.985], 0, 2.12, 2.72, rnd, true); paving(slabs, style, where.landing, LOW + 0.002, 2.66, 2.78, rnd); where.steps.forEach(([x, z], i) => slabs.block([x, LOW - 0.018, z], [0.55, 0.05, 0.42], COLOUR[style], built(4.30 + i * 0.015, 0.1), { order: 0.7 }));
     if (where.lawn?.disc) { const [x, z, r] = where.lawn.disc; for (let i = 0, n = 64; i < n; i++) { const a = i / n * TAU; slabs.block([x + cos(a) * (r + 0.06), LOW - 0.02, z + sin(a) * (r + 0.06)], [0.1, 0.075, 0.196], style === 'porcelain' ? COLOUR.porcelain : COLOUR.brick, built(4.27 + i * 0.002, 0.08), { ry: -a }); } }
     G.add(this.slabs = slabs.mesh(softBox(style === 'brick' ? 0.005 : 0.004), M.pave[style], 'block', deep.blockPave)); yield;
-    const list = () => new Pieces(rnd), pl = new Planter({ leaves: list(), blades: list(), blooms: list(), plumes: list(), cores: list(), sticks: list(), hearts: list() }, pal, rnd, this.#low ? 0.6 : 1), grass = list(), S0 = LOW - 0.03;
+    const list = () => new Pieces(rnd), pl = new Planter({ leaves: Object.assign(list(), { grow: this.#low ? 1.18 : 1.08 }), blades: list(), blooms: list(), plumes: list(), cores: list(), sticks: list(), hearts: list() }, pal, rnd, this.#low ? 0.42 : 0.8), grass = list(), S0 = LOW - 0.03;
     // lawn: rolls of turf, side by side
     if (where.lawn) {
       const [x0, x1, z0, z1] = where.lawn.rect, L = x1 - x0, D3 = where.lawn.disc, R = rolls(where.lawn.rect).flatMap(q => { // each roll as long as its place: none is carried in to be thrown away
@@ -606,26 +643,30 @@ export class Garden {
       const vert = s => s.replace('#include <common>', `#include <common>\n${TIME}\nattribute vec4 aT,aI; varying vec3 vL,vW,vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil;
         vec3 roll(out vec3 nn){ float k=min(uP<1.?1.-come(uP,aT.x,.14):come(uP,aT.y,aT.z),clamp(uLay*2.-1.,0.,1.)), L=aI.z, u=position.x*L, s=k*L, d=u-s; vK=min(uP<1.?1.-come(uP,aT.x+.14,.18):come(uP,aT.y-.28,.28),clamp(uLay*2.,0.,1.)); vec3 far=vK<=0.?vec3(0.):way(aI.y<-.95?1.:3.1,vK,vec2(aI.x,aI.y)); vG=vec2(aI.x+u,aI.y+position.z*aI.w); nn=vec3(0,1,0); vec3 q=vec3(u,0.,0.); vCoil=d>0.?1.:0.; if(d>0.){ float th=.03, R=sqrt(.0036+max(L-s,0.)*th/3.1416), r=sqrt(max(R*R-d*th/3.1416,.0016)), a=6.2832*(R-r)/th; q=vec3(s+r*sin(a),R-r*cos(a),0.); nn=vec3(-sin(a),cos(a),0.); } vSeed=aI.y+aI.x*3.1; vStripe=1.-2.*aT.w; return vK<=0.?vec3(0.,-50.,0.):vec3(aI.x+q.x,${(LOW).toFixed(3)}+q.y,vG.y)+far; }`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal; vec3 transformed=roll(objectNormal); vL=vW=transformed; vN=objectNormal;').replace('#include <begin_vertex>', '');
-      const uni = { ...this.lays.plants, uShape: { value: new THREE.Vector4(...(where.lawn.disc ? [where.lawn.disc[0], where.lawn.disc[1], 0, where.lawn.disc[2]] : [0, 0, 0, 0])) } }, cut = 'if(vCoil<.5&&uShape.w>0.&&length(vG-uShape.xy)>uShape.w) discard; if(vCoil<.5&&vG.x>2.44&&vG.y<-.84) discard; if(vK<=0.) discard;';
-      const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), '', SURF.turf, uni, { vert, key: 'turf', map: this.tex.turf, head: 'varying vec3 vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil; uniform vec4 uShape;' }));
+      const uni = { ...this.lays.plants, uEdge: { value: new THREE.Vector4(...where.lawn.rect) }, uShape: { value: new THREE.Vector4(...(where.lawn.disc ? [where.lawn.disc[0], where.lawn.disc[1], 0, where.lawn.disc[2]] : [0, 0, 0, 0])) } }, cut = 'if(vCoil<.5&&uShape.w>0.&&length(vG-uShape.xy)>uShape.w) discard; if(vCoil<.5&&vG.x>2.44&&vG.y<-.84) discard; if(vK<=0.) discard;';
+      const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), '', SURF.turf, uni, { vert, key: 'turf', map: this.tex.turf, head: 'varying vec3 vN; varying vec2 vG; varying float vK,vSeed,vStripe,vCoil; uniform vec4 uShape,uEdge;' }));
       const dm = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dm.defines = { SHADE: 1 }; dm.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + vert('#include <common>').slice(18)).replace('#include <begin_vertex>', 'vec3 nn; vec3 transformed=roll(nn); vL=vW=transformed; vN=nn;').replace('#include <project_vertex>', '#include <project_vertex>' + FLAT); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; varying float vK,vCoil; uniform vec4 uShape;').replace('#include <map_fragment>', cut); }; dm.customProgramCacheKey = () => 'turfdepth';
       m.customDepthMaterial = dm; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; G.add(m);
-      for (let i = 0, N = this.#low ? 9000 : 34000; i < N; i++) { if (i % 3000 === 0) yield; const x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()); if (!where.onLawn(x, z, 0.01) || where.steps.some(([a, c]) => abs(x - a) < 0.285 && abs(z - c) < 0.22)) continue; const j = min(n - 1, floor((z - z0) / w)), t = row(j), q = R.find(q => q.row === j && x <= q.x + q.l + 1e-6); grass.leaf([x, LOW - 0.002, z], [(rnd() - 0.5) * 0.9, 1, (rnd() - 0.5) * 0.9], 0.011, 0.034 + rnd() * 0.026, j % 2 ? '#5d8a2c' : '#6f9c37', [t[0] + 0.14 * (1 - (x - q.x) / q.l) - 0.03, t[1] + t[2] * (x - x0) / L, 0.02, 0], [x, LOW - 1, z], [x, LOW, z], { vary: 0.16 }); }
+      for (let i = 0, N = this.#low ? 8000 : 32000, E = N * 0.12; i < N + E; i++) { if (i % 3000 === 0) yield; let x = mix(x0, x1, rnd()), z = mix(z0, z1, rnd()), a = rnd() * TAU, lean = 0.55 * rnd(), long = 0;
+        if (i > N) { long = 0.022; lean = 0.8 + 0.7 * rnd(); if (i % 4 === 0) { const [p, q] = where.steps[i / 4 % where.steps.length], s = rnd() < 0.5 ? 1 : -1; if (rnd() < 0.55) { x = p + (rnd() - 0.5) * 0.55; z = q + s * 0.215; a = -s * PI / 2; } else { x = p + s * 0.28; z = q + (rnd() - 0.5) * 0.42; a = s > 0 ? PI : 0; } } // longer ones lean over the edges and over the stepping stones
+          else if (D3) { a = rnd() * TAU; x = D3[0] + cos(a) * (D3[2] - 0.015 - 0.03 * rnd()); z = D3[1] + sin(a) * (D3[2] - 0.015 - 0.03 * rnd()); } else { const s = rnd() < 0.5 ? 1 : -1, in_ = 0.012 + 0.045 * rnd(); if (rnd() < 0.54) { z = s > 0 ? z1 - in_ : z0 + in_; a = s * PI / 2; } else { x = s > 0 ? x1 - in_ : x0 + in_; a = s > 0 ? 0 : PI; } } a += rnd() - 0.5; }
+        if (!where.onLawn(x, z, 0.01) || where.steps.some(([a, c]) => abs(x - a) < 0.275 && abs(z - c) < 0.21)) continue; const j = min(n - 1, floor((z - z0) / w)), t = row(j), q = R.find(q => q.row === j && x <= q.x + q.l + 1e-6); if (!q) continue; grass.leaf([x, LOW - 0.002, z], [cos(a) * lean, 1, sin(a) * lean], this.#low ? 0.010 : 0.0078, (0.024 + rnd() * 0.026) * (0.75 + 0.6 * noise2(x * 2, z * 2)) + long * (0.6 + rnd()), j % 2 ? '#e5e5e5' : '#fff', [t[0] + 0.14 * (1 - (x - q.x) / q.l) - 0.03, t[1] + t[2] * (x - x0) / L, 0.02, 0], [x, LOW - 1, z], [x, LOW, z], { vary: 0, roll: PI / 2 - a + (rnd() - 0.5) * 1.6 }); }
     } else {
       G.add(this.#sheet([EDGE + 0.42, 5.99, -3.86, 3.985], LOW - 0.06, LOW - 0.006, '#c9b48e', [0.36, 4.2, 4.42], 1.25, 0, this.lays.plants)); G.add(this.#poured());
     }
     // trees first, then the beds between them
     const soil = LOW - 0.02, trees = layout === 'gravel' ? [[-0.6, -3.05, 3.1, 1.0, 3], [5.45, 0.5, 2.1, 0.62, 3]] : [[-0.9, -3.1, 3.3, 1.15, 3]]; for (const [x, z, h, r, n] of trees) pl.tree(x, soil, z, h, r, pal.tree, built(4.78, 0.16), n, planting === 'dry' ? '#8d8272' : '#d6d0c4');
     const clear = m => (x, z, r) => where.free(x, z, r) && !trees.some(([a, b]) => hypot(x - a, z - b) < 0.22 + r) && !this.spots.some(([a, b]) => hypot(x - a, z - b) < 0.10 + r * 0.7) && x + r < 5.97 && z + r < 3.97 && m;
-    const K = KINDS[planting], front = (x, z) => clamp((3.0 - z) * 0.2) * 0.5; yield; pl.fill(where.beds[0], soil, clear(1), 34, (x, z) => clamp((-2.3 - z) / 1.3), K, pal);
-    if (planting !== 'dry') { pl.hedge(HEDGE, soil, 0.62); yield; pl.fill([5.05, 5.5, -0.7, 3.2], soil, clear(1), 14, () => 0.12, K, pal); } else pl.fill(where.beds[1], soil, clear(1), 12, () => 0.35, K, pal);
-    yield; pl.fill(where.beds[2], soil, clear(1), 34, () => 0.14, K, pal); yield; pl.fill([5.05, 5.9, 3.1, 3.9], soil, clear(1), 5, () => 0.2, K, pal);
+    const K = KINDS[planting], front = (x, z) => clamp((3.0 - z) * 0.2) * 0.5; yield; pl.fill(where.beds[0], soil, clear(1), 50, (x, z) => clamp((-2.3 - z) / 1.3), K, pal);
+    if (planting !== 'dry') { pl.hedge(HEDGE, soil, 0.62); yield; pl.fill([5.05, 5.5, -0.7, 3.2], soil, clear(1), 20, () => 0.12, K, pal); } else pl.fill(where.beds[1], soil, clear(1), 12, () => 0.35, K, pal);
+    yield; pl.fill(where.beds[2], soil, clear(1), 54, () => 0.14, K, pal); yield; pl.fill([5.05, 5.9, 3.1, 3.9], soil, clear(1), 5, () => 0.2, K, pal);
     if (layout === 'round') { yield; pl.fill([EDGE + 0.5, 5.0, -0.75, 3.2], soil, clear(1), 24, () => 0.22, K, pal); } if (layout === 'gravel') { yield; pl.fill([-0.9, 5.0, -0.9, 3.2], soil, (x, z, r) => clear(1)(x, z, r) && !(x < 0.6 && z < 0.9 && z > -1.4), 17, (x, z) => 0.10 + 0.45 * noise2(x, z), K, pal); }
     if (layout === 'lawn') for (let i = 0; i < 7; i++) { const x = EDGE + 0.72 + (i % 2) * 0.3, z = 1.12 + i * 0.29; if (!this.spots.some(([a, b]) => hypot(x - a, z - b) < 0.2)) pl.spires(x, soil, z, 0.17, 0.36, pal.flower[0]); }
-    yield; pl.fill([-5.45, -2.9, -3.66, -3.15], 0.38, () => true, 11, (x, z) => clamp((-3.1 - z) / 0.7) * 0.7, K, pal);
+    yield; for (const [a, b, c, d] of [...where.beds, ...(layout === 'gravel' ? [] : [[EDGE + 0.42, -0.9, -2.1, 3.2]])]) pl.cover([a, b, c, d], soil, (x, z, r) => clear(1)(x, z, r) && !(planting !== 'dry' && inRect(x, z, HEDGE)), layout === 'gravel' ? 12 : 34);
+    pl.cover([-5.45, -2.9, -3.68, -3.12], 0.40, () => true); pl.fill([-5.45, -2.9, -3.66, -3.15], 0.38, () => true, 15, (x, z) => clamp((-3.1 - z) / 0.7) * 0.7, K, pal);
     for (const [x, z, w] of POTS) { const T = built(5.2, 0.14); w > 0.45 ? pl.ball(x, w * 0.86 + top(x), z, w * 0.52, pal.green, T) : pl.mound(x, w * 0.86 + top(x), z, w * 0.5, 0.3, pal.flower[0], T); }
     yield;
-    this.green = []; const g = [[pl.leaves, GEO.leaf(), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(), M.leaf, false], [pl.blooms, GEO.bloom(), M.bloom], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { yield; const m = l.mesh(geo, mat, 'root', deep.root, { cast }); m.userData.airy = l === pl.leaves || l === pl.blades || l === pl.blooms || l === pl.plumes; this.green.push(m); G.add(m); }
+    this.green = []; const g = [[pl.leaves, GEO.leaf(this.#low), M.leafy], [pl.blades, GEO.blade(), M.leaf], [grass, GEO.grass(this.#low), M.grass, false], [pl.blooms, GEO.bloom(), M.bloom, !this.#low], [pl.plumes, GEO.plume(), M.leaf], [pl.cores, GEO.core(), M.core], [pl.sticks, GEO.stick(), M.stick]]; for (const [l, geo, mat, cast] of g) if (l.m.length) { yield; const m = l.mesh(geo, mat, 'root', deep.root, { cast }); m.userData.airy = l === pl.leaves || l === pl.blades || l === pl.blooms || l === pl.plumes; this.green.push(m); G.add(m); }
     if (pl.hearts.m.length) G.add(pl.hearts.mesh(softBox(0.02), M.heart, 'block', deep.blockPlant));
     yield; this.#drawing(G, slabs, where, pl.marks, planting !== 'dry');
     if (this.#parts) { this.#scene.remove(this.#parts); this.#parts.traverse(o => o.geometry?.dispose()); } this.#parts = G; this.#scene.add(G); this.#dirty = true;
@@ -653,14 +694,39 @@ export class Garden {
     if (this.#lay) { const k = clamp((t - this.#lay.t0) / 2400); for (const n of this.#lay.names) this.lays[n].uLay.value = k; this.#dirty = true; if (k < 1) live = true; else this.#lay = null; }
     if (this.#glide) { if (t - this.#glide.t0 < this.#glide.ms) live = true; else this.#glide = null; }
     const k = this.#calm.matches ? 1 : 1 - Math.exp(-dt * (this.#back ? 3.2 : 13)); let far = 0; for (const n in this.#want) { const d = this.#want[n] - this.#hand[n]; far = max(far, abs(d)); this.#hand[n] += d * k; } if (far > 0.0008 && k < 1) live = true; else Object.assign(this.#hand, this.#want);
-    const moving = live || this.#dirty || this.#moved || !!this.#touch.size; clearTimeout(this.#rest);
+    const size = [this.#c.clientWidth, this.#c.clientHeight, devicePixelRatio].join(), moving = live || far > 0 || this.#dirty || this.#moved || !!this.#touch.size || size !== this.#size; clearTimeout(this.#rest);
+    if (!moving && this.#pass >= 0) return this.#settle(t); this.#size = size;
     // fewer pixels while it moves, all of them when it stops. Where the machine keeps up (not on phones), already when it has slowed to a crawl: a glide takes a second to come to rest, too long to look at a soft picture
     const fast = this.#low || this.#heavy > 5 || !!this.#touch.size || !!this.#lay || !!this.#glide || this.#dirty || far * k > 0.036 * dt || abs(this.#p - this.#was) > 0.3 * dt; this.#was = this.#p; this.#slack = fast ? 0 : this.#slack + 1;
-    this.#soft = moving && this.#shown && this.#slack < 2; if (this.#soft) this.#rest = setTimeout(() => this.#ask(), 120); else if (moving && this.#slack > 3 && gap > 24 && gap < 200) this.#heavy++; // too slow at full size: not again
+    this.#soft = moving && this.#shown && this.#slack < 2; if (moving) this.#rest = setTimeout(() => this.#ask(), 120); if (!this.#soft && moving && this.#slack > 3 && gap > 24 && gap < 200) this.#heavy++; // too slow at full size: not again
     this.#shown = true; this.#stale ||= this.#dirty; this.#dirty = this.#moved = false; this.draw(t); this.drawn?.();
     if (this.#soft && gap > 24 && gap < 200) this.#slow++; else this.#slow = max(0, this.#slow - 0.5);          // too slow for a while: fewer still
     if (this.#slow > 16 && this.#ease > 0.3) { this.#ease *= 0.75; this.#slow = 0; }
-    this.#last = t; if (live) this.#ask();
+    this.#last = t; if (live) this.#ask(); else if (!moving && this.#fine && !this.#lay && !this.plan?.[0].visible) { this.#keepsake(); this.#pass = 0; this.#ask(); }
+  }
+
+  // ---- the picture at rest. While things move there is one sun, one shadow and a guess at the sky (`hollow`). Once nothing moves the garden is drawn again, once a frame and unseen: a quarter of the drawings lit by the sun, each from a slightly other point of its disc, the others by one piece of the sky each, every one with its own shadow and the picture moved by a part of a pixel. Their average fades in over the live picture, and then nothing is drawn at all until something moves
+  #settle(t) {
+    const N = CALM.n[+this.#low], { width: W, height: H } = this.#c, gap = t - this.#last; if (this.#pass > N) return; this.#last = t;
+    if (this.#pass < N) { if (this.#pass && gap > 160 && gap < 1500 && ++this.#weary > 8) { this.#fine = false; this.#pass = N + 1; this.#wipe(); return; } this.film ?? this.#film(W, H); this.#expose(this.#pass, W, H, this.#px, this.#place); if (++this.#pass === N) this.#t0 = t; } // a machine that needs an age for it keeps the live picture
+    else { const k = smooth(0, 1, (t - this.#t0) / 700); this.#print(k); if (k === 1) { this.#pass = N + 1; this.#wipe(); return; } }
+    this.#ask();
+  }
+  #film(w, h) { const r = this.#r, o = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; this.film = { one: new THREE.WebGLRenderTarget(w, h, o), sum: new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: false }) }; r.setRenderTarget(this.film.sum); r.clear(); r.setRenderTarget(null); return this.film; }
+  #wipe() { this.film?.one.dispose(); this.film?.sum.dispose(); this.film = null; this.base?.dispose(); this.base = null; }
+  #keepsake() { const { width: W, height: H } = this.#c; this.#wipe(); this.base = new THREE.FramebufferTexture(W, H); this.#r.copyFramebufferToTexture(this.base); } // the live picture, to fade from
+  #pane(mat) { const q = this.quad ??= new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), make = (uniforms, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 v; ${fragmentShader}`, ...more }); q.frustumCulled = false;
+    this.lab ??= { add: make({ tA: { value: null } }, 'uniform sampler2D tA; void main(){ gl_FragColor=texture2D(tA,v); }', { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), show: make({ tA: { value: null }, tB: { value: null }, uK: { value: 1 }, uN: { value: 1 } }, 'uniform sampler2D tA,tB; uniform float uK,uN; void main(){ vec4 s=texture2D(tA,v)/uN; vec3 c=linearToOutputTexel(vec4(toneMapping(s.rgb/max(s.a,1e-4)),1.)).rgb; gl_FragColor=mix(texture2D(tB,v),vec4(c*s.a,s.a),uK); }', { blending: THREE.NoBlending }) }; q.material = this.lab[mat]; return q; }
+  #print(k) { const q = this.#pane('show'), u = q.material.uniforms; u.tA.value = this.film.sum.texture; u.tB.value = this.base; u.uK.value = this.base ? k : 1; u.uN.value = CALM.n[+this.#low]; this.#r.render(q, this.#cam); }
+  #expose(i, W, H, px, place) {
+    const r = this.#r, u = this.#u, sun = this.sun, N = CALM.n[+this.#low], suns = N / 4, by = (n, b) => { let f = 1, v = 0; for (; n; n = floor(n / b)) v += n % b * (f /= b); return v - 0.5; }, q = this.dome[i - suns], one = this.film.one;
+    this.#jit = [by(i + 1, 2) * 2.4 / W, by(i + 1, 3) * 2.4 / H]; u.uRest.value = 1; this.#prepare(); const k = smooth(0, 1, this.dusk), low = sin(PI * this.dusk);
+    this.sky.intensity *= CALM.fill; this.back.intensity *= CALM.back; this.#scene.environmentIntensity *= CALM.env;
+    if (q) { sun.color.copy(q.c).lerp(new THREE.Color(...DUSK.sky).multiplyScalar(1.5 * DUSK.fill), k); sun.intensity = 1; this.#aim(low, q.d); this.cast.opacity = 0.8 * q.d.y; } else { sun.intensity *= 4; this.#aim(low, null, [by(i + 1, 2), by(i + 1, 3), by(i + 1, 5)]); this.cast.opacity = min(1, CALM.cast * 4); }
+    const blur = sun.shadow.radius; if (!q) sun.shadow.radius = 0.8; // sixteen suns soften the edge by themselves
+    r.shadowMap.needsUpdate = true; this.#camera(0, W, H, place); this.ink.uRes.value.set(W, H); this.ink.uPx.value = px; r.setRenderTarget(one); r.render(this.#scene, this.#cam);
+    const add = this.#pane('add'); add.material.uniforms.tA.value = one.texture; r.autoClear = false; r.setRenderTarget(this.film.sum); r.render(add, this.#cam); r.autoClear = true; r.setRenderTarget(null);
+    sun.shadow.radius = blur; this.#jit = [0, 0]; u.uRest.value = 0; this.cast.opacity = CALM.cast; r.shadowMap.needsUpdate = true; // the next live picture draws the sun's shadow again
   }
 
   // Where the camera stands: { yaw, pitch, d, look } and x y z, what is done to the picture afterwards (shift, enlarge)
@@ -689,7 +755,7 @@ export class Garden {
   #camera(t, W, H, place) {
     const a = W / H; let P = this.#pose(a, place); if (this.#glide) { const A = this.#glide.from, k = smooth(0, 1, (t - this.#glide.t0) / this.#glide.ms), g = n => A[n] ** (1 - k) * P[n] ** k, m = n => mix(A[n], P[n], k); P = { yaw: m('yaw'), pitch: m('pitch'), d: g('d'), z: g('z'), x: m('x'), y: m('y'), look: P.look.map((q, i) => mix(A.look[i], q, k)) }; }
     this.#now = P; const c = this.#stand(P, a), { x, y, z } = P;
-    c.projectionMatrix.premultiply(new THREE.Matrix4().set(z, 0, 0, x, 0, z, 0, y, 0, 0, 1, 0, 0, 0, 0, 1)); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    c.projectionMatrix.premultiply(new THREE.Matrix4().set(z, 0, 0, x + this.#jit[0], 0, z, 0, y + this.#jit[1], 0, 0, 1, 0, 0, 0, 0, 1)); c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     this.halos.material.uniforms.uPx.value = H / 2 * z / HALF; this.#u.uFar.value = P.d;
   }
 
@@ -712,8 +778,8 @@ export class Garden {
   }
 
   // the sun, and a shadow map cut exactly to the model as the sun sees it
-  #aim(low) {
-    const s = this.sun, c = s.shadow.camera; s.position.set(...HIGH.map((q, i) => mix(q, EVENING[i], low))).setLength(24); D.copy(s.position).normalize(); AT.crossVectors(UP, D).normalize(); S.crossVectors(D, AT);
+  #aim(low, d, off) {                                // d: another direction, off: a step aside
+    const s = this.sun, c = s.shadow.camera; s.position.set(...HIGH.map((q, i) => mix(q, EVENING[i], low))).normalize(); if (d) s.position.copy(d); if (off) s.position.add(D.set(...off).multiplyScalar(2 * CALM.wide)); s.position.setLength(24); D.copy(s.position).normalize(); AT.crossVectors(UP, D).normalize(); S.crossVectors(D, AT);
     for (const [v, lo, hi] of [[AT, 'left', 'right'], [S, 'bottom', 'top']]) { const m = -0.95 * v.x + 0.65 * v.y, r = 7.3 * abs(v.x) + 2.5 * abs(v.y) + 4.35 * abs(v.z); c[lo] = m - r; c[hi] = m + r; } S.set(1, 1, 1); c.updateProjectionMatrix();
   }
   #prepare() {                                       // everything that follows from p
@@ -731,7 +797,7 @@ export class Garden {
      this.ink.uRes.value.set(W, H); this.ink.uPx.value = px * (W / px < 600 ? 0.8 * min(1, H / px / 560) : 1); this.#r.render(this.#scene, this.#cam); }
   draw(t = performance.now()) {
     const c = this.#c, w = c.clientWidth || c.width, h = c.clientHeight || c.height, [rest, move] = this.#low ? HAND : [REST, MOVE], most = this.#soft ? move * this.#ease : rest, px = min(devicePixelRatio || 1, 2, sqrt(most / (w * h))), W = Math.round(w * px), H = Math.round(h * px); if (!W || !H) return;
-    if (c.width !== W || c.height !== H) this.#r.setSize(W, H, false); this.#shoot(t, W, H, px, this.#place); this.#name(px);
+    if (c.width !== W || c.height !== H) this.#r.setSize(W, H, false); this.#shoot(t, W, H, this.#px = px, this.#place); this.#pass = -1; this.#name(px);
   }
   #name(px) {                                        // the plan's words, each on its point
     const box = this.words, on = !!this.plan?.[0].visible; if (!box || !on && box.hidden) return; box.hidden = !on; if (!on) return;
@@ -746,10 +812,10 @@ export class Garden {
     this.#choice = next; if (!this.#parts) return this; for (const _ of this.#build());
     const names = [...(next.paving !== was.paving ? ['paving'] : []), ...(next.planting !== was.planting || next.layout !== was.layout ? ['plants'] : [])]; for (const n of ['paving', 'plants']) this.lays[n].uLay.value = 1;
     if (this.#shown && !this.#calm.matches && this.#seen) { for (const n of names) this.lays[n].uLay.value = 0; this.#lay = { names, t0: performance.now() }; } else this.#lay = null;
-    this.#ask(); return this;
+    this.#dirty = true; this.#ask(); return this;
   }
   making(p) { p = clamp(+p || 0, 0, 7); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#stale ||= !QUIET(p) || QUIET(p) !== QUIET(this.#p); this.#p = p; this.#moved = true; if (this.#free) this.#keep(); else if (Object.values(this.#want).some(n => n)) { this.#touch.clear(); this.home(); } this.#ask(); } return this; }
-  #go(ms) { this.#glide = this.#now && this.#shown && ms && !this.#calm.matches ? { from: this.#now, t0: performance.now(), ms } : null; this.#ask(); return this; }
+  #go(ms) { this.#glide = this.#now && this.#shown && ms && !this.#calm.matches ? { from: this.#now, t0: performance.now(), ms } : null; this.#moved = true; this.#ask(); return this; }
   view(v, ms = 700) { v = typeof v === 'string' ? VIEWS[v] ?? VIEWS.hero : v; this.#fixed = v || null; return this.#go(ms); }
   // free look
   explore(on, ms = 1100) { this.#free = !!on; this.#touch.clear(); this.#hold(); this.#hand = rested(); this.#want = rested(); this.#whence = null; this.#c.style.touchAction = on ? 'none' : ''; this.#c.parentNode[on ? 'addEventListener' : 'removeEventListener']('wheel', this.#wheel, { passive: false }); return this.#go(ms); }
@@ -766,7 +832,7 @@ export class Garden {
     return this;
   }
   home() { this.#hold(); this.#back = true; this.#want = rested(); this.#hand.yaw -= Math.round(this.#hand.yaw / TAU) * TAU; this.#ask(); return this; }
-  place(x, y, scale) { this.#place = typeof x === 'object' ? x : [x, y, scale]; this.#ask(); return this; }
+  place(x, y, scale) { this.#place = typeof x === 'object' ? x : [x, y, scale]; const at = JSON.stringify(this.#place); if (at !== this.#at) { this.#at = at; this.#moved = true; this.#ask(); } return this; }
   // how far beside the middle the model is largest in this room, at step p. For the page's layout, once per window size
   aside(p, room) {
     if (!this.#cam) return 0; const was = this.#p, c = this.#c, a = c.clientWidth / c.clientHeight; this.#p = p; const q = this.#road(room.tall); this.#stand({ ...q, d: q.size / 2 / HALF }, a); const best = beside(x => this.#fit(a, { ...room, x })[2]); this.#p = was; return best;
@@ -777,9 +843,9 @@ export class Garden {
   get near() { return smooth(0, 0.35, this.#hand.zoom); }
   async still(width, height, place = [0, 0, 0.94]) { // the garden as it stands now, in the middle of its own picture
     await this.ready; this.#soft = false; const out = document.createElement('canvas'), lay = this.#lay; out.width = width; out.height = height; if (lay) { for (const n of lay.names) this.lays[n].uLay.value = 1; this.#lay = null; this.#dirty = true; }
-    this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); out.getContext('2d').drawImage(this.#c, 0, 0); this.draw();
+    await this.calm; this.#r.setSize(width, height, false); this.#shoot(performance.now(), width, height, width / 700, place); if (this.#fine && !this.plan?.[0].visible) { this.#wipe(); this.#film(width, height); for (let i = 0; i < CALM.n[+this.#low]; i++) this.#expose(i, width, height, width / 700, place); this.#print(1); this.#wipe(); } out.getContext('2d').drawImage(this.#c, 0, 0); this.draw(); this.#moved = true; this.#ask();
     return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error('No picture')))));
   }
-  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.words?.remove(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.top?.dispose(); this.#r?.dispose(); }
+  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); clearTimeout(this.#rest); clearTimeout(this.#letGo); this.#off.forEach(f => f()); this.#scene?.traverse(o => { o.geometry?.dispose(); [o.material ?? []].flat().forEach(m => m.dispose()); }); this.#scene?.environment?.dispose(); this.words?.remove(); Object.values(this.tex ?? {}).forEach(t => { t.tC.value.dispose(); t.tN.value.dispose(); }); this.dummy?.dispose(); this.top?.dispose(); this.#wipe(); this.quad?.geometry.dispose(); for (const m of Object.values(this.lab ?? {})) m.dispose(); this.#r?.dispose(); }
 }
 const noise2 = (x, z) => clamp(0.5 + 0.6 * wave(x * 0.9, z * 0.9));

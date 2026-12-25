@@ -101,8 +101,8 @@ addEventListener('scroll', ask, { passive: true }); addEventListener('resize', r
 
 room();
 try { // `load` moves the thin line at the top: the code has arrived, then the garden's own steps
-  const load = f => { making.style.setProperty('--load', f.toFixed(3)); loading.to(0.55 * f); }, { Garden } = await import('./garden.js'), g = new Garden(canvas); load(0.3); g.loading = f => load(0.3 + 0.7 * f); g.set(choice); await g.ready; g.set(choice); // chosen meanwhile
-  loading.to(0.75); await loading.until(g.extra); await loading.each(stops(LAST), q => g.making(q).draw()); garden = g; // the whole job once, behind the loading screen
+  const load = f => { making.style.setProperty('--load', f.toFixed(3)); loading.to(0.55 * f); }, { Garden } = await import('./garden.js'), g = new Garden(canvas); load(0.3); g.loading = f => load(0.3 + 0.7 * f); g.behind = true; g.set(choice); await g.ready; g.set(choice); // chosen meanwhile
+  loading.to(0.7); await loading.until(g.extra); loading.to(0.9); await loading.until(g.calm); await loading.each(stops(LAST), q => g.making(q).draw()); garden = g; g.behind = false; // the picture at rest and the whole job once, behind the loading screen
   p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live'); loading.done(canvas);
 } catch (e) {
   loading.done();
