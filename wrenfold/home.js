@@ -2,6 +2,7 @@
 // Which watch is made is `model`. "See it built" jumps from any room to 3, where the picture is the same, and scrolling back out of the making returns to that room.
 import { Watch } from './watch.js';
 import { WATCHES, gbp } from './data.mjs';
+import { loading, stops } from './loading.js';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)], clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const making = $('#making'), stage = $('.stage'), steps = $$('.step'), LAST = steps.length - 1, ROOMS = WATCHES.length - 1, DRAWN = ROOMS + 2, REST = 0.2, body = document.body, head = $('header'), rail = $('.rooms'), links = [...rail.children];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,8 +57,13 @@ $$('a[href="#visit"]').forEach(a => a.addEventListener('click', e => { if (plain
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', fresh); calm.addEventListener('change', ask); measure();
 WATCHES.forEach((w, i) => steps[i].removeAttribute('id')); // or the browser scrolls to them after us. The page of pictures gets them back
 { const i = WATCHES.findIndex(w => '#' + w.id === location.hash); if (i > 0) jump(i); else shown = rests(raw()); } draw();
-try { watch = new Watch($('#watch'), { v: Math.min(shown, ROOMS) }); draw(); await watch.ready; watch.drag(true); ask(); body.classList.add('live'); watch.full.then(ask, e => console.warn('The movement could not be made.', e)); }
-catch (e) {
+loading.to(0.35);
+try {
+  const made = new Watch($('#watch'), { v: Math.min(shown, ROOMS) }); made.place(...frame.place); await made.ready; loading.to(0.7); await loading.until(made.full);
+  await loading.each([...stops(ROOMS, 2).map(v => [v, 0]), ...stops(LAST - ROOMS).map(d => [ROOMS, d])], at => made.show(...at)); // the whole walk once, behind the loading screen
+  watch = made; draw(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
+} catch (e) {
+  loading.done();
   console.warn('No 3D here, showing pictures instead.', e); watch = undefined; WATCHES.forEach((w, i) => { steps[i].id = w.id; });
   removeEventListener('scroll', ask); removeEventListener('resize', fresh); calm.removeEventListener('change', ask); cancelAnimationFrame(raf); raf = 1;
   body.classList.add('still'); delete body.dataset.room; lens.style.clipPath = ''; steps.forEach(s => { s.removeAttribute('style'); s.inert = false; });

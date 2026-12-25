@@ -55,3 +55,10 @@
   .strip { position: static; }
 }
 @media (scripting: none) and (max-width: 899px) { .step, .step:has(h1) { margin: 2.4rem 1.1rem; } }
+
+/* the loading screen, run by loading.js. Without scripts it is not there, and if the script never comes it leaves by itself */
+#loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .5s, visibility 0s .5s; animation: loading-lost 0s 12s forwards; gap: .5rem; background: var(--ground); color: var(--cream); }
+#loading.gone { opacity: 0; visibility: hidden; pointer-events: none; } #loading p { margin: 0; } #loading b { font-variant-numeric: lining-nums tabular-nums; }
+@keyframes loading-lost { to { visibility: hidden; } } @media (scripting: none) { #loading { display: none; } }
+#loading svg { width: clamp(6rem, 24svh, 12rem); margin-bottom: 1rem; fill: none; stroke-width: 8; } #loading .wax { stroke: var(--light); } #loading .gold { stroke: var(--gold); stroke-dasharray: var(--p, 0) 1; } #loading .gem { stroke: var(--cream); stroke-width: 1.6; stroke-linejoin: round; fill: var(--ground); }
+#loading .logo { font-size: clamp(1.3rem, 4svh, 2rem); padding-left: .24em; } #loading p:last-child { color: var(--dim); }

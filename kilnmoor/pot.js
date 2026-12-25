@@ -373,14 +373,14 @@ export class Pot {
     this.#now = this.#to = spec(this.#pot); this.#prepare(); await r.compileAsync(s, this.#cam);
     if (this.#dead) return;
     s.traverse(o => { o.visible = true; }); r.setSize(8, 8, false); r.render(s, this.#cam);   // everything goes to the graphics card once, behind the picture, so nothing stutters when it first comes in
-    this.#listen(); this.#ask(); if (!low) setTimeout(() => this.#warm(), 400);
+    this.#listen(); this.#ask(); this.fired = low ? Promise.resolve() : this.#warm();   // fired: the fire can be drawn too
   }
 
   #warm() {   // the shaders for the fire, made before they are needed
     if (this.#dead) return;
     const r = this.#r, t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
       uniforms: { t: { value: t.texture }, uTime: this.#time, uHeat: { value: 0 }, uCm: { value: 1 }, uAspect: { value: 1 }, uFloor: { value: 0 }, uLod: { value: 3 } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: NOISE + HAZE })), s = new THREE.Scene(); q.frustumCulled = false; s.add(q);
-    this.#hot = { t, q, s, ready: false }; const wait = [r.compileAsync(s, this.#cam)]; r.setRenderTarget(t); wait.push(r.compileAsync(this.#scene, this.#cam)); r.setRenderTarget(null); Promise.all(wait).then(() => { if (this.#dead) return; this.#hot.ready = true; this.#ask(); });
+    this.#hot = { t, q, s, ready: false }; const wait = [r.compileAsync(s, this.#cam)]; r.setRenderTarget(t); wait.push(r.compileAsync(this.#scene, this.#cam)); r.setRenderTarget(null); return Promise.all(wait).then(() => { if (this.#dead) return; this.#hot.ready = true; this.#ask(); });
   }
   #paint(st) {
     const r = this.#r, h = st.heat; if (h <= 0.001 || !this.#hot?.ready) return r.render(this.#scene, this.#cam);

@@ -2,6 +2,7 @@
 // The scroll position is the only state of the story; the floor is the only state of the picker, and says which kind of flat it is.
 import { Tower, level } from './tower.js';
 import { SITE, FLOORS, GARDENS, FLATS, SPEC, flatOn, nearest, floorsOf, priceOf, walkLink, gbp } from './data.mjs';
+import { loading, stops } from './loading.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, making = $('#making'), steps = $$('.step'), canvas = $('#building');
@@ -177,6 +178,9 @@ $('form').addEventListener('submit', e => {
 const from = /walk\.html/.test(document.referrer) && performance.getEntriesByType('navigation')[0]?.type !== 'reload' || performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ? left() : null; if (from) { history.scrollRestoration = 'manual'; stand(from); addEventListener('load', () => setTimeout(() => { history.scrollRestoration = 'auto'; })); }
 say(); go();
 
+loading.to(0.5);
 try {
-  const first = new Tower(canvas); await first.ready; house = first; shown = 0; house.place(...room()).making(p); house.after = ride; if (from?.shot) { root.classList.add('live'); window.house = house; await flyOut(from); } else { light(); label(); root.classList.add('live'); window.house = house; }
-} catch (e) { console.warn(e); $('#shot')?.remove(); root.classList.remove('flying'); root.classList.add('nogl'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); }
+  const first = new Tower(canvas); await first.ready; loading.to(0.75); await loading.until(first.whole); await loading.until(first.room(flatOn(pick.floor)));
+  await loading.each(stops(LAST + 1), q => first.making(q).draw()); house = first; // the whole story once, behind the loading screen
+  shown = 0; house.place(...room()).making(p); house.after = ride; if (from?.shot) { root.classList.add('live'); window.house = house; await flyOut(from); } else { light(); label(); root.classList.add('live'); window.house = house; loading.done(canvas); }
+} catch (e) { loading.done(); console.warn(e); $('#shot')?.remove(); root.classList.remove('flying'); root.classList.add('nogl'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); }

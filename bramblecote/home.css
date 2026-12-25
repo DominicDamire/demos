@@ -272,3 +272,10 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 }
 @media (scripting: none) and (max-aspect-ratio: 1/1) { #making { --bar: calc(var(--row) + 2px); } .block .button { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* the loading screen, run by loading.js. Without scripts it is not there, and if the script never comes it leaves by itself */
+#loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .5s, visibility 0s .5s; animation: loading-lost 0s 12s forwards; gap: 1.1rem; background: var(--paper); color: var(--pen); }
+#loading.gone { opacity: 0; visibility: hidden; pointer-events: none; } #loading p { margin: 0; } #loading b { font-variant-numeric: lining-nums tabular-nums; }
+@keyframes loading-lost { to { visibility: hidden; } } @media (scripting: none) { #loading { display: none; } }
+#loading .firm { font-size: clamp(2rem, 6svh, 3.4rem); line-height: 1; letter-spacing: -.01em; } #loading p:last-child { font: 400 var(--small)/1.4 var(--mono); }
+.rule { display: block; width: min(72vw, 22rem); height: .7rem; border: 1px solid var(--pen); background: linear-gradient(var(--pen) 0 0) 0 50% / calc(var(--p, 0) * 100%) 1px no-repeat, repeating-linear-gradient(90deg, var(--pen) 0 10%, transparent 10% 20%) 0 0 / 100% 100%; position: relative; } .rule::after { content: ''; position: absolute; inset: 0 0 0 calc(var(--p, 0) * 100%); background: var(--paper); }

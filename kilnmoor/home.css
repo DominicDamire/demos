@@ -116,3 +116,10 @@ footer { background: var(--ink); color: #b9cccf; display: flex; flex-wrap: wrap;
   .poster { position: static; display: block; height: min(60svh, 92vw); margin: 0 auto; translate: none; } .step { display: block; position: static; opacity: 1; translate: none !important; width: auto; color: inherit; } .step { padding: 1.5rem var(--side); pointer-events: auto; } .say { margin-top: .7rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* the loading screen, run by loading.js. Without scripts it is not there, and if the script never comes it leaves by itself */
+#loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .5s, visibility 0s .5s; animation: loading-lost 0s 12s forwards; gap: .5rem; background: var(--plaster); color: var(--ink); }
+#loading.gone { opacity: 0; visibility: hidden; pointer-events: none; } #loading p { margin: 0; } #loading b { font-variant-numeric: lining-nums tabular-nums; }
+@keyframes loading-lost { to { visibility: hidden; } } @media (scripting: none) { #loading { display: none; } }
+#loading svg { width: clamp(4.5rem, 17svh, 9rem); margin-bottom: 1rem; overflow: visible; fill: color-mix(in oklab, #7d6a5c, var(--ember) calc(var(--p, 0) * 100%)); filter: drop-shadow(0 0 calc(var(--p, 0) * 2.2rem) rgb(255 122 48 / .75)); }
+#loading p { font: 600 clamp(1.5rem, 4.2svh, 2.4rem)/1.1 Besley, Georgia, serif; } #loading p:last-child { font: 400 1.06rem/1.5 Hanken, system-ui, sans-serif; color: var(--dim); }

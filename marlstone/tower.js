@@ -455,7 +455,7 @@ export class Tower {
     this.boxes = [A, B].map(b => { const h = level(b.top + 1), m = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0, h, b.z1 - b.z0)); m.position.set((b.x0 + b.x1) / 2, h / 2, (b.z0 + b.z1) / 2); m.visible = false; base.add(m); return m; }); { const h = level(39), m = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 4.8)); m.position.y = h / 2; m.visible = false; base.add(m); this.boxes.push(m); } // and the glass link between them
     this.pose(this.canvas.clientWidth || 1, this.canvas.clientHeight || 1); await r.compileAsync(scene, this.cam); if (!this.alive) return; this.open = true; // shaders first, off the main thread
     for (const p of [2, 3, 4.4, 6.5, 0.5]) { r.setSize(64, 64, false); this.p = p; this.draw(64, 64); await new Promise(ok => setTimeout(ok)); if (!this.alive) return; } this.p = this.want ?? 0; // every material once, small, so no chapter stutters when it is first reached
-    this.seen.observe(this.canvas); this.size(); this.detail = false; this.site().catch(e => console.warn('building site:', e));
+    this.seen.observe(this.canvas); this.size(); this.detail = false; this.whole = this.site().catch(e => console.warn('building site:', e)); // whole: the building site is there too
   }
   // the building site comes last, in the gaps between frames: the first picture does not need it
   async site() {

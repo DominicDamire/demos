@@ -1,6 +1,7 @@
 // The home page: one ring is made as the visitor scrolls. #making is tall, its stage stays put, the scroll position is the only state.
 import { Ring } from './ring.js';
 import { FIRST, METALS, CUTS, priceOf, writeRing, gbp } from './data.mjs';
+import { loading, stops } from './loading.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const making = $('#making'), stage = $('.stage', making), steps = $$('.step', making), bar = $('.strip'), menu = $('.top');
@@ -56,7 +57,9 @@ say(); go();
 
 // No WebGL: the picture stays and the words stand under it, one after another
 const still = () => { making.classList.add('still'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); };
+loading.to(0.5);
 try {
   const first = new Ring($('#ring'), { quality: 'auto' });
-  await first.ready; ring = first; ring.set(choice); ring.place(...room()); ring.making(p); making.classList.add('live');
-} catch (e) { console.warn(e); still(); }
+  await first.ready; first.set(choice).place(...room()); await loading.each(stops(LAST, 3), q => first.making(q).draw()); // the whole making once, behind the loading screen
+  ring = first; ring.set(choice); ring.place(...room()); ring.making(p); ring.draw(); making.classList.add('live'); loading.done($('#ring'));
+} catch (e) { loading.done(); console.warn(e); still(); }

@@ -247,7 +247,6 @@ export class Walk {
     try {
       for (;;) {
         const at = this.#want, near = [Math.round(at), floor(at), Math.ceil(at), floor(at) + 1, floor(at + 0.001) - 1].filter(i => i >= 0 && i < 4), next = near.find(i => !this.#rooms[i]);
-        this.#rooms.forEach((k, i) => { if (k && abs(i - at) >= 2) { this.#free(k); this.#rooms[i] = null; } });
         if (next === undefined && this.#ground) break; if (this.#dead) break;
         if (next === undefined || (!this.#ground && this.#rooms[clamp(Math.round(at), 0, 3)])) this.#ground = await this.#make(-1); else { const k = await this.#make(next); if (this.#dead) { this.#free(k); break; } this.#rooms[next] = k; }
         this.#told();
@@ -256,9 +255,9 @@ export class Walk {
   }
   // stops after the room you are in: the first picture needs no more
   async first(v) { const i = Math.round(v); this.#rooms[i] ??= await this.#make(i); }
-  // the shaders of the rooms still to come: each room is made once while the page rests and given back. three.js keeps a shader until its material is disposed, so #free leaves the materials alone, and coming back to a room costs no compiling
+  // the rooms still to come, made while the page rests. A room that is there stays: a few megabytes, and nothing is built again on the way back
   async ahead() {
-    for (const i of MAKE.keys()) { if (this.#busy || this.#dead || this.#rooms[i]) continue; this.#busy = true; try { this.#free(await this.#make(i)); } finally { this.#busy = false; } if (!this.#dead) await this.tend(this.#want); }
+    for (const i of MAKE.keys()) { if (this.#busy || this.#dead || this.#rooms[i]) continue; this.#busy = true; try { const k = await this.#make(i); if (this.#dead) this.#free(k); else this.#rooms[i] = k; } finally { this.#busy = false; } if (!this.#dead) await this.tend(this.#want); }
   }
   #free(k) { this.root.remove(k.group); k.group.traverse(o => { o.geometry?.dispose(); }); k.kept.forEach(t => t.dispose()); }
   get alive() { return this.#rooms.some(k => k?.group.visible); }

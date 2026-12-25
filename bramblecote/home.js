@@ -1,5 +1,6 @@
 import { FIRST, groundOf, priceOf, gbp } from './data.mjs';
 import { fit as place, beside, OPENING } from './fit.mjs';
+import { loading, stops } from './loading.js';
 
 const $ = s => document.querySelector(s), making = $('#making'), stage = $('.stage'), canvas = stage.querySelector('canvas'), poster = $('.poster');
 const steps = [...stage.querySelectorAll('.step')], top = $('.top'), LAST = steps.length - 1, REST = 0.22;
@@ -100,9 +101,11 @@ addEventListener('scroll', ask, { passive: true }); addEventListener('resize', r
 
 room();
 try { // `load` moves the thin line at the top: the code has arrived, then the garden's own steps
-  const load = f => making.style.setProperty('--load', f.toFixed(3)), { Garden } = await import('./garden.js'), g = new Garden(canvas); load(0.3); g.loading = f => load(0.3 + 0.7 * f); g.set(choice); await g.ready; garden = g.set(choice); // chosen meanwhile
-  p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live');
+  const load = f => { making.style.setProperty('--load', f.toFixed(3)); loading.to(0.55 * f); }, { Garden } = await import('./garden.js'), g = new Garden(canvas); load(0.3); g.loading = f => load(0.3 + 0.7 * f); g.set(choice); await g.ready; g.set(choice); // chosen meanwhile
+  loading.to(0.75); await loading.until(g.extra); await loading.each(stops(LAST), q => g.making(q).draw()); garden = g; // the whole job once, behind the loading screen
+  p = calm.matches ? Math.round(aim()) : aim(); garden.making(p); room(); garden.draw(); tell(); garden.drawn = () => { if (garden.near > 0 || near > 0) { near = garden.near; tell(); } else point(); const s = `1:${Math.max(5, Math.round(garden.scale / 5) * 5)}`; if (s !== scale) $('#scale').textContent = scale = s; }; making.classList.add('live'); loading.done(canvas);
 } catch (e) {
+  loading.done();
   console.warn('No 3D here, showing the picture instead.', e);
   garden = null; flat = true; making.classList.add('flat'); poster.removeAttribute('style');
   for (const s of steps) { s.removeAttribute('style'); s.inert = false; }

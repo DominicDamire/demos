@@ -1,5 +1,6 @@
 // The home page: one pot is made as the visitor scrolls. #making is tall, its stage stays put, the scroll position is the only state.
 import { FIRST, PIECES, GLAZES, MAKING, potName, heightOf, gbp } from './data.mjs';
+import { loading, stops } from './loading.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const making = $('#making'), stage = $('.stage', making), steps = $$('.step', making), bar = $('.strip'), menu = $('.top'), poster = $('.poster', making);
@@ -69,8 +70,9 @@ addEventListener('scroll', go, { passive: true }); addEventListener('resize', ()
 measure(); p = calm.matches ? Math.round(at()) : at(); hang(); tell(); go();
 
 // No WebGL: the picture stays and the words stand under it, one after another
+loading.to(0.45);
 try {
   const { Pot, heatAt: fire } = await import('./pot.js'), first = new Pot($('#pot'));
-  await first.ready; heatAt = fire; pot = first;
-  pot.set(choice).turn(true).drag(true); put(); making.classList.add('live'); tell();
-} catch (e) { console.warn(e); cancelAnimationFrame(frame); frame = 0; making.classList.add('still'); poster.removeAttribute('style'); steps.forEach(s => { s.inert = false; }); }
+  await first.ready; heatAt = fire; loading.to(0.65); await loading.until(first.fired); await loading.each(stops(LAST, 4), q => first.making(q).draw()); // the whole making once, behind the loading screen
+  pot = first; pot.set(choice).turn(true).drag(true); put(); pot.draw(); making.classList.add('live'); tell(); loading.done($('#pot'));
+} catch (e) { loading.done(); console.warn(e); cancelAnimationFrame(frame); frame = 0; making.classList.add('still'); poster.removeAttribute('style'); steps.forEach(s => { s.inert = false; }); }
