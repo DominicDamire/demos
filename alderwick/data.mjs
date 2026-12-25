@@ -95,3 +95,22 @@ export const CRAFT = [
 ];
 // How much of the lower part has to go dark for the words: a coat leaves them room on both sides, a table or a close-up does not.
 export const shade = p => { const at = i => +![0, 7, 9].includes(i), i = Math.min(8, Math.max(0, Math.floor(p))); return at(i) + (at(i + 1) - at(i)) * (p - i); };
+
+// The work by hand, in the order it is done: [name, text, photograph, a smaller second one]. The words say what the step is, never whose bench it is.
+export const WORK = [
+  ['Chalked', 'The paper pattern is laid on the cloth and drawn round in chalk. Where a line must show on both layers, loops of thread are sewn through and snipped apart.', 'chalk'],
+  ['Cut', 'Long shears, kept for cloth alone. The cut runs outside the chalk, and the spare cloth stays in the seams as inlay, so the coat can be let out later.', 'cut', 'bench'],
+  ['Sewn by hand', 'A needle, a thimble and a length of silk. The canvas is stitched to the lapel, the linings are felled, and each buttonhole is worked with a knot at every stitch.', 'sew', 'needle'],
+  ['Pressed', 'Wool takes a shape from heat, steam and weight, and keeps it when it cools. Seams are pressed as they are sewn, and the whole coat once more before it is yours.'],
+  ['Fitted', 'Usually three fittings. Between them the coat waits on a stand, comes apart where it must change, and is sewn again.', 'stand', 'lapel'],
+];
+// Photographs from Wikimedia Commons, each cropped and colour graded, each still under its own licence. Fetched 2026-12-25. build.mjs writes credits.html and CREDITS.md from this.
+export const PHOTOS = {
+  chalk: { w: 1230, h: 820, alt: "Chalk lines and loops of yellow thread on dark wool cloth", cap: "Chalk lines and thread tacks on wool.", title: "Tailors tacks.jpg", by: "kellyhogaboom", licence: "CC BY-SA 2.0", deed: "https://creativecommons.org/licenses/by-sa/2.0/", page: "https://commons.wikimedia.org/wiki/File:Tailors_tacks.jpg" },
+  cut: { w: 1240, h: 827, alt: "A hand guiding shears along a chalk line on cloth", cap: "Shears following a chalk line.", title: "Cloths Tailoring.jpg", by: "Yemi festus", licence: "CC BY-SA 4.0", deed: "https://creativecommons.org/licenses/by-sa/4.0/", page: "https://commons.wikimedia.org/wiki/File:Cloths_Tailoring.jpg" },
+  bench: { w: 800, h: 600, alt: "Heavy tailor's shears and a tape measure on a worn wooden bench", cap: "Shears and a tape measure on a cutting bench.", title: "Tailor´s shop - Werkstatt 2.jpg", by: "Wolfgang Sauber", licence: "CC BY-SA 3.0", deed: "https://creativecommons.org/licenses/by-sa/3.0/", page: "https://commons.wikimedia.org/wiki/File:Tailor%C2%B4s_shop_-_Werkstatt_2.jpg" },
+  sew: { w: 1280, h: 853, alt: "Fingers and a thimble working a buttonhole in grey-green wool", cap: "A buttonhole worked by hand, with a thimble.", title: "Handgenähtes Knopfloch Sven Krolczik.jpg", by: "Sven Krolczik", licence: "CC BY-SA 4.0", deed: "https://creativecommons.org/licenses/by-sa/4.0/", page: "https://commons.wikimedia.org/wiki/File:Handgen%C3%A4htes_Knopfloch_Sven_Krolczik.jpg" },
+  needle: { w: 800, h: 600, alt: "Thread through the eye of a needle, seen very close", cap: "Thread in the eye of a needle.", title: "A stitch in time - Flickr - Ray Best Through the lens.jpg", by: "Ray Best Through the lens", licence: "CC BY 2.0", deed: "https://creativecommons.org/licenses/by/2.0/", page: "https://commons.wikimedia.org/wiki/File:A_stitch_in_time_-_Flickr_-_Ray_Best_Through_the_lens.jpg" },
+  stand: { w: 1040, h: 1300, alt: "An old tailor's stand covered in linen, with a turned wooden cap", cap: "A tailor's stand, covered in linen.", title: "Dress form IMGP0821.jpg", by: "Nikodem Nijaki", licence: "CC BY-SA 3.0", deed: "https://creativecommons.org/licenses/by-sa/3.0/", page: "https://commons.wikimedia.org/wiki/File:Dress_form_IMGP0821.jpg" },
+  lapel: { w: 720, h: 900, alt: "The lapel of a dark twill coat with a hand-worked buttonhole", cap: "A lapel and its buttonhole, finished.", title: "English tailoring lapel.jpg", by: "Cantabrucu", licence: "CC0", deed: "https://creativecommons.org/publicdomain/zero/1.0/", page: "https://commons.wikimedia.org/wiki/File:English_tailoring_lapel.jpg" },
+};
