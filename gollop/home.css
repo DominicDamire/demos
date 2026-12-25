@@ -19,6 +19,11 @@ nav { display: flex; gap: 8px; margin-left: auto; } nav a { padding: 10px 18px; 
 .pill { display: inline-block; padding: .72em 1.5em .78em; border-radius: 99px; background: var(--deep); color: #fffdf6; text-decoration: none; font-weight: 800; font-size: clamp(17px, 1.1vw + 7px, 28px); line-height: 1.1; white-space: nowrap; transition: transform .2s cubic-bezier(.2,.9,.3,1.6); } .pill.big { font-size: clamp(19px, 1.5vw + 8px, 40px); }
 @media (hover: hover) { .pill:hover, .turn:hover svg, .count button:hover:enabled { transform: scale(1.06) rotate(-1.5deg); } nav a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
+/* ---- the pour: while the 3D cans are made the name fills with fizz, at the top of the page in white, behind the cans in the colour of the flavour. Then the big one is drunk empty */
+.wait { position: absolute; left: 50%; top: clamp(58px, 7.6vh, 84px); transform: translate(-50%, -12px); padding: .3em 1em .36em; border-radius: 99px; background: var(--ink); color: #fffdf6; font-weight: 800; font-size: 16px; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; } .waits .wait { opacity: 1; transform: translate(-50%, 0); }
+.drink { fill: var(--a); transform: translateY(calc(104px - var(--pour, 0) * 112px)); transition: transform .7s cubic-bezier(.3,.7,.3,1); } .fizz { fill: var(--b); } .dry { fill: #2a1a38; } .sip .drink, .sip .dry { fill: var(--deep); } .sip .dry { opacity: .32; } .sip .fizz { fill: none; }
+@media (scripting: enabled) { .pouring .sip .line { stroke: url(#sip); } .pouring .gulp .line { stroke: url(#gulp); } } .ready .gulp .line { animation: gulp .9s; } @keyframes gulp { 0% { stroke: var(--a); } 100% { stroke: #2a1a38; } }
+
 /* ---- the film */
 #film { position: relative; height: 1000vh; height: 1000svh; } #flavours { position: absolute; top: 0; }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; contain: strict; background: var(--night); color: var(--ink); --deep: var(--ink); touch-action: pan-y; } .step[data-at="0"], .step[data-at="7"] { --deep: #fffdf6; color: #fffdf6; } .stage.on { cursor: pointer; } .stage.held { cursor: grabbing; }
@@ -29,10 +34,10 @@ nav { display: flex; gap: 8px; margin-left: auto; } nav a { padding: 10px 18px; 
 /* the lip of the drink: a thin film runs ahead of it, light catches the edge */ .flood .film { opacity: .42; } .flood .lip { fill: none; stroke: #fff; stroke-width: 3.5; opacity: .7; vector-effect: non-scaling-stroke; } .flood .low { stroke-width: 9; opacity: .16; }
 .back, .front, canvas, .cans { position: absolute; inset: 0; } canvas { width: 100%; height: 100%; opacity: 0; } .live canvas { opacity: 1; transition: opacity .25s; } .front { pointer-events: none; } .front a, .front button { pointer-events: auto; }
 /* the poster. --h is the height of a can, --f the floor, from the bottom of the window */
-.can { position: absolute; left: calc(50% + var(--x) * 100%); bottom: calc(var(--f) * 100% - var(--s) * .1 - var(--s) * .008); height: calc(var(--s) * 1.25); width: auto; aspect-ratio: 1; transform: translate(-50%, 0); --s: calc(min(56vh, 36vw) * var(--k)); filter: brightness(.58) saturate(.75); } .live .cans { opacity: 0; visibility: hidden; transition: opacity .2s .15s, visibility 0s .4s; }
-.cans::before { content: ''; position: absolute; left: 50%; bottom: 14%; width: 70%; height: 34%; transform: translateX(-50%); background: radial-gradient(closest-side, var(--a), transparent); opacity: .6; }
-.c0 { --x: 0; --f: .303; --k: 1; z-index: 2; filter: none; } .c1, .c4 { --x: .228; --f: .318; --k: .878; z-index: 1; } .c4 { --x: -.228; } .c2, .c3 { --x: .386; --f: .362; --k: .738; } .c3 { --x: -.386; }
-.flat .can { transition: left .5s, bottom .5s, height .5s, filter .5s; }
+.can { position: absolute; left: calc(50% + var(--x) * 100%); bottom: calc(var(--f) * 100% - var(--s) * .1 - var(--s) * .008); height: calc(var(--s) * 1.25); width: auto; aspect-ratio: 1; transform: translate(calc(-50% + var(--away, 0px) * var(--way, 1)), 0); background: center / 100% 100% no-repeat; --s: calc(min(56vh, 36vw) * var(--k)); filter: brightness(.58) saturate(.75); } .live .cans { opacity: 0; visibility: hidden; transition: opacity .2s .15s, visibility 0s .4s; }
+.cans::before { content: ''; position: absolute; left: 50%; bottom: 14%; width: 70%; height: 34%; transform: translateX(-50%); background: radial-gradient(closest-side, var(--a), transparent); opacity: var(--pool, .6); }
+.c0 { transform-origin: 50% 50%; transform: translate(-50%, var(--up, 0)) rotate(var(--lean, 0rad)) scale(var(--big, 1)); --x: 0; --f: .303; --k: 1; z-index: 2; filter: none; } .c1, .c4 { --x: .228; --f: .318; --k: .878; z-index: 1; } .c4 { --x: -.228; --way: -1; } .c2, .c3 { --x: .386; --f: .362; --k: .738; } .c3 { --x: -.386; --way: -1; }
+body:not(.live) .can { transition: left .5s, bottom .5s, height .5s, filter .5s; }
 .move { will-change: transform; } .step { position: static; }
 .word { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-weight: 900; line-height: .86; letter-spacing: -.025em; } .word span { display: inline-block; }
 .sign { position: absolute; left: 50%; top: 15%; width: min(94%, 200vh); translate: -50% 0; } .open { position: absolute; left: var(--side); top: clamp(66px, 10vh, 130px); max-width: 20em; font-weight: 800; font-size: clamp(18px, 1.2vw + 6px, 34px); line-height: 1.05; }
@@ -51,7 +56,7 @@ nav { display: flex; gap: 8px; margin-left: auto; } nav a { padding: 10px 18px; 
 .buy { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; } .buy p { font-weight: 800; font-size: clamp(17px, 1.2vw + 7px, 30px); margin-bottom: .6em; } .buy .pill { background: var(--a); color: var(--ink); }
 
 @media (max-aspect-ratio: 4/5) {
-  .can { --s: calc(min(45vh, 92vw) * var(--k)); } .c0 { --f: .341; } .c1, .c4 { --x: .331; --f: .366; --k: .79; } .c4 { --x: -.331; } .c2, .c3 { opacity: 0; --x: .36; --k: .7; } .c3 { --x: -.36; } .cans::before { width: 130%; bottom: 24%; height: 26%; }
+  .can { --s: calc(min(45vh, 92vw) * var(--k)); } .c0 { --f: .341; --k: .97; } .c1, .c4 { --x: .331; --f: .366; --k: .79; } .c4 { --x: -.331; } .c2, .c3 { display: none; --x: .36; --k: .7; } .c3 { --x: -.36; } .cans::before { width: 130%; bottom: 24%; height: 26%; }
   .sign { top: 15.5%; width: 94%; } .open { left: 0; right: 0; max-width: none; top: 9.5vh; text-align: center; font-size: min(5vw, 30px); }
   .named { bottom: 4.5%; } .named h2 { font-size: min(8.2vw, 7vh); } .names { margin-bottom: 3vh; } .names > div { min-width: 0; } .turn { position: absolute; bottom: 0; width: 46px; } .prev { left: 3%; } .next { right: 3%; } .dots { gap: 2px; }
   .one { top: 11%; } .two { bottom: 14%; } .two span { top: 0; } .tag { top: auto; bottom: 3%; right: 5%; } .good { left: 5%; bottom: 12%; }
