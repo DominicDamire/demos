@@ -55,7 +55,7 @@ const name = () => {
       const to = q => (rows ? (q.via.at(-1)?.[0] ?? q.x) : (q.via.at(-1)?.[1] ?? q.y)), row = sides[side].sort((a, b) => a.k - b.k);
       while (full(row)) row.pop(); row.sort((a, b) => to(a) - to(b));
       let end = from; for (const q of row) { q.s = Math.max(end, to(q) - size(q) / 2); end = q.s + size(q) + gap; } end = till; for (const q of [...row].reverse()) { q.s = Math.min(q.s, end - size(q)); end = q.s - gap; }
-      for (const q of row) { const x = rows ? q.s : side ? Math.min(W - pad - q.w, W / 2 + near) : Math.max(pad, W / 2 - near - q.w), y = rows ? (side ? B - q.h : T) : q.s; wire(q, x, y); thread(q, rows ? [Math.min(x + q.w - 6, Math.max(x + 6, to(q))), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2]); }
+      for (const q of row) { const x = rows ? q.s : side ? Math.min(W - pad - q.w, W / 2 + near) : Math.max(pad, W / 2 - near - q.w), y = rows ? (side ? B - q.h : T) : q.s; wire(q, x, y); const ay = q.via.at(-1)?.[1] ?? q.y; if (rows && n !== 3 && (side ? ay > y : ay < y + q.h)) continue; /* the name already lies on its part or just past it: a line would run back through the name, or up into the head */ thread(q, rows ? [Math.min(x + q.w - 6, Math.max(x + 6, to(q))), side ? y - 3 : y + q.h + 3] : [side ? x - 5 : x + q.w + 5, y + q.h / 2]); }
     }
   }
   wires.innerHTML = lines;

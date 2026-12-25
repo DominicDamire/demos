@@ -76,7 +76,9 @@ const SEAT = {
   wide: [[0, 0.02, 0.9], [0, 0.08, 1], [0, 0.02, 1], [0, 0.24, 0.76], [0, 0.18, 0.76], [0, 0.13, 0.78], [0.04, 0.32, 1], [0, 0.02, 0.9], [0, 0.12, 1], [0, 0.02, 0.9]],
   tall: [[0, 0.26, 1], [0, 0.24, 1], [0, 0.26, 1], [0, 0.23, 0.9], [0, 0.23, 0.92], [0, 0.3, 1], [0, 0.24, 1], [0, 0.26, 1], [0, 0.24, 1], [0, 0.26, 1]],
 };
-export const seat = (p, w, h) => { const S = w >= h ? SEAT.wide : SEAT.tall, i = Math.min(8, Math.max(0, Math.floor(p))), f = p - i, k = f * f * (3 - 2 * f); return S[i].map((x, j) => x + (S[i + 1][j] - x) * k); };
+// The pattern fills the width, so in a tall window that is not very tall its top pieces, the collar first, stood behind the head. There it is drawn smaller.
+const fit = (s, i, w, h) => (i === 3 && w < h ? [s[0], s[1], s[2] * Math.min(1, Math.max(0.78, 0.49 * h / w))] : s);
+export const seat = (p, w, h) => { const S = w >= h ? SEAT.wide : SEAT.tall, i = Math.min(8, Math.max(0, Math.floor(p))), f = p - i, k = f * f * (3 - 2 * f), to = fit(S[i + 1], i + 1, w, h); return fit(S[i], i, w, h).map((x, j) => x + (to[j] - x) * k); };
 
 // What lies under the cloth: picture, name, where it is from and why, what the picture shows, whether it is a wide one. Only what is true of the trade.
 export const STUFF = [
