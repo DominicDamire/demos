@@ -5,7 +5,7 @@ const { sin, cos, PI, abs, sqrt, max, min, floor, ceil, hypot, atan2 } = Math, U
 // n: how many sheets. thick: of the edge. stiff: 0 soft tissue, squeezed in a hand, 1 a sheet that only folds. rise: how far the collar stands up. tall: how far the wrapping goes up
 // look: what flesh('SHEET') in flora.js takes; skin: how deep the creases are, light through the sheet, light in its own shade, how much of the scan of kraft
 export const SHEETS = {
-  tissue: { n: 2, thick: .004, stiff: 0, rise: -.07, look: { color: '#fdfbfa', gloss: .03, through: 1.1, skin: [11, 1.2, .2, 0] } },
+  tissue: { n: 2, thick: .004, stiff: 0, rise: -.07, look: { color: '#fff4e0', gloss: .03, through: 1.6, skin: [11, 1.2, .3, 0] } },
   kraft: { n: 2, thick: .012, stiff: 1, rise: -.04, look: { color: '#e8c093', gloss: .02, through: .25, skin: [3.2, .3, .02, 1] } },
   lavender: { n: 2, thick: .009, stiff: .82, rise: -.04, look: { color: '#bba3e2', gloss: .16, sharp: 5, through: .8, skin: [3.4, .7, .08, .5] } },
   pink: { n: 2, thick: .009, stiff: .82, rise: -.04, look: { color: '#ffd0d5', gloss: .16, sharp: 5, through: .8, skin: [3.4, .7, .08, .5] } },
@@ -47,7 +47,7 @@ export function lay(g, turn, F, C, i = 0, n = 1) {
 }
 
 // the edge has a thickness: four rows more go round it and back underneath, each corner twice, so that it stays a sharp one
-const grid = (N, H, at, thick) => { const pos = [], ap = [], uv = [], idx = [], J = H + (thick ? 4 : 0); for (let j = 0; j <= J; j++) for (let i = 0; i <= N; i++) { const [x, y, z, u, v, ao] = at(i, j > H + 3 ? H - 1 : min(j, H), j > H + 1); pos.push(x, y, z); uv.push(u, v); ap.push(v, 1, ao, .5); } for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; (i + j) % 2 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, a + 1, b + 1, a, b + 1, b); }
+const grid = (N, H, at, thick) => { const pos = [], ap = [], uv = [], idx = [], J = H + (thick ? 4 : 0); for (let j = 0; j <= J; j++) for (let i = 0; i <= N; i++) { const [x, y, z, u, v, ao] = at(i, j > H + 3 ? H - 1 : min(j, H), j > H + 1); pos.push(x, y, z); uv.push(u, v); ap.push(v, j > H + 2 ? 0 : 1, ao, .5); } for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; (i + j) % 2 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, a + 1, b + 1, a, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(ap, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.userData = { free: pos, dark: ap.filter((_, i) => i % 4 === 2), N, H, thick }; return g; };
 const saw = x => abs(((x % 1) + 1) % 1 - .5) * 2, over = v => v.square ? a => Math.pow(Math.pow(abs(cos(a)), v.square) + Math.pow(abs(sin(a)), v.square), -1 / v.square) : () => 1;
 // A sheet in a vessel: it stands up inside the wall, folds over the rim and lies open round it as a wide collar. inner: where it begins, of the opening; outer: how far it goes out

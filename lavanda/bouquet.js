@@ -1,6 +1,6 @@
 // One bouquet in 3D, and how it is gathered. making(p) has no memory: the same p gives the same picture, forwards and backwards.
 import * as THREE from './vendor/three.module.min.js';
-import { adopt, known, crease, WHITE, SHOP as WINDOW, HEADS, MANY, scan, scanned, KINDS, flower, flesh, room, points, stalk, bent, swell, STEM, HANG, FALL, KEY, BACK, rng, clamp, mix, smooth } from './flora.js';
+import { adopt, known, crease, WHITE, SHOP as WINDOW, HEADS, MANY, scan, scanned, KINDS, flower, flesh, room, points, stalk, bent, swell, bakedKind, bloom, sheetOf, STEM, HANG, FALL, KEY, BACK, rng, clamp, mix, smooth } from './flora.js';
 import { gather, FIRST, READY, SHOP } from './data.mjs';
 import { setting, around } from './setting.js';
 import { nest, born, scales, stemsOf, carry, tagAt } from './nest.js';
@@ -11,6 +11,7 @@ const WAYS = ['position', 'normal', 'aP'], { sin, cos, PI, abs, sqrt, max, min, 
 const REST = 2.5e6, MOVE = 1.3e6, BED = 48, cast = m => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
 const HIGH = 2.3, held = (A, s) => mix(A.stand, HIGH, smooth(3.9, 4.2, s)) * (1 - smooth(4.42, 4.82, s)); // while it is gathered the bunch stands on its own stems (A.stand); then it is lifted over its vessel and goes in
 const STAND = { r: 1.95, h: 0 }, WIDE = .9; // the round piece of counter that show() keeps for a bouquet, its shadow, ribbons and card, and the shape of its picture
+const HALF = Math.tan(15 * PI / 360), LONG = { fir: 1.45, eucalyptus: .9, foliage: .6, delphinium: 2.8, tulip: 1.3 }; // of the eye that looks at one bouquet, #eye(). LONG: how far the thin ones reach, in their own size
 const ROW = 7, LEAVES = 5; // flowers that stand in the row while they are chosen
 
 // ---- vessels. rim: radius and height of the opening. wall: radius at height y. dome: half width of the flowers, how flat, how far they hang over
@@ -34,7 +35,7 @@ const wordmark = ink => canvas(2048, 256, (g, w, h) => { g.clearRect(0, 0, w, h)
 export function turned({ wall, h }, { nu = 72, nv = 18, deep = 1, bump, lip = .025, square = 0 } = {}) {
   const pos = [], uv = [], idx = [], col = [], P = [];
   for (let j = 0; j <= 3; j++) P.push([j / 3, 0, 0]); for (let j = 0; j <= nv; j++) P.push([1, j / nv, 0]); P.push([1, 1.012, lip * .5], [1, 1.005, -lip]); for (let j = 1; j <= 4; j++) P.push([1, 1 - j * .14, -lip * 1.6]);
-  P.forEach(([k, v, off]) => { for (let i = 0; i <= nu; i++) { const a = i / nu * 2 * PI, y = v * h, [d, ao] = bump && k === 1 ? bump(a, v) : [0, 1], sq = square ? Math.pow(Math.pow(abs(cos(a)), square) + Math.pow(abs(sin(a)), square), -1 / square) : 1, r = (wall(y) * k * sq + off + d); pos.push(sin(a) * r, y + (k < 1 ? .012 : 0), cos(a) * r * deep); uv.push(i / nu, v); col.push(ao, ao, ao); } });
+  P.forEach(([k, v, off]) => { for (let i = 0; i <= nu; i++) { const a = i / nu * 2 * PI, y = v * h, [d, ao] = bump && k === 1 ? bump(a, v) : [0, 1], sq = square ? Math.pow(Math.pow(abs(cos(a)), square) + Math.pow(abs(sin(a)), square), -1 / square) : 1, r = (wall(y) * k * sq + off + d); pos.push(sin(a) * r, y + (k < 1 ? .012 : 0), cos(a) * r * deep); uv.push(i / nu, v); const c = square && off < -lip ? 0 : ao; col.push(c, c, c); } });
   for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeTangents(); return g; // tangents: without them the brushed shine is worked out triangle by triangle and shows as tiles
 }
@@ -289,11 +290,14 @@ const leavesOf = A => A.leaves ??= scales(A.list.filter(f => !f.green).map(f => 
 const T = { M: new THREE.Matrix4(), q: new THREE.Quaternion(), qa: new THREE.Quaternion(), d: V(), one: V(), o: paper() }, DOWN = V(0, -1, 0); // scratch paper for making()
 // The satin of the ribbons: as it was filmed, and in «Свой букет» softer, with a wide sheen instead of small hard lights
 const FILMED = { roughness: .27, anisotropy: .85, metalness: .2, ior: 1.9, envMapIntensity: 1.35, sheen: .5, sheenRoughness: .35, sheenColor: new THREE.Color(0) }, SOFT = { roughness: .34, anisotropy: .85, metalness: .08, ior: 1.6, envMapIntensity: 1.9, sheen: 1, sheenRoughness: .45, sheenColor: new THREE.Color('#8d8488') };
+// A vessel in the shop's window stands in the shade of its paper, and its far side in its own: what it mirrors knows nothing of that
+const under = (m, h) => { m.customProgramCacheKey = () => `under ${h}`; m.onBeforeCompile = o => { o.vertexShader = o.vertexShader.replace('void main() {', 'varying vec3 vJar; void main() { vJar = mat3(modelMatrix) * position;'); o.fragmentShader = o.fragmentShader.replace('void main() {', 'varying vec3 vJar; void main() {').replace('#include <tonemapping_fragment>', `gl_FragColor.rgb *= mix(.42, 1., smoothstep(${(h * 1.02).toFixed(3)}, ${(h * .5).toFixed(3)}, vJar.y)) * mix(.55, 1., smoothstep(-.7, .7, dot(normalize(vJar.xz + 1e-4), vec2(${KEY.x.toFixed(2)}, ${KEY.z.toFixed(2)}) / ${Math.hypot(KEY.x, KEY.z).toFixed(3)})));
+      #include <tonemapping_fragment>`); }; };
 const VIEWS = { front: [0, .2], hero: [0, .2], top: [0, 1.25], side: [1.2, .2], close: [-.1, .3, .5] };
 
 export class Bouquet {
   constructor(el, { quality = 'auto', frame = el, words = null, alone = false } = {}) { // frame: the part of the canvas that is kept for the bouquet; the setting fills all of it. alone: no garden, no table, a clear ground: one finished bouquet on a round stand that turns, see show()
-    this.alone = alone; if (alone) { KEY.set(-6.6, 6.4, 3.9); WINDOW.value = 1; WHITE.value.set(.97, 1.03, 1.17); } // in the shop's window: day from the front left, not the evening sun of the field
+    this.alone = alone; if (alone) { KEY.set(-6.6, 6.4, 3.9); WINDOW.value = 1; WHITE.value.set(1., 1.01, 1.07); } // in the shop's window: day from the front left, not the evening sun of the field
     this.el = el; this.box = frame; this.words = words; const coarse = quality === 'low' || quality === 'auto' && matchMedia('(pointer: coarse)').matches;
     const r = this.gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, alpha: alone, powerPreference: 'high-performance' });
     this.ease = 1; this.ratio = 1; r.toneMapping = alone ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping; r.toneMappingExposure = alone ? .9 : 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
@@ -316,9 +320,9 @@ export class Bouquet {
   }
   // ---- alone: the range on the first screen. The same bouquets, light and stand are filmed for img/turn.* by stills.html, so the picture and the live one are the same
   async #startAlone(step) {
-    const { gl, scene } = this; await Promise.all([document.fonts.load('300 58px Jost', 'ЛАВАНДА'), document.fonts.load('400 84px Jost', 'LAVANDE')]).catch(() => {}); await step(); await around(gl, scene, this.pm); scene.environmentIntensity = .42; scene.add(new THREE.HemisphereLight('#f3f5ff', '#e9bccd', 1.05)); await step(); // white card, pearls and satin: the room of the field alone is too warm for them
+    const { gl, scene } = this; await Promise.all([document.fonts.load('300 58px Jost', 'ЛАВАНДА'), document.fonts.load('400 84px Jost', 'LAVANDE')]).catch(() => {}); await step(); await around(gl, scene, this.pm); scene.environmentIntensity = .34; scene.add(new THREE.HemisphereLight('#fbf4ee', '#d8b4a6', .8)); await step(); // white card, pearls and satin: the room of the field alone is too warm for them
     this.inkLogo = logo(); this.steelInk = wordmark('#4a1738'); this.whiteInk = wordmark('#ffffff'); this.darkInk = wordmark('#7d2a5c'); await step();
-    const shade = new THREE.ShadowMaterial({ color: '#5b2347', opacity: .42 }); shade.onBeforeCompile = o => { o.vertexShader = o.vertexShader.replace('void main() {', 'varying vec2 vOn; void main() { vOn = position.xy;'); o.fragmentShader = o.fragmentShader.replace('void main() {', 'varying vec2 vOn; void main() {').replace(/}\s*$/, `gl_FragColor.a *= 1. - smoothstep(.55, 1., length(vOn) / ${STAND.r.toFixed(2)}); }`); }; // only its shadow is seen, and it ends softly before the frame does: the counter itself belongs to the page
+    const shade = new THREE.ShadowMaterial({ color: '#43261f', opacity: .5 }); shade.onBeforeCompile = o => { o.vertexShader = o.vertexShader.replace('void main() {', 'varying vec2 vOn; void main() { vOn = position.xy;'); o.fragmentShader = o.fragmentShader.replace('void main() {', 'varying vec2 vOn; float soft() { DirectionalLightShadow d = directionalLightShadows[0]; float s = 0., w = mix(5., 64., smoothstep(.2, 1., length(vOn) / 1.6)); for (int i = 1; i < 5; i++) s += .25 * getShadow(directionalShadowMap[0], d.shadowMapSize, d.shadowIntensity, d.shadowBias, w * float(i) * .25, vDirectionalShadowCoord[0]); return s; } void main() {').replace('getShadowMask()', 'soft()').replace(/}\s*$/, `gl_FragColor.a *= 1. - smoothstep(.55, 1., length(vOn) / ${STAND.r.toFixed(2)}); }`); }; // only its shadow is seen, and it ends softly before the frame does: the counter itself belongs to the page
     const floor = new THREE.Mesh(new THREE.CircleGeometry(STAND.r, 64), shade); floor.rotation.x = -PI / 2; floor.receiveShadow = true; this.piece.add(floor); gl.setClearColor(0, 0);
   }
   // The first one costs the most (shapes, shaders, pictures, shadows): one thing at a time, drawn very small and unseen, so the page never stands still for it
@@ -334,29 +338,46 @@ export class Bouquet {
   #breath = () => new Promise(k => this.hurry || !self.requestIdleCallback ? setTimeout(k, this.hurry ? 0 : 24) : requestIdleCallback(k, { timeout: 160 }));
   // The shapes that are not here yet, from the worker. If it does not work they are made on the spot when they are needed
   shapes(names) {
+    const ours = this.alone ? [...new Set(names)].map(n => n.split('/')).filter(([w, k, v]) => w === 'flower' && bakedKind(k) && !sheetOf(k, +v)) : []; if (ours.length) return Promise.all(ours.map(([, k, v]) => bloom(k, +v).catch(e => console.warn(e)))).then(() => this.#shapes(names)); // no picture: the bloom made here stands in
+    return this.#shapes(names);
+  }
+  #shapes(names) {
     const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module' }); return Promise.all([...new Set(names)].filter(n => !known(n)).map(n => new Promise(ok => { const end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); }, got = ({ data }) => { if (data.name !== n) return; if (!known(n)) adopt(data); end(); }; w.addEventListener('message', got); w.addEventListener('error', end); w.postMessage(n); })));
   }
   // How large a bouquet stands in its frame (9 wide, 10 high): all of it, however it is turned, and the stand always on the same line
   #frame(list) { let r = STAND.r, top = 0; for (const [x, y, z, k] of this.#mass(6, list)) { r = max(r, Math.hypot(x, z) + k * .8); top = max(top, y + k); } this.tall = max((top + STAND.h) * 1.12, r * 2 / .97 / WIDE); }
   // One picture: turned by yaw, seen from up. The size of the canvas is w x h points of the screen's own
-  show(yaw, up = 0, w = 0, h = 0) {
-    const c = this.cam; if (w && (this.wide !== w || this.high !== h)) { this.wide = w; this.high = h; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); }
-    const S = this.tall, far = S / (2 * Math.tan(15 * PI / 360)), D = far * (1 + max(0, up) * .6), y = (.485 * S * (1 - STAND.r / far) - STAND.r * sin(.15)) / cos(.15) - STAND.h; /* the near edge of the stand is just inside the frame; seen from higher up, from a little further off */ c.fov = 15; c.aspect = WIDE; c.near = D - 6; c.far = D + 8; const e = .15 + up; c.position.set(0, y + sin(e) * D, cos(e) * D); c.lookAt(0, y, 0); c.updateProjectionMatrix();
+  show(yaw, up = 0, w = 0, h = 0, room) {
+    if (w && (this.wide !== w || this.high !== h)) { this.wide = w; this.high = h; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); }
+    if (up && this.formOf !== this.plan) { this.form = this.#form(this.#mass(6), this.plan.list); this.formOf = this.plan; }
+    const c = this.#eye(up, .15, this.tall, STAND.r, WIDE, room);
     this.piece.rotation.y = yaw; this.gl.shadowMap.needsUpdate = true; this.gl.render(this.scene, c);
   }
+  // Where the eye stands. At up 0, seen from height low, it is the view of the films: the near edge of the stand is just inside the frame. From there it goes over, up to straight above, to the picture that just holds the whole outline (form). The outline is round, so nothing swells or leaves the picture while the bouquet turns. room: how much of the picture is covered above, below and at the sides, in parts of it
+  #eye(up, low, S, r, shape, room = [.05, .04, .04]) {
+    const c = this.cam, far = S / (2 * HALF), y = (.485 * S * (1 - r / far) - r * sin(.15)) / cos(.15), e = low + up, u = [cos(e), -sin(e)], d = [sin(e), cos(e)], q = smooth(0, .9, max(up, -2 * up)); let D = far * (1 + max(0, up) * .5), p = 0; this.level = [low, far, y, e];
+    if (q > 0) { const [ta, tb] = room.map(x => HALF * (1 - 2 * x)), ts = HALF * shape * (1 - 2 * room[2]), F = this.form, reach = (h, v) => { const a = (Math.atan2(v, abs(h)) / PI + .5) * 12, i = min(11, floor(a)); return Math.hypot(h, v) * mix(F[i], F[i + 1], a - i) - y * v; };
+      const a = reach(u[1] + ta * d[1], u[0] + ta * d[0]), b = reach(tb * d[1] - u[1], tb * d[0] - u[0]), to = max((a + b) / (ta + tb), reach(Math.hypot(1, ts * d[1]), ts * d[0]) / ts, far * .84); D = mix(D, to, q); p = (a - b + (tb - ta) * to) / 2 * q; }
+    c.fov = 15; c.aspect = shape; c.near = D - 7; c.far = D + 9; c.position.set(0, y + d[0] * D + u[0] * p, d[1] * D + u[1] * p); c.lookAt(0, y + u[0] * p, u[1] * p); c.updateProjectionMatrix(); return c;
+  }
+  // The outline of some balls [x, y, z, radius] and stems, turned all the way round: how far it reaches in 13 directions, from straight down to straight up
+  #form(P, L) { for (const f of L) { const p = V().copy((f.to ?? f).pos).addScaledVector((f.to ?? f).dir, (LONG[f.kind] ?? .3) * f.size); P.push([p.x, p.y, p.z, LONG[f.kind] ? f.size * .4 : f.r]); }
+    return Array.from({ length: 13 }, (_, i) => { const a = (i / 12 - .5) * PI, c = cos(a), s = sin(a); return P.reduce((m, [x, y, z, k]) => max(m, Math.hypot(x, z) * c + y * s + k), STAND.r * .8 * c); }); }
+  // The counter is drawn by the page. A line across it that is at n (-1 the foot of the picture, 1 its top) at up 0: where it is now. Its far edge goes back a little on the way up, so nothing but marble is left behind a bouquet seen from above
+  edge(n) { const [low, far, y, e] = this.level, c = this.cam.position, h = y + sin(low) * far; let z = cos(low) * far + h * (cos(low) + n * HALF * sin(low)) / (n * HALF * cos(low) - sin(low)); if (z < 0) z -= 4.5 * smooth(low, 1.1, e); return ((z - c.z) * -sin(e) - c.y * cos(e)) / (HALF * (c.y * sin(e) - (z - c.z) * cos(e))); }
   // The programs of the light of a room, sent to the driver together and beside the page; asked for one by one they stop it for a quarter of a second. The names with _ are three's own (r184): without them it only goes slower
   async #kick(pm, room) {
     const { gl } = this, tone = gl.toneMapping, was = gl.getRenderTarget(), eye = new THREE.PerspectiveCamera(), all = new THREE.Scene(); pm._setSize?.(256); const to = pm._allocateTargets?.(); if (!to) return;
     for (const m of [pm._blurMaterial, pm._ggxMaterial]) if (m) all.add(new THREE.Mesh(pm._lodMeshes?.[0]?.geometry, m)); gl.setRenderTarget(to); gl.toneMapping = THREE.NoToneMapping; const done = [gl.compileAsync(room, eye), gl.compileAsync(all, eye)]; gl.setRenderTarget(was); gl.toneMapping = tone; await Promise.all(done); to.dispose();
   }
   async #light(res) {
-    const S = this.scene, key = this.key = new THREE.DirectionalLight(this.alone ? '#fff7f0' : '#ffd3a0', this.alone ? 4.5 : 5.4); key.castShadow = true; key.shadow.mapSize.set(res, res); key.shadow.radius = this.alone ? 4.5 : 2.4; key.shadow.normalBias = .024; key.shadow.bias = -.0008; key.shadow.intensity = .88;
+    const S = this.scene, key = this.key = new THREE.DirectionalLight(this.alone ? '#fff7f0' : '#ffd3a0', this.alone ? 3.7 : 5.4); key.castShadow = true; key.shadow.mapSize.set(res, res); key.shadow.radius = this.alone ? 5 : 2.4; key.shadow.normalBias = .024; key.shadow.bias = -.0008; key.shadow.intensity = .88;
     Object.assign(key.shadow.camera, { left: -2.7, right: 2.7, top: 2.9, bottom: -2.7, near: 1, far: 26 });
     const back = new THREE.DirectionalLight('#ffd9b8', .3); back.position.copy(BACK); S.add(key, key.target, back);
     // steel gets a room of its own: dark, with tall windows, so it has edges to show
     const pm = new THREE.PMREMGenerator(this.gl);
-    const steel = new THREE.Scene(), pane = (k, a, y, w, h, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(sin(a) * 10, y, cos(a) * 10); m.lookAt(0, y, 0); steel.add(m); }; steel.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.MeshBasicMaterial({ color: '#57505c', side: THREE.BackSide })));
-    pane(this.alone ? 3.6 : 5, -1.15, 1, 2.6, 24, this.alone ? '#ffeae2' : '#ffd2a0'); pane(1.7, -.3, 1, 2.2, 24, '#dfe3ee'); pane(2.6, .75, 1, 1.6, 24, '#e9e6f0'); pane(1.6, 1.75, 1, 4, 24, '#cdbfe0'); const boards = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: this.alone ? '#e6d3da' : '#6b4a33' })); boards.rotation.x = -PI / 2; boards.position.y = -4; steel.add(boards); if (this.alone) await this.#kick(pm, steel); this.steel = pm.fromScene(steel, this.alone ? .038 : .02).texture;
+    const steel = new THREE.Scene(), pane = (k, a, y, w, h, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(sin(a) * 10, y, cos(a) * 10); m.lookAt(0, y, 0); steel.add(m); }; steel.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.MeshBasicMaterial({ color: this.alone ? '#544a46' : '#57505c', side: THREE.BackSide })));
+    const day = this.alone; pane(day ? 3 : 5, -1.15, 1, 2.6, 24, day ? '#ffeae0' : '#ffd2a0'); pane(day ? 1.3 : 1.7, -.3, 1, 2.2, 24, day ? '#eee4dc' : '#dfe3ee'); pane(day ? 1.5 : 2.6, .75, 1, 1.6, 24, day ? '#ece2da' : '#e9e6f0'); pane(day ? .7 : 1.6, 1.75, 1, 4, 24, day ? '#cbbab0' : '#cdbfe0'); const boards = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: this.alone ? '#c9b3a8' : '#6b4a33' })); boards.rotation.x = -PI / 2; boards.position.y = -4; steel.add(boards); if (this.alone) await this.#kick(pm, steel); this.steel = pm.fromScene(steel, this.alone ? .038 : .02).texture;
     if (this.alone) this.pm = pm; else pm.dispose(); // the second light uses the same programs
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvas(128, 128, (g, w) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(34,16,12,.9)'); q.addColorStop(.45, 'rgba(34,16,12,.42)'); q.addColorStop(1, 'rgba(34,16,12,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); }) })); blob.rotation.x = -PI / 2; blob.position.y = .004; this.blob = blob;
   }
@@ -386,7 +407,7 @@ export class Bouquet {
   dressed = new Set();
   has(seed) { return this.dressed.has(seed); } // everything of it is made and its shaders are ready
   async think(seed) {
-    if (this.plans.has(seed)) return; const keep = plan => this.plans.set(seed, unpack(seed, plan));
+    if (this.plans.has(seed)) return; const keep = plan => { const A = unpack(seed, plan); A.list.forEach((f, i) => { const n = KINDS[f.kind].builds; if (n) f.variant = i % n; }); this.plans.set(seed, A); }; // planned with two builds, shown with all: they take the same room
     if (READY.includes(seed)) try { const r = await fetch(new URL(`plans/${seed}.json`, import.meta.url)); if (r.ok) { keep(await r.json()); return; } } catch { /* the worker does it */ }
     return new Promise(ok => {
       const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module' }), end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); };
@@ -426,6 +447,7 @@ export class Bouquet {
     const K = this.#kit({ container: name, tint }, { v, dome: v.dome }); const other = K !== my.kit; paper ??= usual(v); if (other || my.paper !== paper) { this.kit?.all.forEach(g => { g.visible = false; }); this.#dress(K, v, paper); K.all.forEach(g => { g.visible = true; }); my.kit = this.kit = K; my.paper = paper; Object.assign(this, K.parts); if (other) my.turn = still || first ? 0 : 1; this.#done(); }
     my.leaves = scales(L.filter(f => !f.green).map(f => ({ ...f.to, size: f.size, r: f.r, h: f.h, hard: f.hard })), A).map((l, i) => ({ to: l, now: this.mine.leaves[i]?.now ?? { pos: l.pos.clone(), dir: l.dir.clone(), k: 0 }, roll: l.roll }));
     my.hue.set(ribbon).multiplyScalar(.84); if (first || still) { this.mat.satin.color.copy(my.hue); my.k = A.k; this.tall = this.#high(A); }
+    const wide = (max(A.dome * .98, v.rim * 1.1 * A.k) + .3) * 1.12; this.formOf = null; my.form = this.#form([[wide, v.h * A.k + .1, 0, .1], ...this.bands.flatMap(({ m }) => m.geometry.userData.line.map(p => [p.x * A.k, p.y * A.k, p.z * A.k, .08]))], L); if (first || still) this.form = my.form.slice();
     // the paper gives way under the new heads, in a moment and not at once
     const kept = this.paper, was = kept.map(({ geometry: g }) => { if (!g.attributes.normal) g.computeVertexNormals(); return WAYS.map(k => g.attributes[k].array.slice()); }), at = f => ({ ...f, size: f.size / A.k, pos: V().copy(f.to.pos).divideScalar(A.k), dir: f.to.dir });
     if (kept.length) this.#lie(K, v, L.filter(f => !f.green).map(at), [...L.filter(f => f.green).map(at), ...my.leaves.map(({ to, roll }) => ({ kind: 'foliage', size: to.k / A.k, pos: V().copy(to.pos).divideScalar(A.k), dir: to.dir, roll }))], A.open, stemsOf(L, A.k).filter(p => p.y > v.h + .06)); my.sheet = kept.map(({ geometry: g }, i) => ({ at: WAYS.map(k => g.attributes[k]), was: was[i], to: WAYS.map(k => g.attributes[k].array.slice()) })); my.t = still ? 1 : 0; this.#sheets(still ? 1 : 0); this.#tints(); return A;
@@ -459,13 +481,13 @@ export class Bouquet {
     if (my.stale) { my.stale = false; this.#tints(); return this.grow(now, 0) || true; }
     const M = T.M, col = T.d; my.leaves.forEach((l, i) => { go(l.now.pos, l.to.pos); go(l.now.dir, l.to.dir); if (abs(l.now.k - l.to.k) > .002) { l.now.k += (l.to.k - l.now.k) * e * .7; more = true; } M.compose(l.now.pos, T.q.setFromUnitVectors(UP, T.d.copy(l.now.dir).normalize()).multiply(T.qa.setFromAxisAngle(UP, l.roll)), T.one.setScalar(l.now.k)); this.low.setMatrixAt(i, M); }); this.low.count = my.leaves.length; this.low.visible = this.low.count > 0; this.low.instanceMatrix.needsUpdate = true;
     for (const m of this.beds.values()) if (m.visible) m.instanceMatrix.needsUpdate = true; for (const t in this.stems) { const m = this.stems[t]; m.instanceMatrix.needsUpdate = m.geometry.attributes.aBend.needsUpdate = true; }
-    const ease = (a, b, q = e) => abs(a - b) < .001 ? b : (more = true, a + (b - a) * q); my.k = ease(my.k, my.A.k); this.tall = ease(this.tall, this.#high(my.A), e * .7); if (my.t < 1) { my.t = min(1, my.t + dt / .5); this.#sheets(smooth(0, 1, my.t)); more = true; } const c = this.mat.satin.color; if (abs(c.r - my.hue.r) + abs(c.g - my.hue.g) + abs(c.b - my.hue.b) > .004) { c.lerp(my.hue, e); more = true; } else c.copy(my.hue);
+    const ease = (a, b, q = e) => abs(a - b) < .001 ? b : (more = true, a + (b - a) * q); my.k = ease(my.k, my.A.k); this.tall = ease(this.tall, this.#high(my.A), e * .7); this.form = my.form.map((x, i) => ease(this.form[i], x, e * .7)); if (my.t < 1) { my.t = min(1, my.t + dt / .5); this.#sheets(smooth(0, 1, my.t)); more = true; } const c = this.mat.satin.color; if (abs(c.r - my.hue.r) + abs(c.g - my.hue.g) + abs(c.b - my.hue.b) > .004) { c.lerp(my.hue, e); more = true; } else c.copy(my.hue);
     my.turn = ease(my.turn ?? 0, 0); const s = my.k * (1 - .12 * my.turn); this.kit.all.forEach(g => g.scale.setScalar(s)); return more;
   }
   // The picture of shot(): as wide as its place is, the bouquet in the middle of it and its foot a little over the lower edge
-  shot(yaw, up, w, h) {
+  shot(yaw, up, w, h, room) {
     if (this.wide !== w || this.high !== h) { this.wide = w; this.high = h; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); } this.shape = w / h;
-    const c = this.cam, S = max(this.tall, STAND.r * 1.9 * max(.84, this.mine.k) / this.shape), far = S / (2 * Math.tan(15 * PI / 360)), D = far * (1 + max(0, up) * .5), e = .17 + up, r = STAND.r * max(.84, this.mine.k), y = (.485 * S * (1 - r / far) - r * sin(.15)) / cos(.15); c.fov = 15; c.aspect = w / h; c.near = D - 7; c.far = D + 9; c.position.set(0, y + sin(e) * D, cos(e) * D); c.lookAt(0, y, 0); c.updateProjectionMatrix(); this.piece.rotation.y = yaw; this.gl.shadowMap.needsUpdate = true; this.gl.render(this.scene, c); return S;
+    const r = STAND.r * max(.84, this.mine.k), S = max(this.tall, r * 1.9 / this.shape), c = this.#eye(up, .17, S, r, this.shape, room); this.piece.rotation.y = yaw; this.gl.shadowMap.needsUpdate = true; this.gl.render(this.scene, c); return S;
   }
   // The sheets between what is under them and what lies on them, one upon the other
   #lie(K, v, heads, greens, open = 1, stems) { const list = K.parts.paper; if (!list.length) return; if (v.tie) { list[0].geometry.userData.form.open = open; const C = lid(heads, greens, list[0].geometry); return list.reduceRight((o, { geometry: g }) => (hug(g, C, open, o), g), null); } const C = lid(heads, greens, null, stems); let F = K.sill; list.forEach((m, i) => { F = lay(m.geometry, v.deep ? 0 : i * .5, F, C, i, list.length); }); }
@@ -473,7 +495,8 @@ export class Bouquet {
     const M = T.M; A.list.filter(f => !f.green && f.kind !== 'bauble').slice(0, 48).forEach((f, i, all) => { const [h, r] = room(f.kind, f.variant)[0]; HEADS.value[i].set(f.pos.x + f.dir.x * h * f.size, f.pos.y + f.dir.y * h * f.size, f.pos.z + f.dir.z * h * f.size, r * f.size); MANY.value = all.length; }); leavesOf(A).forEach((l, i) => { M.compose(l.pos, T.q.setFromUnitVectors(UP, l.dir).multiply(T.qa.setFromAxisAngle(UP, l.roll)), T.one.setScalar(l.size)); this.low.setMatrixAt(i, M); this.low.count = i + 1; }); this.low.visible = true; this.low.instanceMatrix.needsUpdate = true;
   }
   matOf(kind) { const K = KINDS[kind]; return K.green ? this.mat.green : K.metal ? this.mat.metal : K.shine ? this.mat.shine : this.mat[kind] ??= flesh('PETAL', { core: this.core, ...K }); }
-  #bed(kind, variant) { const g = flower(kind, variant); let m = this.beds.get(g); if (!m) { m = bed(g, this.matOf(kind), BED); m.visible = false; this.beds.set(g, m); this.hand.add(m); } return m; }
+  #skin(kind, variant) { const baked = this.alone && sheetOf(kind, variant); return baked ? baked.mat ??= flesh('PETAL', { core: this.core, ...KINDS[kind], baked }) : this.matOf(kind); }
+  #bed(kind, variant) { const g = flower(kind, variant); let m = this.beds.get(g); if (!m) { m = bed(g, this.#skin(kind, variant), BED); m.visible = false; this.beds.set(g, m); this.hand.add(m); } return m; }
   #kit(spec, A) { // vessel, tissue and ribbons that belong together
     const key = [spec.container, spec.tint, spec.small].join(), had = this.kits.get(key); if (had) return had; for (const _ of this.#slices(spec, A)); return this.kits.get(key);
   }
@@ -488,7 +511,7 @@ export class Bouquet {
   }
   // The sheets of one paper for one vessel, made when somebody chooses it; #dress puts them on
   *#fold(K, v, name) {
-    if (K.papers[name]) return; const S = SHEETS[name], g = new THREE.Group(), list = [], mat = this.mat[name] ??= S.clear ? this.#film() : flesh('SHEET', { core: this.core, ...S.look }); for (const s of sheets(v, name, K.wide, name === 'tissue' ? K.R : undefined)) { const m = cast(new THREE.Mesh(s, mat)); if (v.tie) s.computeVertexNormals(); if (S.clear) { m.castShadow = false; m.renderOrder = 2 + list.length; } g.add(m); list.push(m); yield; }
+    if (K.papers[name]) return; const S = SHEETS[name], g = new THREE.Group(), list = [], mat = this.mat[name] ??= S.clear ? this.#film() : flesh('SHEET', { core: this.core, ...S.look }); for (const s of sheets(v, name, K.wide, name === 'tissue' ? K.R : undefined)) { const m = cast(new THREE.Mesh(s, mat)); s.computeVertexNormals(); /* at once, though lay() does it again: all sheets share one shader, and three.js builds it without the shadow's offset if the sheet it sees first has no normals. The paper then turned white as soon as the next bouquet was prepared */ if (S.clear) { m.castShadow = false; m.renderOrder = 2 + list.length; } g.add(m); list.push(m); yield; }
     if (K.papers[name]) return; g.visible = false; this.hand.add(g); K.papers[name] = { g, list };
   }
   #dress(K, v, name) { for (const p of Object.values(K.papers)) p.g.visible = false; if (name !== 'none') for (const _ of this.#fold(K, v, name)); const p = K.papers[name]; K.parts.paper = p?.list ?? []; K.all = [K.parts.jar, K.parts.trim, ...p ? [p.g] : []]; }
@@ -499,7 +522,7 @@ export class Bouquet {
   async #warm(s, plan) { const now = this.kit, old = { plan: this.plan, spec: this.spec, path: this.path }, k = this.#kit(s, plan); Object.assign(this, k.parts, { plan, spec: s }); if (!this.alone) this.#fit(); Object.assign(this, now?.parts, old); await this.gl.compileAsync(this.scene, this.cam); }
   #work() { if (this.working || this.gone) return; this.working = true; const next = () => { if (this.gone) return; if (!this.hurry && (document.hidden || performance.now() - (this.moved ?? 0) < 500)) return setTimeout(next, 300); const t = performance.now(); while (this.jobs.length && performance.now() - t < 6) this.jobs.shift()(); if (this.jobs.length) setTimeout(next, this.hurry ? 0 : 40); else this.working = false; }; setTimeout(next, this.hurry ? 0 : 300); }
   #vessel(spec, { v }, cast) {
-    const own = m => (this.jar.add(cast(m)), m), kind = spec.container, tint = spec.tint;
+    const own = m => { this.jar.add(cast(m)); if (this.alone) under(m.material, v.h); return m; }, kind = spec.container, tint = spec.tint;
     if (kind === 'bowl') {
       own(new THREE.Mesh(turned(v, { nu: 96, nv: 24, lip: .03 }), new THREE.MeshPhysicalMaterial({ color: '#dfe0e3', metalness: 1, envMap: this.steel, roughness: .5, roughnessMap: this.brush, bumpMap: this.brush, bumpScale: .1, anisotropy: .8, anisotropyRotation: PI / 2, side: THREE.DoubleSide, envMapIntensity: 1.1 })));
       const w = own(new THREE.Mesh(patch(v, .37, .52, .53, .004), new THREE.MeshStandardMaterial({ map: this.steelInk, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 }))); w.castShadow = false; w.rotation.y = .5; own(w.clone()).rotation.y += Math.PI;
@@ -515,7 +538,7 @@ export class Bouquet {
       braid(t => [sin(t * 2 * PI) * 1.15, 1.05, cos(t * 2 * PI) * 1.15], .045, 90); for (const s of [-1, 1]) braid(t => { const a = (t - .5) * 1.0; return [s * (1.15 + sin(t * PI) * .28) * cos(a), .98 - sin(t * PI) * .2, sin(a) * 1.15]; }, .045, 24);
     } else {
       const print = canvas(512, 256, (g, w, h) => { g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, w, h); const R = rng(9); for (let i = 0; i < 46; i++) { const x = R() * w, y = R() * h, s = 9 + R() * 13; for (const dx of [0, -w, w]) for (const dy of [0, -h, h]) { g.fillStyle = tint; for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; g.beginPath(); g.ellipse(x + dx + cos(a) * s * .55, y + dy + sin(a) * s * .55, s * .5, s * .36, a, 0, 7); g.fill(); } g.fillStyle = '#F6E044'; g.beginPath(); g.arc(x + dx, y + dy, s * .2, 0, 7); g.fill(); } } }); print.wrapS = print.wrapT = THREE.RepeatWrapping; print.repeat.set(4, 1.4);
-      const cloth = new THREE.MeshStandardMaterial({ map: print, roughness: .9, side: THREE.DoubleSide }); own(new THREE.Mesh(turned(v, { nu: 120, nv: 24, deep: v.deep, square: v.square, lip: .02, bump: (a, y) => [.022 * sin(a * 9 + 1) * smooth(.4, 1, y) + .02 * sin(a * 4 + y * 5) + .05 * sin(y * PI), 1] }), cloth));
+      const cloth = new THREE.MeshStandardMaterial({ map: print, roughness: .9, vertexColors: true, side: THREE.DoubleSide }); cloth.onBeforeCompile = o => { o.fragmentShader = o.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(.05, .04, .03), diffuseColor.rgb, gl_FrontFacing ? vColor.r * vColor.r : 0.);'); }; /* seen from above, the inside is dark and has no print */ own(new THREE.Mesh(turned(v, { nu: 120, nv: 24, deep: v.deep, square: v.square, lip: .02, bump: (a, y) => [.022 * sin(a * 9 + 1) * smooth(.4, 1, y) + .02 * sin(a * 4 + y * 5) + .05 * sin(y * PI), 1] }), cloth));
       const strap = new THREE.MeshStandardMaterial({ color: tint, roughness: .75, side: THREE.DoubleSide }); for (const s of [1, -1]) own(new THREE.Mesh(band([[-.28, 1.2, s * .64], [-.31, 1.06, s * .74], [-.27, .72, s * .78], [-.08, .46, s * .78], [.32, .46, s * .78], [.51, .72, s * .78], [.55, 1.06, s * .74], [.52, 1.2, s * .64]], .05), strap));
     }
   }
@@ -538,7 +561,7 @@ export class Bouquet {
     const beads = k => k.getSpacedPoints(Math.round(k.getLength() / .068)), tails = this.bands.slice(0, 3).map(b => b.m.geometry.userData); const lie = L => { for (const p of L) { p.y = max(p.y, .033); if (p.y < .3) for (const { line, half } of tails) line.forEach((q, i) => { if (q.y < .25 && Math.hypot(q.x - p.x, q.z - p.z) < half[i] + .02) p.y = max(p.y, q.y + .045); }); } return L; }, pts = c.flatMap(k => lie(beads(new THREE.CatmullRomCurve3(lie(beads(k)), false, 'centripetal'))));
     this.pearls = cast(new THREE.InstancedMesh(new THREE.SphereGeometry(.033, 12, 9), this.mat.pearl, pts.length)); const M = new THREE.Matrix4(); pts.forEach((p, i) => this.pearls.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z))); this.trim.add(this.pearls);
     // the shop's round tag. A basket and the cloth bag have it in front, on a cord from the bow; where the name is on the vessel, and with paper, it stands on the counter
-    const at = tagAt(v), { hung, r: Rt } = at, white = new THREE.MeshStandardMaterial({ color: '#fffdfb', roughness: .7 }), face = this.mat.tag ??= new THREE.MeshStandardMaterial({ map: this.inkLogo, roughness: .62 }), tag = new THREE.Group(); { const disc = s => { const m = cast(new THREE.Mesh(new THREE.CircleGeometry(Rt, 64), face)); m.position.z = s * .008; m.rotation.y = s < 0 ? PI : 0; return m; }, rim = cast(new THREE.Mesh(new THREE.CylinderGeometry(Rt, Rt, .015, 64, 1, true), white)); rim.rotation.x = PI / 2; tag.add(disc(1), disc(-1), rim); } tag.position.y = Rt; this.card3 = new THREE.Group(); this.card3.add(tag); const has = this.card3.userData;
+    const at = tagAt(v), { hung, r: Rt } = at, white = new THREE.MeshStandardMaterial({ color: this.alone ? '#e8dcd2' : '#fffdfb', roughness: .7 }), face = this.mat.tag ??= new THREE.MeshStandardMaterial({ color: this.alone ? '#e3d6cf' : '#fff', map: this.inkLogo, roughness: .62 }), tag = new THREE.Group(); { const disc = s => { const m = cast(new THREE.Mesh(new THREE.CircleGeometry(Rt, 64), face)); m.position.z = s * .008; m.rotation.y = s < 0 ? PI : 0; return m; }, rim = cast(new THREE.Mesh(new THREE.CylinderGeometry(Rt, Rt, .015, 64, 1, true), white)); rim.rotation.x = PI / 2; tag.add(disc(1), disc(-1), rim); } tag.position.y = Rt; this.card3 = new THREE.Group(); this.card3.add(tag); const has = this.card3.userData;
     if (hung) { const { yaw: a, y: mid, x: X, z: Z, lean } = at, c = V(0, -Rt * cos(lean), -Rt * sin(lean)).applyAxisAngle(UP, a); has.yaw = a; has.lean = lean; this.card3.position.set(X + c.x, mid + c.y, Z + c.z); const hole = V(0, Rt * .69, .012).applyAxisAngle(V(1, 0, 0), lean).applyAxisAngle(UP, a).add(V(X, mid, Z)); this.trim.add(cast(new THREE.Mesh(wire([[x0 + .02, y - .03, z + .11], [mix(x0, hole.x, .5), mix(y, hole.y, .5) - .05, max(z, hole.z) + .07], [hole.x - .03, hole.y + .02, hole.z + .02], [hole.x, hole.y - .01, hole.z - .02]], .009, 40, 6), this.mat.string))); }
     else { this.card3.position.set(at.x, .012, at.z); has.yaw = at.yaw; has.lean = at.lean; }
     this.trim.add(this.card3);

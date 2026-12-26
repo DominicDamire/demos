@@ -38,7 +38,8 @@ export const colours = (kind, tone) => C[tone];
 export const toneName = (kind, tone) => TONES[tone] ? TONES[tone] + (FLOWERS[kind].he ? OY.test(TONES[tone]) ? 'ой' : 'ый' : 'ая') : '';
 export const GROUPS = { flowers: 'Цветы', greens: 'Зелень', decor: 'Декор' }, groupOf = kind => FLOWERS[kind].group ?? 'flowers', inGroup = (s, g) => s.stems.filter(f => groupOf(f.kind) === g).length;
 // what born() in nest.js needs to know about one stem
-export const stem = f => ({ ...f, kind: FLOWERS[f.kind].as ?? f.kind, variant: FLOWERS[f.kind].cut ?? 0, colours: C[f.tone] });
+const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus']; // as `builds` in flora.js: neighbours are never the same bloom
+export const stem = f => ({ ...f, kind: FLOWERS[f.kind].as ?? f.kind, variant: FLOWERS[f.kind].cut ?? (THREE_BUILDS.includes(f.kind) ? (f.id ?? 0) % 3 : 0), colours: C[f.tone] });
 export const plural = n => n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
 
 export const blank = () => ({ stems: [], vessel: 'basket', ribbon: 'rose' });
