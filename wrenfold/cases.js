@@ -10,8 +10,10 @@ const pillow = (a, n) => (x, y) => a * (pow(pow(abs(x) / a, n) + pow(abs(y) / a,
 export const CUSHION = { half: 20.5, bezel: 18.9, open: 15.3, outline: () => trace(join(1.6, pillow(20.5, 3.4), bar(17.5, 7.4, 21.6, 4.75, 1.15), bar(17.5, -7.4, 21.6, -4.75, 1.15)), 25, 0.3) };
 // The Reservoir: eight sides, and the bracelet starts inside the case
 const eight = a => Array.from({ length: 8 }, (_, i) => { const t = (i - 0.5) / 8 * TAU, r = a / cos(PI / 8); return [r * cos(t), r * sin(t)]; });
-export const OCTAGON = { half: 19.75, bezel: 19.1, open: 15.7, side: (a, r = 0.3) => poly(eight(a), r, 4),
+export const OCTAGON = { half: 19.75, bezel: 19.1, open: 15.7, track: 15.25, side: (a, r = 0.3) => poly(eight(a), r, 4),
   shoulder: { top: [[13, -1.1], [17.4, -1.1], [20.4, -1.75], [23.2, -3.7]], low: [[13, -5.6], [17, -5.7], [20, -6], [22.2, -6.6]], half: y => mix(15.4, 13.1, smooth(13, 23, y)) } };
+// how far out from the middle the ray at angle a, clockwise from twelve and o beside the middle, meets eight sides that lie d out
+export const reach = (a, d, o = 0) => Math.min(...Array.from({ length: 8 }, (_, k) => { const t = a - k / 8 * TAU; return cos(t) > 0.3 ? (d + o * sin(t)) / cos(t) : 1e9; }));
 // The Lamplighter: a lantern. Three steps in from the sides, and the glass steps with them
 const step = (a, b, c, d) => [[a, -b], [a, b], [c, b], [c, d], [-c, d], [-c, b], [-a, b], [-a, -b], [-c, -b], [-c, -d], [c, -d], [c, -b]];
 const BODY = (() => { const q = [[17, 0], [17, 15.4], [14.3, 15.4], [14.3, 19], [11.4, 19], [11.4, 24.2], [8.7, 24.2], [8.7, 20.9]], up = [...q.slice(1), ...q.slice(1).reverse().map(([x, y]) => [-x, y])]; return [...up, ...up.map(([x, y]) => [-x, -y])]; })();
@@ -28,18 +30,18 @@ export const FALL = { calf: [[...CALF, [0, -46.5]], [...CALF, [8, -46.6], [0, -4
 export const CASES = {
   round: { back: 'round', plate: 'round', track: 'round', strap: [1, 0.2, -0.3] },
   cushion: { back: 'round', plate: 'round', track: 'cushion', strap: [1, 0, 0] },
-  octagon: { back: 'round', plate: 'octagon', track: 'round', strap: [1, 0, 0] },
+  octagon: { back: 'round', plate: 'octagon', track: 'octagon', strap: [1, 0, 0] },
   lantern: { back: 'lantern', plate: 'lantern', track: 'lantern', strap: [0.85, 2, -1] },
 };
 
-// The stand: a low round foot of the metal of the case, the closed strap rests on it. As [radius, height]. axis: how far behind the dial its middle lies, under the lowest part of the strap
-export const STANDS = { high: 3, axis: 17, body: [[14.2, 0], [14.2, 0.45], [15, 0.55], [15, 2.7]], top: [[15, 2.7], [14.7, 3], [0, 3]] };
+// What the closed strap rests on, stands.js has its shape. high: its top over the ground. axis: how far behind the dial its middle lies, under the lowest part of the strap
+export const STANDS = { high: 3, axis: 17 };
 // How each watch stands in its room: like a piece in a jeweller's window. Twelve is straight up and nothing is ever rolled, so there is no number for it. The watches only turn about the upright axis of the stand: left, right, left, right on the walk.
 // at: tilt and turn, in radians; the tilt is the same for all, it is the camera looking down a little. x: where the stand is, right of the middle, mm. floor: the ground of the room, from rooms.js. from, to: how much further it is turned when it comes in out of the room before and when it leaves for the next
 export const HAZE = 0.022; // how shallow the focus is there
 export const SIZE = 0.95, DOWN = 0.025, SWAY = [0.06, 13]; // SWAY: how far they turn by themselves to either side, and how long there and back takes, in seconds
 export const HANGS = [
-  { at: [DOWN, -0.4], x: 2, floor: -31, from: 0, to: -0.9 },
+  { at: [DOWN, -0.4], x: 2, haze: 0.09, floor: -31, from: 0, to: -0.9 },
   { at: [DOWN, 0.4], x: -2, floor: -32, from: 0.9, to: 0.9 },
   { at: [DOWN, -0.4], x: 2, floor: -31, from: -0.9, to: -1.2 },
   { at: [DOWN, 0.4], x: -2, floor: -33, from: 1.2, to: 0 },
