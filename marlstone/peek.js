@@ -2,13 +2,13 @@
 // drawn on a canvas of its own until walk.js has the real room. That takes over at the same angle, with the finger still down. Also the arrival: the last frame of the flight, left by home.js, stands until there is a room to dissolve into.
 // A plain script, run while the page is still being read, so that the first drag is answered before three.js has come.
 (() => {
-  const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), load = $('load'), view = $('view'), can = $('peek'), body = document.body, id = /^(studio|one-bed|two-bed|three-bed)$/.exec(q.get('flat'))?.[0];
+  const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), load = $('load'), view = $('view'), can = $('peek'), body = document.body, id = /^(studio|one-bed|two-bed|three-bed)$/.exec(q.get('flat'))?.[0], set = /^(studio|one-bed)$/.test(id) && q.get('floor') % 2 ? id + '-b' : id; // setOf in layouts.mjs
   const P = window.peek = { turn: 0, pitch: -0.06, down: null, tap: null, shown: false, live: false, arrive: q.has('arrive') && !matchMedia('(prefers-reduced-motion: reduce)').matches };
   // ---- the picture: the front at double size, the other five round it, in a square of three by three. The same order as SIDES in assets/tools/firsts.js ----
   let gl, at; const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const draw = P.draw = () => { if (!P.shown) return; const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, 2.5), W = Math.round(w * k), H = Math.round(h * k), t = Math.tan((w < h ? 37 : 30) * Math.PI / 180); if (can.width !== W || can.height !== H) { can.width = W; can.height = H; } gl.viewport(0, 0, W, H); gl.uniform4f(at, P.turn, P.pitch, t * w / h, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }; // the lens of walk.js: 74 degrees upright, 60 wide
   const picture = async () => {
-    const got = fetch(`assets/peek/${id}${P.arrive ? '-in' : ''}.webp`, { priority: 'high' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => createImageBitmap(b));
+    const got = fetch(`assets/peek/${set}${P.arrive ? '-in' : ''}.webp`, { priority: 'high' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => createImageBitmap(b));
     gl = can.getContext('webgl', { alpha: false, antialias: false, depth: false }); if (!gl) return; const p = gl.createProgram();
     gl.attachShader(p, make(gl.VERTEX_SHADER, 'attribute vec2 a; varying vec2 v; void main() { v = a; gl_Position = vec4(a, 0.0, 1.0); }'));
     gl.attachShader(p, make(gl.FRAGMENT_SHADER, `precision highp float; varying vec2 v; uniform sampler2D t; uniform vec4 c;
@@ -34,7 +34,7 @@
   // ---- the page opens ----
   const open = () => {
     let shot = null; try { shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } P.arrive &&= /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '');
-    if (id) { const i = new Image(); i.id = 'still'; i.alt = ''; i.fetchPriority = 'high'; if (P.arrive) i.className = 'shot'; i.src = P.arrive ? shot : `assets/still/${id}${innerWidth < innerHeight ? '-tall' : ''}.webp`; load.prepend(i); }
+    if (id) { const i = new Image(); i.id = 'still'; i.alt = ''; i.fetchPriority = 'high'; if (P.arrive) i.className = 'shot'; i.src = P.arrive ? shot : `assets/still/${set}${innerWidth < innerHeight ? '-tall' : ''}.webp`; load.prepend(i); }
     load.classList.toggle('shot', P.arrive); body.classList.toggle('flying', P.arrive); if (q.has('arrive')) { q.delete('arrive'); history.replaceState({ tower: 1 }, '', '?' + q); }
     if (id && !P.live) picture().catch((e) => console.warn('No picture to turn:', e)); // the page then waits behind the still one
   };

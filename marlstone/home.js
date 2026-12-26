@@ -1,7 +1,7 @@
 // The home page: the tower goes up by itself, like a film, and can be turned while it does; then the same tower is where a floor is picked.
 // The time in the film is the only state of the story; the floor is the only state of the picker, and says which kind of flat it is; `off` and `tilt` are where you stand.
 import { Tower, level } from './tower.js';
-import { SITE, FLOORS, GARDENS, FLATS, SPEC, flatOn, nearest, floorsOf, priceOf, walkLink, gbp } from './data.mjs';
+import { SITE, FLOORS, GARDENS, FLATS, SPEC, flatOn, setOf, nearest, floorsOf, priceOf, walkLink, gbp } from './data.mjs';
 import { loading, stops } from './loading.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -28,7 +28,7 @@ let off = 0, tilt = 0, sway = 0, speed = 0, touched = -1e9; const SWAY = -55, sw
 const grip = () => { const [a, b] = house.girth(); return 90 / (b - a); }; // degrees to a pixel: the front goes a little slower than the finger
 const turned = () => { touched = performance.now(); hint.classList.remove('on'); };
 const swingBy = dt => {
-  const d = (swing(time) - sway) * (1 - Math.exp(-dt * 6)); sway = Math.abs(d) < 0.002 ? swing(time) : sway + d; if (held || speed || performance.now() - touched < 1500) off -= d;
+  const was = sway, d = (swing(time) - sway) * (1 - Math.exp(-dt * 6)); sway = Math.abs(d) < 0.002 ? swing(time) : sway + d; if (held || speed || performance.now() - touched < 1500) off -= sway - was; // all of the step, the last bit too: with short frames every step is a last bit
   if (speed && !held) { off += speed * dt; speed *= Math.exp(-dt * 3.2); if (Math.abs(speed) < 1.5) speed = 0; }
 };
 
@@ -37,8 +37,8 @@ let free = null;
 const measure = () => {
   const past = root.classList.contains('past'); root.classList.remove('past'); // the menu as it is over the picture
   const w = canvas.clientWidth, h = canvas.clientHeight, up = stage.getBoundingClientRect().top, box = (s, y = up) => { const r = (s.nodeType ? s : $(s)).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top - y, bottom: r.bottom - y }; }, top = box('.top', 0), wide = !stacked.matches, gap = Math.min(w, h) * 0.02, left = box('.count').right + gap;
-  const was = root.classList.contains('picking'); root.classList.add('picking'); const whole = box('.finder'); root.classList.toggle('picking', was); // the finder as it will be when it is open
-  const words = box(steps[2]), from = box('.lift').right + gap, low = box('.count').bottom + gap, head = Math.max(words.bottom + gap, low), pit = !wide ? [from, low, w - gap, words.top - gap] : h - head > h * 0.45 ? [from, head, box('.finder').left - gap, h - gap * 2] : [from, low, words.left - gap, h - gap]; // the hole in the ground is wide and flat: it goes under the number, and under the words where there is room
+  const was = root.classList.contains('picking'); root.classList.remove('picking'); const shut = box('.finder').left || w; root.classList.add('picking'); const whole = box('.finder'); root.classList.toggle('picking', was); // the finder as it is when shut (the smallest windows hide it, and then its left is 0), and as it will be when it is open
+  const words = box(steps[2]), from = box('.lift').right + gap, low = box('.count').bottom + gap, head = Math.max(words.bottom + gap, low), pit = !wide ? [from, low, w - gap, words.top - gap] : h - head > h * 0.45 ? [from, head, shut - gap, h - gap * 2] : [from, low, words.left - gap, h - gap]; // the hole in the ground is wide and flat: it goes under the number, and under the words where there is room
   root.classList.toggle('past', past);
   return Object.assign([box('.step'), whole].map(words => {
     const right = wide ? words.left - gap : w - gap, need = Math.min(h * 0.17, (right - left) / 2), mid = clamp(w * (wide ? 0.36 : 0.57), left + need, right - need), half = Math.min(mid - left, right - mid), under = top.left < mid + need;
@@ -46,12 +46,15 @@ const measure = () => {
   }), { pit, rest: { left: box('.lift').right + 8, right: (wide ? whole.left : w) - 8, top: 8, bottom: (wide ? h : whole.top) - 8, count: box('.count'), menu: top } }); // rest: what the label on the tower may use
 };
 const room = () => { free ||= measure(); const k = leap !== null ? ease(leap) : ease(clamp((p - LAST) / (stacked.matches ? 0.4 : 1))); // upright, the tower is out of the way before the finder grows up to it
-  const d = ease(clamp(1.25 - Math.abs(p - 2) * 1.5)); return [...free[0].box.map((x, i) => mix(mix(x, free[1].box[i], k), free.pit[i], d)), !stacked.matches && canvas.clientWidth > 420]; }; // the last says that the camera may go close. On a small phone it stays back, or the tower runs under the words
+  const d = ease(clamp(1.25 - Math.abs(p - 2) * 1.5)), low = canvas.clientWidth > 700 || stacked.matches ? 0 : ease(clamp(1.25 - Math.abs(p - 3) * 1.5)); // the core is still lower than the number: in a small window it may stand under it, clear of the words
+  return [...free[0].box.map((x, i) => mix(mix(mix(x, free[1].box[i], k), free.rest.left, i ? 0 : low), free.pit[i], d)), !stacked.matches && canvas.clientWidth > 420]; }; // the last says that the camera may go close. On a small phone it stays back, or the tower runs under the words
 const hint = $('.hint'), count = $('.count'), lift = $('.lift'), told = new Map(), put = (el, k, v) => { if (told.get(k) !== v) { told.set(k, v); el.style.setProperty(k, v); } };
+const covers = () => p > 1.3 && canvas.clientWidth <= 860 && !stacked.matches; // in a small window that is not upright the hint to turn it would lie on the building site: it goes when the ground opens
 const NAMES = ['Ground', 'Drawing', 'Piles', 'Core', 'Floors', 'Glass', 'Lights']; // the stops of the lift, seven floors apart, one for each chapter
 const tell = () => {
   steps.forEach((s, i) => { // a chapter's words stay solid until the next ones take their place
     const d = p - i, on = clamp((i === LAST && d > 0 ? 0.28 - d : 0.5 - Math.abs(d)) / 0.06), k = `o${i}`; if (told.get(k) !== on) { told.set(k, on); s.style.opacity = on; s.style.visibility = on ? 'visible' : 'hidden'; s.inert = on < 0.5; } });
+  if (covers()) hint.classList.remove('on');
   const { night } = Tower.mood(p), picking = open(), at = mix(Math.min(p, LAST) * 7, pick.floor, ease(clamp((p - 6.2) / 0.7))), n = Math.round(at);
   put($('.car'), '--car', (at / 42).toFixed(4));
   if (told.get('n') !== n) { told.set('n', n); $('b', count).textContent = n || 'G'; $('span', count).textContent = n ? 'Floor' : 'Ground'; }
@@ -129,13 +132,13 @@ canvas.addEventListener('touchstart', e => { if (p > 6.5 && e.touches.length ===
 canvas.addEventListener('pointerdown', e => {
   if (held || e.button || !e.isPrimary || !house) return; touch = e.pointerType === 'touch'; const n = house.hit(e.clientX, e.clientY), f = house.mark(), picking = p > 6.5, caught = Math.abs(speed) > 10; speed = 0; // caught: a finger that stops it is not a tap
   held = { x: e.clientX, y: e.clientY, t: e.timeStamp, off, tilt, n, picking, from: pick.floor, way: '', path: [], caught, lit: !over && n > 0 && (n === pick.floor || Math.abs(e.clientY - canvas.getBoundingClientRect().top - (f[1] + f[3]) / 2) <= 12) }; canvas.setPointerCapture(e.pointerId); // lit: on the lit floor, or as near as a finger can be told to
-  if (picking && flatOn(n)) { house.room(flatOn(n)); fetchAll(flatOn(n)); }
+  if (picking && flatOn(n)) { house.room(setOn(n)); fetchAll(setOn(n)); }
 });
 canvas.addEventListener('pointermove', e => {
-  if (!held) { if (p > 6.5 && house && e.pointerType !== 'touch') { if (touch) { touch = false; label(); } const n = aimAt(e.clientX, e.clientY); clearTimeout(dwell); if (flatOn(n) && !calm.matches) dwell = setTimeout(() => fetchAll(flatOn(n)), 400); } return; }
+  if (!held) { if (p > 6.5 && house && e.pointerType !== 'touch') { if (touch) { touch = false; label(); } const n = aimAt(e.clientX, e.clientY); clearTimeout(dwell); if (flatOn(n) && !calm.matches) dwell = setTimeout(() => fetchAll(setOn(n)), 400); } return; }
   if (!e.isPrimary) return; const dx = e.clientX - held.x, dy = e.clientY - held.y;
   if (!held.way && Math.hypot(dx, dy) > (touch ? 9 : 6)) { const down = Math.abs(dy) > Math.abs(dx); held.way = down && held.n && held.picking ? 'floors' : down && touch ? 'page' : 'turn'; if (held.way === 'turn') { held.x = e.clientX; held.y = e.clientY; stage.classList.add('turning'); turned(); } return; } // the first few pixels decide, and from there it starts: no jump
-  if (held.way === 'turn') { off = held.off - dx * grip(); tilt = clamp(held.tilt + dy * 0.1, -3, 14); held.path.push([e.timeStamp, off]); while (e.timeStamp - held.path[0][0] > 90) held.path.shift(); touched = performance.now(); if (!frame) pose(); } // while the film runs its next frame does it
+  if (held.way === 'turn') { const g = grip(), all = e.getCoalescedEvents?.() ?? []; off = held.off - dx * g; tilt = clamp(held.tilt + dy * 0.1, -3, 14); for (const c of all.length ? all : [e]) held.path.push([c.timeStamp, held.off - (c.clientX - held.x) * g]); while (held.path.length > 1 && e.timeStamp - held.path[0][0] > 90) held.path.shift(); touched = performance.now(); if (!frame) pose(); } // while the film runs its next frame does it
   else if (held.way === 'floors' && (!touch || e.timeStamp - held.t > 140)) { const n = house.hit(held.x, e.clientY); if (n) { again = true; point(n); } }
 });
 canvas.addEventListener('pointerup', e => {
@@ -158,7 +161,7 @@ addEventListener('keydown', e => { // up, down and Enter while the tower is ther
 });
 
 // ---- the flat you are about to walk into: its picture for the window, and its files, fetched while you point, press and fly so that walk.html finds them in the browser's cache
-let list = null; const asked = new Set(), linkOf = e => e.target.closest?.('a[href^="walk.html"]'), flatOf = a => new URL(a.href).searchParams.get('flat');
+let list = null; const asked = new Set(), linkOf = e => e.target.closest?.('a[href^="walk.html"]'), flatOf = a => { const q = new URL(a.href).searchParams; return setOf(q.get('flat'), +q.get('floor')); }, setOn = n => setOf(flatOn(n), n);
 const fetchAll = async id => {
   if (asked.has(id) || navigator.connection?.saveData) return; asked.add(id);
   try { const small = matchMedia('(pointer: coarse)').matches || innerWidth < 700, all = (await (list ||= fetch('assets/arrive/files.json').then(r => r.json())))[id].filter(f => !small || !f.endsWith('/view-far.webp')); await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await fetch(all.shift()).then(r => r.arrayBuffer()); })); } catch { asked.delete(id); /* walk.html fetches for itself */ }
@@ -170,7 +173,7 @@ document.addEventListener('click', e => { const a = linkOf(e); if (!a || !house 
 const enter = () => { house.press(); tag.classList.add('press'); walkIn(walkLink(pick.id, pick.floor)); }; // from the tower itself, or Enter
 const walkIn = async href => {
   if (flying) return; if (calm.matches) { location.href = href; return; } if (p !== LAST + 1) { done(); pose(); } flying = true; speed = 0; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); try { sessionStorage.setItem('stood', JSON.stringify([(off + sway) % 360, tilt])); } catch { /* storage off */ }
-  const to = new URL(href, location.href), q = to.searchParams, id = q.get('flat'), n = +q.get('floor'); fetchAll(id); q.set('arrive', 1); if (flatOn(n) === id) { pick.floor = n; say(); }
+  const to = new URL(href, location.href), q = to.searchParams, id = q.get('flat'), n = +q.get('floor'); fetchAll(setOf(id, n)); q.set('arrive', 1); if (flatOn(n) === id) { pick.floor = n; say(); }
   if (HTMLScriptElement.supports?.('speculationrules')) { const s = document.createElement('script'); s.type = 'speculationrules'; s.textContent = JSON.stringify({ prerender: [{ urls: [to.href] }] }); document.head.append(s); } // the flat gets ready out of sight while you fly, in a process of its own, so it is there when you are. Other browsers open it at the glass
   try { await house.fly(id, n); house.sharp(true, 2.5e6); house.draw(); sessionStorage.setItem('arrive', canvas.toDataURL('image/jpeg', 0.9)); } catch (x) { console.warn(x); } // the last frame, for walk.html to show while it loads
   location.href = to;
@@ -185,7 +188,7 @@ const stand = v => { // the page as it was: at the picker, on that floor, seen f
 const flyOut = async v => {
   mouse = null;
   let shot = $('#shot'); if (!shot && v.shot) { shot = new Image(); shot.id = 'shot'; shot.alt = ''; shot.src = v.shot; document.body.append(shot); }
-  flying = true; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); tag.classList.remove('press'); stand(v); await shot?.decode().catch(() => {}); house.land(); pose(); shown = pick.floor; tell(); await house.room(v.id); house.room(pick.id);
+  flying = true; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); tag.classList.remove('press'); stand(v); await shot?.decode().catch(() => {}); house.land(); pose(); shown = pick.floor; tell(); await house.room(setOf(v.id, v.floor)); house.room(setOn(pick.floor));
   const gone = shot?.animate({ opacity: [1, 0] }, { duration: 280, fill: 'forwards' }).finished.then(() => shot.remove());
   if (calm.matches) house.floor(pick.floor, 0); else await house.fly(v.id, v.floor, 0, true).catch(console.warn);
   flying = false; root.classList.remove('flying'); await gone; label(); go();
@@ -209,7 +212,7 @@ playing(false); say(); if (!from && location.hash === '#flats') done(); go();
 
 loading.to(0.5);
 try {
-  const first = new Tower(canvas); await first.ready; loading.to(0.75); await loading.until(first.whole); await loading.until(first.room(flatOn(pick.floor)));
+  const first = new Tower(canvas); await first.ready; loading.to(0.75); await loading.until(first.whole); await loading.until(first.room(setOn(pick.floor)));
   await loading.each(stops(LAST + 1), q => first.making(q).draw()); house = first; // the whole story once, behind the loading screen
-  shown = 0; pose(); house.after = ride; if (from?.shot) { root.classList.add('live'); window.house = house; window.film = film; await flyOut(from); } else { light(); label(); root.classList.add('live'); window.house = house; window.film = film; await loading.done(canvas); if (time < END) { setTimeout(() => hint.classList.toggle('on', touched < 0 && !flying), 900); setTimeout(() => hint.classList.remove('on'), 7500); await first.whole; if (!calm.matches && time < END) playing(true); } }
+  shown = 0; pose(); house.after = ride; if (from?.shot) { root.classList.add('live'); window.house = house; window.film = film; await flyOut(from); } else { light(); label(); root.classList.add('live'); window.house = house; window.film = film; await loading.done(canvas); if (time < END) { setTimeout(() => hint.classList.toggle('on', touched < 0 && !flying && !covers()), 900); setTimeout(() => hint.classList.remove('on'), 7500); await first.whole; if (!calm.matches && time < END) playing(true); } }
 } catch (e) { loading.done(); console.warn(e); $('#shot')?.remove(); root.classList.remove('flying'); root.classList.add('nogl'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; }); $('#flats').remove(); $('.finder').id = 'flats'; }

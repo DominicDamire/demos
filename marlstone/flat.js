@@ -10,11 +10,16 @@ const P2 = Math.PI / 2;
 export const TILE = { // metres covered by one repeat
   laminate_floor_02: 1.7, laminate_floor_03: 2.08, herringbone_parquet: 3.4, wood_floor: 1.7, oak_veneer_01: 1.83, white_oak_veneer: 0.9,
   rough_linen: 0.27, velour_velvet: 0.28, poly_wool_herringbone: 0.27, stretch_poplin: 0.29, terry_cloth: 0.37,
-  wood_floor_deck: 1.8, white_stucco: 1.4, Tiles107: 1.2, Tiles138: 1.2, Tiles133A: 0.9, Tiles141: 1.4,
+  wood_floor_deck: 1.8, white_stucco: 1.4, clay_plaster: 2.4, linen_folds: 1.3, Tiles107: 1.2, Tiles138: 1.2, Tiles133A: 0.9, Tiles141: 1.4,
   Tiles074: 1.2, Tiles101: 1.0, Marble012: 1.6, Marble016: 1.6, Carpet014: 0.8, Carpet016: 0.8, Carpet015: 0.8, Fabric062: 0.4, Fabric030: 0.4, Metal009: 0.5,
 };
+// Paint, paper and cloth are never pure white: above a middle grey a colour is eased down and warmed, or daylight leaves it no shade to show. Pictures of wood, stone and tile carry their own colour
+const ease = (hex) => { const c = new THREE.Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, up = Math.max(0, l - 0.3), k = l ? (0.3 + up * 0.62) / l : 1; if (!up) return hex; c.r *= k * (1 + up * 0.03); c.g *= k; c.b *= k * (1 - up * 0.1); return '#' + c.getHexString(); };
+// Woods and clay that a warm sun turned orange, per model, times the colour in its picture
+export const TINT = { wooden_table_02: [0.58, 1, 1.5], modern_coffee_table_01: [0.82, 0.92, 1.1], round_wooden_table_01: [0.95, 1.55, 1.9], potted_plant_01: [0.77, 0.93, 1.2], dining_chair_02: [0.9, 0.95, 1], coffee_table_round_01: [1, 0.92, 0.74], SchoolChair_01: [1.2, 1.1, 0.55] };
+const CLOTH = /velvet|linen|poplin|wool|terry|Fabric|Carpet/;
 const MATS = {
-  ceiling: { color: '#f4f2ec', rough: 0.95 }, trim: { color: '#eeebe3', rough: 0.42 }, plastic: { color: '#f3f2ee', rough: 0.35 },
+  ceiling: { color: '#ebe7dc', rough: 0.95 }, trim: { color: '#eeebe3', rough: 0.42 }, plastic: { color: '#f3f2ee', rough: 0.35 },
   frame: { color: '#2b2f31', rough: 0.45 }, black: { color: '#17181a', rough: 0.5 }, dark: { color: '#0c0d0e', rough: 0.6 },
   steel: { color: '#b9bbbb', metal: 1, rough: 0.32 }, chrome: { color: '#e4e6e8', metal: 1, rough: 0.07 }, brass: { color: '#c49a52', metal: 1, rough: 0.28 },
   ceramic: { color: '#f5f5f2', rough: 0.08 }, tray: { color: '#ecece8', rough: 0.3 }, blackglass: { color: '#08090a', rough: 0.04 },
@@ -86,15 +91,17 @@ export function pleats(w, h, r, folds = Math.round(w / 0.085), amp = 0.035) {
 
 export class Kit {
   constructor(id, assets) {
-    this.id = id; this.flat = FLATS[id]; this.assets = assets; this.dry = !assets;
+    this.id = id; this.flat = FLATS[id.replace(/-b$/, '')]; this.second = id.endsWith('-b'); this.assets = assets; this.dry = !assets;
     this.style = FURNISH[id].style; this.mats = { ...MATS, ...this.style.mats };
+    for (const [n, d] of Object.entries(this.mats)) if (n !== 'ceiling' && !d.metal && !d.emissive && !d.transparent && (!d.tex || CLOTH.test(d.tex))) this.mats[n] = { ...d, color: ease(d.color || '#ffffff') };
+    for (const [n, fold] of Object.entries({ duvet: 0.9, sheet: 0.9, pillow2: 0.9, throw: 0.5, cushA: 0.6, cushB: 0.6, cushC: 0.6, sofa: 0.35 })) if (this.mats[n]) this.mats[n] = { ...this.mats[n], fold }; // slept in, not ironed
     // nothing is left perfectly smooth: `nr` is a relief and roughness map without its colour, k how much finer it repeats
     for (const [n, d] of Object.entries(this.mats)) if (!d.tex && !d.nr && !d.draw && !d.emissive && !d.transparent) {
-      if (d.metal) { if (d.rough > 0.2) this.mats[n] = { ...d, nr: 'Metal009', n: 0.5, k: 1 }; } else if (d.rough >= 0.93) this.mats[n] = { ...d, nr: 'white_stucco', n: 0.55, k: 1, rough: 0.84 }; // painted plaster, a soft sheen
+      if (d.metal) { if (d.rough > 0.2) this.mats[n] = { ...d, nr: 'Metal009', n: 0.5, k: 1 }; } else if (d.rough >= 0.93) this.mats[n] = { ...d, tex: 'clay_plaster', n: n === 'ceiling' ? 0.25 : 0.4, rough: 1 }; // painted plaster: the marks of the trowel, a slow drift in tone
       else if (d.rough >= 0.4 && d.rough < 0.7) this.mats[n] = { ...d, nr: 'white_stucco', n: 0.12, k: 4 }; // sprayed lacquer
     }
     this.models = new Set(); this.tex = new Set(); this.nr = new Set(); this.m = new THREE.Matrix4(); this.room = null;
-    this.vx = new Map(); this.lm = []; this.solo = []; this.solids = []; this.lamps = []; this.mirrors = []; this.box = null; this.rnd = rng(7 + id.length * 13);
+    this.vx = new Map(); this.lm = []; this.solo = []; this.solids = []; this.lamps = []; this.mirrors = []; this.box = null; this.rnd = rng(7 + id.replace(/-b$/, '').length * 13);
   }
   mat(n) { const d = this.mats[n]; if (!d) throw new Error('no material ' + n); if (d.tex) this.tex.add(d.tex); if (d.nr) this.nr.add(d.nr); return n; }
   // run fn in a local frame. Anything it builds becomes one obstacle unless solid is false.

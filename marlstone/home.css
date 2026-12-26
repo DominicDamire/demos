@@ -102,10 +102,10 @@ footer { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr
   .picking .deal { height: auto; display: flex; gap: .4rem .6rem; } .picking .deal > b { font-size: clamp(1.2rem, 5.6vw, 1.5rem); } .picking .deal .main { min-height: 2.75rem; }
 }
 /* Short phones: the finder comes when the tower stands, and without the drawing */
-@media (max-aspect-ratio: 3/5) and (max-height: 720px) {
+@media (max-aspect-ratio: 3/5) and (max-height: 760px) {
   :root { --foot: calc(var(--m) * -1); } html:not(.picking) .finder { display: none; } .step { max-height: 31svh; } :root:not(.picking) { --low: calc(var(--m) * 2 + 31svh); }
 }
-@media (max-aspect-ratio: 3/5) and (max-height: 720px), (max-aspect-ratio: 3/5) and (max-width: 379px) { /* narrow or short: no drawing in the finder */
+@media (max-aspect-ratio: 3/5) and (max-height: 760px), (max-aspect-ratio: 3/5) and (max-width: 379px) { /* narrow or short: no drawing in the finder */
   .picking { --low: calc(var(--m) * 2 + 12.8rem); }
   .drawing { display: none; }
   .step p { font-size: .88rem; } .picking .finder { height: 12.8rem; padding: .4rem .5rem; } .picking .look { grid-template-columns: minmax(0, 1fr); } .facts { font-size: .86rem; } .facts b { display: inline; font-size: 1.05rem; margin-right: .4rem; } .facts :is(span, p) { display: inline; }

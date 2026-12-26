@@ -2,8 +2,8 @@
 export const SITE = { name: 'Marlstone Rise', builder: 'Hallam & Pike', street: 'Great Jackson Street', area: 'Manchester', phone: '0161 496 0142' }; // 0161 496 0xxx is Ofcom's range for drama
 
 // Sizes, floors and plans come from layouts.mjs, the same rooms you walk through, so the two cannot drift apart
-import { FLATS as PLANS, FLOORS, GARDENS, flatOn, nearest } from './layouts.mjs';
-export { FLOORS, GARDENS, flatOn, nearest };
+import { FLATS as PLANS, FLOORS, GARDENS, flatOn, setOf, nearest } from './layouts.mjs';
+export { FLOORS, GARDENS, flatOn, setOf, nearest };
 // from: price on the lowest floor it is on. step: added for every floor above that
 const flat = (id, more) => ({ name: PLANS[id].name, short: PLANS[id].short, area: PLANS[id].size, floors: PLANS[id].floors, plan: PLANS[id], ...more });
 export const FLATS = {

@@ -40,11 +40,20 @@ function tell(p) { // p: where the words are, 0 to LAST. The words of a room are
 function meet(i) { // the watch in front of the visitor: the finished one, the visit and the rail all speak of it
   if (i === now) return; now = i; const w = WATCHES[i]; $$('.which').forEach(e => { e.textContent = w.name; }); $$('.cost').forEach(e => { e.textContent = gbp(w.price); }); $('.tried').src = `img/${w.id}.webp`; links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
 }
+// The paint on the Night Post shines in the dark. Whoever stops there sees it once by himself: the lamps go down, stay out for a while and come back halfway. After that, and when nothing may move by itself, it is up to the button
+const NIGHT = WATCHES.findIndex(w => w.id === 'night-post'), lights = $('.lights'); let dark = false, wait = 0, known = false;
+function lamps(on) { clearTimeout(wait); dark = !on; watch.lights(on); lights.textContent = on ? 'Lights off' : 'Lights on'; }
+function dusk(v, d) { // where the picture is: in the tunnel, or on the way
+  const here = Math.abs(v - NIGHT) < 0.1 && (d < 0.1 || d > 7.9); if (here !== lights.inert) return; lights.inert = !here; lamps(true);
+  if (here && !known && !calm.matches) wait = setTimeout(() => { lamps(false); wait = setTimeout(() => { known = true; lamps(true); }, 5000); }, 350);
+}
+lights.addEventListener('click', () => { known = true; lamps(dark); });
 function draw(t = 0) {
   raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: top + run * u / LAST, behavior: 'instant' }); } // out of the making, back into the room of that watch
   const to = calm.matches ? Math.round(rests(u)) : rests(u), dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; shown = calm.matches || Math.abs(to - shown) < 0.0008 ? to : shown + (to - shown) * (1 - Math.exp(-dt * 9)); last = t;
   const inside = shown >= ROOMS, d = inside ? shown - ROOMS : 0, v = inside ? model : shown; watch?.place(...frame.place); watch?.go(v, d);
   const a = watch?.at ?? { v, d }; iris(a.d); meet(Math.round(v)); tell(d < 0.5 ? v + (inside && model === ROOMS ? d : 0) : shown); // the picture may come after the words while a room is still being made
+  if (watch) dusk(a.v, a.d);
   const place = a.d > 1.2 && a.d < 7.7 ? 'bench' : WATCHES[Math.min(ROOMS, Math.floor(a.v + 0.68))].id; if (body.dataset.room !== place) body.dataset.room = place;
   rail.style.opacity = Math.max(1 - 1.6 * d, clamp(d - 7) * 2 - 1, 0); rail.inert = d > 0.4 && d < 7.6; head.classList.toggle('over', scrollY > top + run + 40);
   if (shown !== to || watch && (Math.abs(a.v - v) > 0.001 || Math.abs(a.d - d) > 0.001) && scrollY < top + run + innerHeight) ask(); else last = 0;
@@ -60,7 +69,7 @@ WATCHES.forEach((w, i) => steps[i].removeAttribute('id')); // or the browser scr
 loading.to(0.35);
 try {
   const made = new Watch($('#watch'), { v: Math.min(shown, ROOMS) }); made.place(...frame.place); await made.ready; loading.to(0.7); await loading.until(made.full);
-  await loading.each([...stops(ROOMS, 2).map(v => [v, 0]), ...stops(LAST - ROOMS).map(d => [ROOMS, d])], at => made.show(...at)); // the whole walk once, behind the loading screen
+  await loading.each([...stops(ROOMS, 2).map(v => [v, 0]), [NIGHT, 0, 1], ...stops(LAST - ROOMS).map(d => [ROOMS, d])], at => made.show(...at)); // the whole walk once, behind the loading screen
   watch = made; draw(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
 } catch (e) {
   loading.done();

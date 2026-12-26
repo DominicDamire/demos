@@ -5,6 +5,7 @@ import { LITE, Yarns, fibres, solid, needle, aim, spline, LIGHT, linear, clamp, 
 import { jacket, tailor } from './jacket.js';
 import { board, cutter, SCALE, ORIGIN, INLAY } from './board.js';
 import { CLOTHS, FIRST } from './data.mjs';
+import { turn, rays, photograph, scan } from './room.js';
 
 const mod = (a, b) => ((a % b) + b) % b;
 // true where the warp (i, left to right) lies over the weft (j, away from you)
@@ -285,9 +286,14 @@ function swatch(c) {
 }
 
 // ---------------------------------------------------------------- the lens: depth of field, tone, grain
+const OPEN = 'vec3 wide_(sampler2D t,vec2 p){ vec3 c=texture2D(t,p).rgb; c*=c; return min(c/max(1.-max(c.r,max(c.g,c.b)),.02),vec3(6.)); }', FLAT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+// the finished picture is as bright as the moving one it takes the place of: 256 points of both are compared, once a corner
+const BALANCE = `${OPEN} uniform sampler2D uC,uSum; uniform float uDone; varying vec2 vUv; varying float vBal; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); vBal=1.; if(uDone>0.){ vec3 a=vec3(.05),b=a; for(int i=0;i<256;i++){ vec2 p=(vec2(float(i%16),float(i/16))+.5)/16.; vec4 s=texture2D(uSum,p); a+=min(wide_(uC,p),vec3(3.)); b+=min(s.rgb/max(s.a,1.),vec3(3.)); } vec3 w=vec3(.3,.6,.1); vBal=clamp(dot(a,w)/dot(b,w),.3,1.7); } }`;
 const LENS = /* glsl */`
 uniform sampler2D uC,uD; uniform vec2 uRes; uniform float uNear,uFar,uFocus,uAp,uMax,uStep,uEx; varying vec2 vUv;
-vec3 open_(vec2 p){ vec3 c=texture2D(uC,p).rgb; c*=c; return min(c/max(1.-max(c.r,max(c.g,c.b)),.02),vec3(6.)); } // see even() below
+${OPEN} uniform sampler2D uSum,uWas; uniform float uDone,uIn; varying float vBal; // uDone: how far the picture has gone from the one lamp to the light of the room; uIn: and before that from the coarser picture of the move (uWas) to the full one
+vec3 one_(vec2 p){ vec3 c=wide_(uC,p); return uIn<1.?mix(wide_(uWas,p),c,uIn):c; }
+vec3 open_(vec2 p){ if(uDone<=0.) return one_(p); vec4 s=texture2D(uSum,p); vec3 c=min(s.rgb/max(s.a,1.),vec3(6.))*vBal; return uDone<1.?mix(one_(p),c,uDone):c; } // see even() below
 float z(vec2 p){ float d=texture2D(uD,p).r; return uNear*uFar/(uFar-d*(uFar-uNear)); }
 float coc(float d){ return min(uMax,uAp*abs(1.-uFocus/d)); }
 vec3 tone(vec3 x){ x*=.66*uEx; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
@@ -311,24 +317,29 @@ export const LEGS = [
   [4, 5, 'to the dummy'], [5, 5.56, 'layers close, down to the lapel'], [5.56, 6, 'pad stitches'],
   [6, 7, 'back, the coat comes together'], [7, 7.42, 'sleeves and collar'], [7.42, 7.7, 'down to the buttonhole'], [7.7, 8, 'buttonhole'], [8, 9, 'back to the coat'],
 ];
+const BARE = 1.45; // the table comes into the picture just after this
+const SOFT = 250; // ms in which the cloth goes from the ribs of the move to the yarns of rest, and back
 const FAST = 1; // pixels to a CSS pixel while the camera moves. At rest it is the screen's own number, 2 at most
 const RISE = 0.35, SUN = [-0.72, 0.42, 0.5], BAND = [-30, -15]; // how far it draws back between two near things; where, down the cloth, the yarns of the loom give way to the drawn cloth of the board
 const look = ({ yaw, tilt }) => { const y = yaw * RAD, t = tilt * RAD; return { dir: [sin(t) * sin(y), -sin(t) * cos(y), cos(t)], up: [-cos(t) * sin(y), cos(t) * cos(y), sin(t)] }; };
 
 export class Cloth {
-  reach = 0; // how far the film can run without building anything on the way
-  #r; #c; #p = 0; #raf = 0; #run = 0; #first = null; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  get reach() { return this.#table === true ? this.#reach : min(this.#reach, BARE); } // how far the film can run without building or fetching anything on the way
+  #r; #c; #p = 0; #raf = 0; #run = 0; #reach = 0; #table = null; #told = 0; #first = null; #dead = false; #place = [0, 0, 1]; #view = 'auto'; #cloth = { ...FIRST }; #s = {}; #old = []; #ratio; #cap; #fast; #rest = 0; #seen = true; #eye; #g = null; #stood; #in = 1; #from = 0; #slow = 0; #t = 0; #size = [0, 0]; #obs; #calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(canvas, { quality = 'auto', onload = () => {}, renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' }) } = {}) { // another renderer only in the tests
-    this.onload = onload; this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.onload = k => { this.#told = k; onload(k); }; this.#c = canvas; this.#r = renderer; this.#r.autoClear = false; this.#r.outputColorSpace = THREE.LinearSRGBColorSpace;
     const dpr = devicePixelRatio || 1; this.#cap = this.#ratio = quality === 'low' ? 1 : Math.min(dpr, quality === 'high' || !LITE ? 2 : 1.75); this.#fast = Math.min(this.#cap, FAST);
     this.cam = new THREE.PerspectiveCamera(24, 1, 2, 400); this.sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 140);
     const M = LITE ? 1024 : 1536; this.map = new THREE.WebGLRenderTarget(M, M, { depthTexture: new THREE.DepthTexture(M, M, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.world = new THREE.Scene();
     this.lens = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { uC: { value: null }, uD: { value: null }, uRes: { value: new THREE.Vector2() }, uNear: { value: 1 }, uFar: { value: 1 }, uFocus: { value: 1 }, uAp: { value: 1 }, uMax: { value: 10 }, uStep: { value: 1.7 }, uEx: { value: 1 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: LENS });
+      vertexShader: BALANCE, fragmentShader: LENS }); Object.assign(this.lens.uniforms, { uSum: { value: null }, uDone: { value: 0 }, uWas: { value: null }, uIn: { value: 1 } });
+    const pour = (f, o = {}) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uC: { value: null } }, vertexShader: FLAT, fragmentShader: `uniform sampler2D uC; varying vec2 vUv; ${OPEN} void main(){ ${f} }`, ...o });
+    this.keep_ = pour('gl_FragColor=texture2D(uC,vUv);'); this.add = pour('vec3 c=wide_(uC,vUv); if(any(isnan(c))) c=vec3(0.); gl_FragColor=vec4(c,1.);', { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     this.quad = new THREE.Scene(); this.quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.lens)); this.flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad.children[0].frustumCulled = false;
     this.#obs = new ResizeObserver(() => this.#ask()); this.#obs.observe(canvas); this.#eye = new IntersectionObserver(e => { this.#seen = e.at(-1).isIntersecting; this.#ask(); }); this.#eye.observe(canvas);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.#dead = true; canvas.dispatchEvent(new Event('lost', { bubbles: true })); });
     this.ready = new Promise(ok => Promise.resolve().then(() => this.#prepare(this.#s, () => ok()))); // a cloth chosen at once is still in time
+    this.ready.then(async () => { if (typeof createImageBitmap !== 'function') return; const t = await photograph(); if (this.#dead) return t.dispose(); LIGHT.uRoom.value = t; LIGHT.uLit.value = 1; this.#ask(); }).catch(() => {}); // after the first picture. Without it the steel mirrors a room that is only drawn
   }
   // The film is built and compiled in small steps, a chapter at a time, in the order they come. s is the world on show, or the same world in another cloth, which takes its place when it is whole
   async #prepare(s, first = null) {
@@ -336,32 +347,50 @@ export class Cloth {
     const LONG = { 7: [tailor, 6, 155], 9: [cutter, 3, 78] }, run = ++this.#run, stale = () => this.#dead || run !== this.#run, all = STAGES.reduce((n, [sets, at]) => n + sets.reduce((a, k) => a + 1 + (LONG[k]?.[1] ?? 0), 0) + at.length, 0); let done = 0;
     const step = async f => { await idle(); if (stale()) return; this.#with(s, f); this.onload(++done / all); };
     const spread = async (work, worth = 0, of = 1) => { for (let more = true, n = 0; more;) { await idle(); if (stale()) return; const t = performance.now(); while (more && performance.now() - t < 6) { more = !work.next().done; n++; } this.onload((done + worth * min(1, n / of)) / all); } done += worth; };
+    const dummy = this.#fetch('uLinen', 'uOak').then(() => this.#ask());
     for (const [sets, at, reach] of STAGES) {
       for (const n of sets) { if (LONG[n]) { const [work, worth, of] = LONG[n]; await spread(work(), worth, of); } await step(() => this.#set(n)); if (!stale()) await spread(this.#send(s[n].scene)); if (stale()) return this.#waste(s); }
       await this.#compile(); for (const p of at) { await step(() => this.#shoot(p, 48, 48, this.tiny ??= new THREE.WebGLRenderTarget(48, 48), [0, 0, 1])); if (stale()) return this.#waste(s); }
-      if (s === this.#s) this.reach = reach;
-      if (first) { this.#first = null; this.#ratio = min(this.#fast, this.#cap - 1e-6); this.draw(); this.#ratio = this.#cap; this.draw(); first(); first = null; } // both sizes of picture are ready before anybody scrolls
+      if (s === this.#s) this.#reach = reach;
+      if (first) { await Promise.race([dummy, new Promise(ok => setTimeout(ok, 4000))]); if (stale()) return this.#waste(s); this.#first = null; this.#ratio = min(this.#fast, this.#cap - 1e-6); this.draw(); this.#ratio = this.#cap; this.draw(); first(); first = null; } // both sizes of picture are ready before anybody scrolls
       this.onload(done / all);
     }
-    if (s !== this.#s) { this.#drop(); this.#s = s; s[1].dye(this.#spec()); this.reach = 9; this.#sweep(); this.#ask(); this.onload(1); }
+    if (s !== this.#s) { this.#drop(); this.#s = s; s[1].dye(this.#spec()); this.#reach = 9; this.#sweep(); this.#ask(); this.onload(1); }
   }
   #with(s, f) { const was = this.#s; this.#s = s; try { f(); } finally { this.#s = was; if (s !== was) for (const k in s) s[k].scene.visible = false; } }
   #waste(s) { if (s !== this.#s && !this.#dead) { for (const k in s) if (k !== '1') { this.world.remove(s[k].scene); this.#old.push(s[k]); } this.#sweep(); } }
   // pictures go to the graphics card one by one, before anything is drawn with them
   *#send(scene) { const all = new Set(); scene.traverse(o => { for (const u of Object.values(o.material?.uniforms ?? {})) if (u.value?.isTexture && !u.value.isRenderTargetTexture && u.value.image) all.add(u.value); }); for (const t of all) { this.#r.initTexture(t); yield; } }
   // every shader of the world, the shadow's too, is compiled beside the page and not at first sight
-  #compile() { const r = this.#r, kept = [], a = r.compileAsync(this.world, this.cam); this.world.traverse(o => { if (o.userData.depth) { kept.push([o, o.material]); o.material = o.userData.depth; } }); const b = r.compileAsync(this.world, this.cam); kept.forEach(([o, m]) => { o.material = m; }); return Promise.all([a, b, r.compileAsync(this.quad, this.flat)]); }
+  #compile() { const r = this.#r, kept = [], a = r.compileAsync(this.world, this.cam); this.world.traverse(o => { if (o.userData.depth) { kept.push([o, o.material]); o.material = o.userData.depth; } }); const b = r.compileAsync(this.world, this.cam); kept.forEach(([o, m]) => { o.material = m; }); const m = this.quad.children[0], q = [this.keep_, this.add, this.lens].map(x => { m.material = x; return r.compileAsync(this.quad, this.flat); }); return Promise.all([a, b, ...q]); }
+  // photographs of real surfaces, up to the graphics card before they are needed. One that does not come leaves its surface plain
+  #fetch(...names) { return Promise.all(names.map(async k => { const t = await scan(k); if (!this.#dead) this.#r.initTexture(t); })).catch(() => {}); }
+  #lay() { return this.#table ??= this.#fetch('uDeal', 'uCard').then(() => { this.#table = true; this.onload(this.#told); if (this.#p > BARE) this.#ask(); }); } // the table top and the pattern card: from the first move on, and the film waits short of the table until they are here
   #spec() { const { weave, colour, weight } = this.#cloth; return { over: WEAVES[weave], ...colour, r: 0.43 * (0.9 + (weight - 280) / 1200) }; }
   #set(n) { if (this.#s[n]) return this.#s[n]; const s = this.#s[n] = [null, combing, spinning, weaving, cutting, padding, buttonhole, jacket, swatch, board][n](this.#spec(), n === 5 || n === 6 ? this.#set(7) : null); even(s.scene); if (n !== 8) { s.scene.position.set(...AT[n]); s.scene.visible = false; this.world.add(s.scene); } if (n === 1) s.dye(this.#spec()); return s; }
   #drop() { this.map.shot = ''; for (const k in this.#s) { if (k === '1') continue; this.world.remove(this.#s[k].scene); this.#old.push(this.#s[k]); delete this.#s[k]; } }
   #sweep() { for (const s of this.#old.splice(0)) { s.scene.traverse(o => { if (!o.geometry?.userData.kept) o.geometry?.dispose(); if (o.material) { o.material.uniforms?.uY?.value?.dispose?.(); o.material.dispose(); o.userData.depth?.dispose?.(); } }); s.dispose?.(this.#r); } } // only once the new cloth is ready: the two share their compiled shaders
-  #ask() { if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; if (this.#first) return; this.#pace(t); this.draw(); }); }
-  #pace(t) { const d = t - this.#t; this.#t = t; if (d > 90 || this.steady) { this.#slow = 0; return; } this.#slow = this.#slow * 0.9 + d * 0.1; if (this.#slow > 24 && this.#fast > 0.6) { this.#fast = max(0.6, this.#fast * 0.85); this.#slow = 12; } } // too slow for a while: fewer pixels
+  #ask(more = false) { if (!more) this.#g = null; if (!this.#raf && !this.#dead && this.#seen) this.#raf = requestAnimationFrame(t => { this.#raf = 0; if (this.#first) return; if (this.#g) return this.#gather(t); this.#pace(t); this.draw(); }); }
+  #pace(t) { const d = t - this.#t; this.#t = t; if (this.#ratio < this.#cap) this.#in = max(0, this.#in - min(d, 34) / SOFT); if (d > 90 || this.steady) { this.#slow = 0; return; } this.#slow = this.#slow * 0.9 + d * 0.1; if (this.#slow > 24 && this.#fast > 0.6) { this.#fast = max(0.6, this.#fast * 0.85); this.#slow = 12; } } // too slow for a while: fewer pixels
   #move() { this.#ratio = min(this.#fast, this.#cap - 1e-6); clearTimeout(this.#rest); this.#rest = setTimeout(() => { this.#ratio = this.#cap; this.#fast = min(FAST, this.#cap, this.#fast * 1.1); this.#ask(); }, 120); this.#ask(); }                   // fewer pixels on the way, all of them on arrival
   draw() {
-    const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const most = this.#ratio < this.#cap ? (LITE ? 0.5e6 : 0.75e6) * this.#fast ** 2 : LITE ? 2.5e6 : 6e6, ratio = min(this.#ratio, sqrt(most / (w * h))), W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
-    if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; } this.#shoot(this.#p, W, H, null, this.#place); this.drawn?.();
+    const c = this.#c, w = c.clientWidth, h = c.clientHeight; if (!w || !h || this.#dead) return; const going = this.#ratio < this.#cap, full = min(this.#cap, sqrt((LITE ? 2.5e6 : 6e6) / (w * h))), ratio = going ? min(this.#ratio, sqrt((LITE ? 0.5e6 : 0.75e6) * this.#fast ** 2 / (w * h))) : full, W = Math.round(w * ratio), H = Math.round(h * ratio); // a big window on a sharp screen gets no more pixels than this
+    if (this.#size[0] !== W || this.#size[1] !== H) { this.#r.setSize(W, H, false); this.#size = [W, H]; }
+    const at = [this.#p, ...this.#place, w, h].join(), hold = LIGHT.uHold.value, u = this.lens.uniforms, soft = !going && this.#in < 1 && this.fast?.at === at; if (going) hold.set(smooth(0, 1, this.#in), ratio / full); else { this.#from = this.#in; if (!soft) this.#in = 1; } // the picture of the move, taken from this very place, is what the full one comes in over
+    if (soft) { u.uWas.value = this.fast.texture; u.uIn.value = 0; this.fast.at = ''; } this.#shoot(this.#p, W, H, null, this.#place); hold.set(0, 1); u.uIn.value = 1; if (going) this.fast.at = at; else { this.#g = this.#start(this.#p, W, H, null, this.#place); this.#ask(true); } this.drawn?.();
   }
+  // Nothing moves any more: the same picture again and again, each time lit from another point of the room and a hair to the side, all added up. Then nothing is drawn until the next move
+  #start(p, W, H, target, place) {
+    for (const [k, type] of [['was', THREE.UnsignedByteType], ['sum', THREE.HalfFloatType]]) if (this[k]?.width !== W || this[k].height !== H) { this[k]?.dispose(); this[k] = new THREE.WebGLRenderTarget(W, H, { type, depthBuffer: false }); }
+    this.#pour(this.keep_, this.was); this.#r.setRenderTarget(this.sum); this.#r.setClearColor(0, 0); this.#r.clear(); this.#r.setRenderTarget(null); return { p, W, H, target, place, list: rays(...this.#stood, LITE ? 40 : 56), i: 0, t: 0, each: 1, lens: Object.entries(this.lens.uniforms).map(([k, u]) => [k, u.value]) }; // lens: later chapters are tried out in a tiny picture meanwhile, and that sets its own focus
+  }
+  #pour(m, to) { const mesh = this.quad.children[0]; m.uniforms.uC.value = this.rt.texture; mesh.material = m; this.#r.setRenderTarget(to); this.#r.render(this.quad, this.flat); mesh.material = this.lens; }
+  #gather(t = 0) {
+    const g = this.#g, d = t - g.t, n = g.list.length; if (g.t) g.each = clamp(g.each + (d < 21 ? 1 : d > 38 ? -1 : 0), 1, 4); g.t = t;
+    for (let k = 0; k < g.each && g.i < n; k++) { this.#shoot(g.p, g.W, g.H, g.target, g.place, g.list[g.i], ++g.i); this.#pour(this.add, this.sum); }
+    const u = this.lens.uniforms; for (const [k, v] of g.lens) u[k].value = v; u.uRes.value.set(g.W, g.H); u.uC.value = this.was.texture; u.uSum.value = this.sum.texture; u.uDone.value = g.i < n ? smooth(0.12, 1, g.i / n) : 1; if (this.#in < 1) { this.#in = g.i < n ? min(1, this.#in + min(d, 34) / SOFT) : 1; u.uIn.value = smooth(this.#from, 1, this.#in); } this.#show(g.target); u.uDone.value = 0; u.uIn.value = 1; if (g.i < n) this.#ask(true); else this.#g = null;
+  }
+  settle() { clearTimeout(this.#rest); this.#in = 1; this.#ratio = this.#cap; this.draw(); while (this.#g) this.#gather(); cancelAnimationFrame(this.#raf); this.#raf = 0; } // the finished picture at once, for tests and stills
   // a set's own pose, put into the world
   #stand(n, t, q = this.#set(n).pose(t), o = AT[n]) {
     const s = this.#set(n), near = LITE ? 0.6 : 0.72;
@@ -377,11 +406,11 @@ export class Cloth {
     const G = HANG.map((x, i) => x + [4.6, 0.5, 0][i]), a = this.#stand(6, 1, this.#set(6).hero, HANG), b = this.#stand(1, t), far = q => q.size / 2 / tan(12 * RAD) / min(1, asp), eye = q => { const l = hypot(...q.dir); return q.at.map((x, i) => x + q.dir[i] / l * far(q)); };
     const A = eye(a), B = eye(b), z = mix(A[2], B[2], go), up = z > G[2], k = up ? smooth(0, 1, (z - G[2] - 2) / (A[2] - G[2] - 2)) : smooth(0, 1, (G[2] - z - 2) / (G[2] - B[2] - 2)), e = up ? A : B, q = up ? a : b, deep = [G[0], G[1], G[2] - 14 * smooth(14, 2, z - G[2])];
     const E = [mix(G[0], e[0], k), mix(G[1], e[1], k), z], at = deep.map((x, i) => mix(x, q.at[i], k)), dir = E.map((x, i) => x - at[i]), y = mix(a.yaw, b.yaw, smooth(0, 1, go)) * RAD, m = smooth(G[2] + 9, G[2] - 6, z);
-    return { over: z > G[2] - 1.5, glow: smooth(G[2] + 14, G[2] + 3, z), q: { at, dir, up: [-sin(y), cos(y), 0], size: hypot(...dir) * 2 * tan(12 * RAD) * min(1, asp), focus: a.focus.map((x, i) => mix(mix(G[i], x, up ? k : 0), b.focus[i], m)), ap: mix(a.ap, b.ap, m), ex: mix(a.ex, b.ex, m), light: a.light.map((x, i) => mix(x, b.light[i], m)), near: max(0.25, (z - G[2] - 3) * 0.4) } };
+    return { over: z > G[2] - 1.5 && (up || !k), glow: smooth(G[2] + 14, G[2] + 3, z), q: { at, dir, up: [-sin(y), cos(y), 0], size: hypot(...dir) * 2 * tan(12 * RAD) * min(1, asp), focus: a.focus.map((x, i) => mix(mix(G[i], x, up ? k : 0), b.focus[i], m)), ap: mix(a.ap, b.ap, m), ex: mix(a.ex, b.ex, m), light: a.light.map((x, i) => mix(x, b.light[i], m)), near: max(0.25, (z - G[2] - 3) * 0.4) } };
   }
   // The film is one move. Each leg begins where the last one ended. Only what the camera can reach is drawn
-  #shoot(p, W, H, target, place) {
-    if (this.#view === 'swatch') { const s = this.#set(8), q = s.pose(1); s.update(1); return this.#take(s.scene, { ...q, ...look(q), at: q.at.map((x, i) => mix(x, q.focus[i], 0.55)), size: q.size * (LITE ? 0.6 : 0.72), light: SUN }, 'swatch', W, H, target, place); }
+  #shoot(p, W, H, target, place, ray = null, k = 0) {
+    if (this.#view === 'swatch') { const s = this.#set(8), q = s.pose(1); s.update(1); return this.#take(s.scene, { ...q, ...look(q), at: q.at.map((x, i) => mix(x, q.focus[i], 0.55)), size: q.size * (LITE ? 0.6 : 0.72), light: SUN }, 'swatch', W, H, target, place, ray, k); }
     const asp = W / H, run = (k, u) => { const s = this.#set(k); if (s.last !== u) { s.update(u); s.last = u; } return k; }, S = smooth, on = new Set(), near = (n, t) => { on.add(run(n, t)); return this.#stand(n, t); };
     const coat = (name, o = AT[7]) => { const s = this.#set(7); s.scene.position.set(...o); on.add(7); return s.view(name, asp); }, table = name => { const v = this.#set(9).view(name, asp); on.add(9); return { ...v, ...look(v), at: v.at.map((x, i) => x + AT[9][i]), focus: v.focus.map((x, i) => x + AT[9][i]) }; };
     const between = (a, b, k, pair) => { const q = this.#fly(a, b, k); q.size *= 1 + RISE * sin(k * PI); q.pair = pair; return q; };
@@ -401,7 +430,7 @@ export class Cloth {
     else if (p < 3) { const f = p - 2; q = this.#fly(table('cloth'), table('pattern'), S(0.03, 0.42, f)); laid = { lay: clamp((f - 0.08) / 0.5), chalk: S(0.54, 0.92, f) }; }
     else if (p < 4) {
       const f = p - 3, t = f < 0.3 ? max(-1, (f - 0.3) / 0.08) : f < 0.76 ? (f - 0.3) / 0.46 : 1 + (f - 0.76) / 0.1; laid = { lay: 1, chalk: 1, lift: S(0.02, 0.24, f), cut: f > 0.86, part: S(0.84, 1, f) };
-      if (f < 0.36) q = this.#fly(table('pattern'), this.#stand(4, 0), S(0.06, 0.3, f)); else if (f < 0.76) { q = this.#stand(4, t); table('pattern'); } else q = this.#fly(this.#stand(4, 1), table('apart'), S(0.76, 0.985, f));
+      if (f < 0.36) q = this.#fly(table('pattern'), this.#stand(4, max(0, t)), S(0.06, 0.3, f)); else if (f < 0.76) { q = this.#stand(4, t); table('pattern'); } else q = this.#fly(this.#stand(4, 1), table('apart'), S(0.76, 0.985, f));
       if (f > 0.22 && f <= 0.86) { on.add(run(4, t)); laid.shear = ORIGIN[0] + (this.#set(4).at(t) + 5) / SCALE; laid.gape = 1 - S(0.77, 0.86, f); }
     }
     else if (p < 5) { const f = p - 4; laid = { lay: 1, chalk: 1, lift: 1, cut: true, part: 1 }; const k = S(0.24, 0.74, f); q = this.#fly(this.#fly(table('apart'), table('leave'), S(0.02, 0.42, f)), coat('layers'), k); q.size *= 1 + 0.22 * sin(k * PI); if (f > 0.93) on.delete(9); if (f < 0.12) on.delete(7); worn = { layers: S(0.44, 0.84, f) }; }
@@ -419,42 +448,46 @@ export class Cloth {
     q.S = 36 * max(1, size / min(1, asp) * max(1, asp * 0.9) / 69 * (on.has(7) && !through ? 1 + 0.8 * smooth(400, 150, size) : 1)); // the shadows reach past the picture on every side: at the end of the map they would stop dead
     for (const k in this.#s) this.#s[k].scene.visible = on.has(+k);
     if (typeof this.#view === 'object') { const v = this.#view, o = AT[v.set ?? 7], put = k => (v[k] ? { [k]: v[k].map((x, i) => x + o[i]) } : {}); q = { ...q, ...v, ...('yaw' in v ? look(v) : {}), ...put('at'), ...put('focus') }; }
-    this.#take(this.world, q, p, W, H, target, place);
+    q.stand = p < 0.32 ? 1 : p < 0.64 ? (over ? 1 : 0) : p < 4 ? 0 : smooth(4.24, 4.74, p); this.#take(this.world, q, p, W, H, target, place, ray, k);
   }
   // where the named parts are on the canvas now, in CSS pixels, and the points a line to them has to go by
   marks(n) {
     const c = this.#c, w = c.clientWidth, h = c.clientHeight, asp = w / h, k = NEAR[n] ?? (n < 5 ? 9 : 7), s = this.#s[k]; if (!s) return []; const list = NEAR[n] ? s.marks() : n < 5 ? s.marks(n, asp) : s.marks({ 5: 'layers', 7: 'baste', 9: 'house' }[n], asp);
     const to = p => { const v = new THREE.Vector3(...p); if (k !== 7) v.add(new THREE.Vector3(...AT[k])); v.project(this.cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }; return list.map(([id, p, on = 1, via = []]) => [id, ...to(p), on, via.map(to)]);
   }
-  #take(scene, q, state, W, H, target, place) {
+  #take(scene, q, state, W, H, target, place, ray, k) {
     const key = target === this.tiny && target ? 'mini' : this.#ratio < this.#cap ? 'fast' : 'rt'; let rt = this[key]; // one for the way, one for arrival: no new memory while scrolling
     if (!rt || rt.width !== W || rt.height !== H) { rt?.depthTexture.dispose(); rt?.dispose(); rt = this[key] = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); }
     const r = this.#r, cam = this.cam, asp = W / H, d = q.size / place[2] / 2 / tan(12 * RAD) / min(1, asp), at = new THREE.Vector3(...q.at); cam.aspect = asp;
-    cam.near = min(max(0.5, d * 0.25), q.near ?? 1e3); cam.far = d * 4 + 60; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] -= place[0]; cam.projectionMatrix.elements[9] -= place[1]; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.near = min(max(0.5, d * 0.25), q.near ?? 1e3); cam.far = d * 4 + 60; cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] -= place[0] + (ray ? (k * 0.7549 % 1 - 0.5) * 1.5 / W : 0); cam.projectionMatrix.elements[9] -= place[1] + (ray ? (k * 0.5698 % 1 - 0.5) * 1.5 / H : 0); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.position.copy(at).addScaledVector(new THREE.Vector3(...q.dir).normalize(), d); cam.up.set(...q.up); cam.lookAt(at); cam.updateMatrixWorld(); scene.updateMatrixWorld();
     const only = c => q.pair?.forEach(k => { this.#s[k].scene.visible = inRoom(k, c); }); // on the way between two chapters, draw each only while it is in the picture (or in the lamp's)
     const L = LIGHT, S = q.S ?? 36, sun = this.sun; L.uL.value.set(...q.light).normalize(); L.uPx.value = 2 * tan(12 * RAD) / H;
+    const up = new THREE.Vector3(0, 0, 1).lerp(new THREE.Vector3().setFromMatrixColumn(this.#s[7] ? this.#s[7].turn : new THREE.Matrix4(), 1), this.#s[7] ? q.stand ?? 0 : 0).normalize(), lamp = L.uL.value.clone(), to = new THREE.Vector3(...q.dir).normalize(); turn(lamp, up);
+    if (ray) { L.uL.value.copy(ray.way); L.uLc.value.copy(ray.colour); } else { this.#stood = [lamp, up, { to, floor: q.stand ? -0.3 : 0.05, bright: 3.4 * max(0.25, lamp.dot(to)) + 0.3 }]; L.uLc.value.set(3.5, 3.3, 3); }
+    L.uRest.value = ray ? k : 0; const part = ray ? 0.3 : 1; L.uLc2.value.set(0.42, 0.5, 0.6).multiplyScalar(part * part); L.uSky.value.set(0.44, 0.47, 0.5).multiplyScalar(part); L.uGround.value.set(0.07, 0.07, 0.075);
     Object.assign(sun, { left: -S, right: S, top: S, bottom: -S, near: 1, far: S * 4 }); sun.position.copy(at).addScaledVector(L.uL.value, S * 2); sun.up.set(0, 0, 1); sun.lookAt(at); sun.updateMatrixWorld(); sun.updateProjectionMatrix();
-    L.uShM.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse); L.uShR.value = 0.62 / (2 * S); L.uShZ.value = S * 4; L.uSh.value = null; const map = this.map, shot = [state, ...q.at].join();
+    L.uShM.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse); L.uShR.value = 0.62 / (2 * S); L.uShZ.value = S * 4; L.uSh.value = null; const map = this.map, shot = [state, ...q.at, k].join();
     if (map.shot !== shot) { map.shot = shot; only(sun); const kept = []; scene.traverseVisible(o => { if (o.isMesh) kept.push([o, o.material]); }); kept.forEach(([o]) => { if (o.userData.depth) { o.material = o.userData.depth; const s = o.geometry.userData.shade; if (s) o.geometry.setDrawRange(...s[0]); } else o.visible = false; });
       r.setRenderTarget(map); r.clear(); r.render(scene, sun); kept.forEach(([o, m]) => { o.material = m; o.visible = true; const s = o.geometry.userData.shade; if (s) o.geometry.setDrawRange(...s[1]); }); }
     L.uSh.value = map.depthTexture; only(cam);
-    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(...squeeze([0.016, 0.021, 0.024])), 1); r.clear(); r.render(scene, cam);
+    r.setRenderTarget(rt); r.setClearColor(new THREE.Color(...squeeze([0.016, 0.021, 0.024])), 1); r.clear(); r.render(scene, cam); if (ray) return;
     const u = this.lens.uniforms, v = new THREE.Vector3(...q.focus).applyMatrix4(cam.matrixWorldInverse), base = min(W, H); u.uC.value = rt.texture; u.uD.value = rt.depthTexture; u.uRes.value.set(W, H); u.uNear.value = cam.near; u.uFar.value = cam.far; u.uFocus.value = -v.z; u.uAp.value = q.ap * base; u.uEx.value = q.ex ?? 1; u.uMax.value = base * min(0.016, q.ap * 0.16); u.uStep.value = this.#ratio < this.#cap ? 2.6 : min((LITE ? 2.2 : 1.7) * max(1, (base / 900) ** 2), max(0.4, u.uMax.value ** 2 / 56)); // a small blur is closely sampled, or it shows as a hatching; // a wider blur on a bigger stage, never more samples of it
-    r.setRenderTarget(target); r.setClearColor(0, 1); r.clear(); r.render(this.quad, this.flat); r.setRenderTarget(null);
+    this.#show(target);
   }
+  #show(target) { const r = this.#r; r.setRenderTarget(target); r.setClearColor(0, 1); r.clear(); r.render(this.quad, this.flat); r.setRenderTarget(null); }
   set(part) { // { weave, colour, weight } in any mix, or the id of a cloth in data.mjs
     const c = typeof part === 'string' ? CLOTHS.find(x => x.id === part) : part; const { weave, colour, weight } = { ...this.#cloth, ...c }; if (JSON.stringify([weave, colour, weight]) === JSON.stringify([this.#cloth.weave, this.#cloth.colour, this.#cloth.weight])) return this;
     this.#cloth = { weave, colour, weight }; if (this.#first) { this.#s[1]?.dye(this.#spec()); this.#drop(); this.#prepare(this.#s, this.#first); } else if (this.#s[7]) { const s = {}; if (this.#s[1]) s[1] = this.#s[1]; this.#prepare(s); } return this; // the old cloth stays until the new one is whole
   }
-  making(p) { p = clamp(+p || 0, 0, 9); if (this.#calm.matches) p = Math.round(p); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
+  making(p) { p = clamp(+p || 0, 0, 9); if (this.#calm.matches) p = Math.round(p); if (p > 0) this.#lay(); if (p !== this.#p) { this.#p = p; this.#move(); } return this; }
   view(v = 'auto') { this.#view = v; this.#ask(); return this; }
   place(x, y, scale) { if (this.#place.join() !== [x, y, scale].join()) { this.#place = [x, y, scale]; this.#ask(); } return this; }
   get info() { return { ratio: this.#ratio, triangles: this.#r.info.render.triangles, p: this.#p }; }
   async still(W, H, { p = 0, view = null, place = [0, 0, 1], type = 'image/webp', quality = 0.86 } = {}) {
-    await this.ready; const t = new THREE.WebGLRenderTarget(W, H), was = this.#view; this.#view = view ?? was; this.#shoot(p, W, H, t, place); this.#view = was;
+    await this.ready; await this.#lay(); const t = new THREE.WebGLRenderTarget(W, H), was = this.#view; this.#view = view ?? was; this.#shoot(p, W, H, t, place); const gone = this.#g; this.#g = this.#start(p, W, H, t, place); while (this.#g) this.#gather(); this.#g = gone; this.#view = was;
     const px = new Uint8Array(W * H * 4), c = document.createElement('canvas'); this.#r.readRenderTargetPixels(t, 0, 0, W, H, px); t.dispose(); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
     for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; g.putImageData(im, 0, 0); this.#ask(); return new Promise(ok => c.toBlob(ok, type, quality));
   }
-  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); this.#obs.disconnect(); this.#eye.disconnect(); clearTimeout(this.#rest); this.#drop(); this.#sweep(); for (const k of ['rt', 'fast', 'mini', 'tiny']) this[k]?.dispose(); this.map.dispose(); this.lens.dispose(); this.#r.dispose(); }
+  dispose() { this.#dead = true; cancelAnimationFrame(this.#raf); this.#obs.disconnect(); this.#eye.disconnect(); clearTimeout(this.#rest); this.#drop(); this.#sweep(); for (const k of ['rt', 'fast', 'mini', 'tiny', 'was', 'sum']) this[k]?.dispose(); this.map.dispose(); for (const m of [this.lens, this.keep_, this.add]) m.dispose(); if (LIGHT.uLit.value) LIGHT.uRoom.value.dispose(); this.#r.dispose(); }
 }

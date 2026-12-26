@@ -60,7 +60,7 @@ function motes(k, n, box, at, size, colour) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p, 3)); const v = a => `vec3(${a.map(x => x.toFixed(3))})`;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: k.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `attribute vec3 corner; uniform float uTime, uMirror; varying vec3 vC; void main(){ float o=corner.z*40.; vec3 b=${v(box)}, c=mod(position+vec3(sin(uTime*.11+o)*5.+uTime*.5,uTime*(.35+.3*corner.z)+sin(uTime*.17+o*2.)*2.,sin(uTime*.09+o*3.)*5.)+b*.5,b)-b*.5; vec3 e=1.-smoothstep(.36,.5,abs(c/b)); vC=vec3(corner.xy,e.x*e.y*e.z*(.45+.55*sin(uTime*(.5+corner.z)+o))*(1.-uMirror)); vec4 q=modelViewMatrix*vec4(c+${v(at)},1.); q.xy+=corner.xy*${size.toFixed(3)}*(.6+.9*fract(o)); gl_Position=projectionMatrix*q; }`,
-    fragmentShader: `varying vec3 vC; uniform float uDim; void main(){ gl_FragColor=vec4(${v(colour)}*max(0.,vC.z)*smoothstep(1.,0.,length(vC.xy))*uDim,1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; k.group.add(m);
+    fragmentShader: `varying vec3 vC; uniform float uDim, uLamp; void main(){ gl_FragColor=vec4(${v(colour)}*max(0.,vC.z)*smoothstep(1.,0.,length(vC.xy))*uDim${k.u.uLamp ? '*uLamp' : ''},1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; k.group.add(m);
 }
 
 // ---------------------------------------------------------------- the yard: stock brick and York stone in the morning, the sun over the left shoulder, a plane tree somewhere above. Blued letters, like the hands
@@ -95,22 +95,22 @@ function* yard(k) {
 
 // ---------------------------------------------------------------- the night post: a cast iron mail tunnel, rings and bolts, two wet rails, and one lamp far off
 const NIGHT = STONE + VIEW + `
-uniform sampler2D uWet; float flake(vec2 p){ return n2(p*.62+3.)*.86+n2(p*1.7+8.)*.14; } const vec3 LAMP=vec3(-75.6,50.4,-355.), GLOW=vec3(1.,.66,.36), KEY=vec3(-.480,.527,.702);
+uniform sampler2D uWet; uniform float uLamp; /* how much light its lamps still give */ float flake(vec2 p){ return n2(p*.62+3.)*.86+n2(p*1.7+8.)*.14; } const vec3 LAMP=vec3(-75.6,50.4,-355.), GLOW=vec3(1.,.66,.36), KEY=vec3(-.480,.527,.702);
 // damp air: it takes the far end away, and round the lamp it glows. The glow is what the lamp gives to all the air between the eye and the wall
 vec3 mist(vec3 c, vec3 P){ vec3 l=P-uEye; float d=length(l); l/=d; vec3 a=LAMP-uEye; float t=dot(a,l), h=sqrt(max(dot(a,a)-t*t,0.)+60.), glow=(atan((d-t)/h)+atan(t/h))/h, thick=.82+.36*n2(vec2(P.x*.012+uTime*.05,P.y*.022+P.z*.006));
-  return mix(c,vec3(.0125,.0185,.027),1.-exp(-pow(max(d-150.,0.)/430.*thick,2.1)))+GLOW*glow*.34*thick*uOn; }`;
+  return (mix(c,vec3(.0125,.0185,.027),1.-exp(-pow(max(d-150.,0.)/430.*thick,2.1)))+GLOW*glow*.34*thick*uOn)*uLamp; }`;
 function* night(k) {
-  const { room, light, top, rest: [view, wet] } = k.baked; k.keep(light, top, view, wet); Object.assign(k.u, { uBake: { value: light }, uView: { value: view }, uWet: { value: wet } }); for (const t of [light, view, wet, top]) { k.r.initTexture(t); yield; }
+  const { room, light, top, rest: [view, wet] } = k.baked; k.keep(light, top, view, wet); Object.assign(k.u, { uLamp: { value: 1 }, uBake: { value: light }, uView: { value: view }, uWet: { value: wet } }); for (const t of [light, view, wet, top]) { k.r.initTexture(t); yield; }
   // The iron and the concrete carry their finished light. Live are the running faces of the rails, which mirror the tunnel, and the bulb
   k.add(room, `vec3 c=texture2D(uBake,vU).rgb*.8; float head=abs(vP.x)-30.; if(abs(head)<1.35&&abs(vP.y+32.4)<.6){ vec3 G=normalize(cross(dFdx(vP),dFdy(vP))); G*=sign(G.y); if(G.y>.6){ vec3 M=normalize(vec3((n2(vP.xz*vec2(2.,.05))-.5)*.10,1.,(n2(vP.xz*vec2(3.,.09)+4.)-.5)*.03)); float worn=.35+.65*smoothstep(.25,.6,n2(vP.xz*vec2(1.1,.035)+9.)); c+=worn*(view(reflect(-V,M),2.6)*.9*vec3(.92,.96,1.)+lit(M,V,normalize(LAMP-vP),vec3(.55,.55,.56),.24,1.)*GLOW*.5); } }
     // what the resting camera never sees was not baked and is black: on the way in and out it gets a plain dark iron, and the rings behind that camera lose the glare of its lamps
     float off=smoothstep(10.,45.,length(uEye.xy)); if(off>0.){ float l=max(c.r,max(c.g,c.b)); c*=mix(1.,.3,off*smoothstep(24.,50.,vP.z)); c+=off*(1.-smoothstep(.002,.012,l))*vec3(.020,.027,.036)*(.5+n2(vP.xy*.2+vP.z*.3)); }
     c+=GLOW*1.6*smoothstep(4.6,3.2,length(vP-LAMP)); c=mist(c,vP);`, NIGHT, { sides: true }); yield;
-  plinth(k, 'night', '');
+  plinth(k, 'night', 'uniform float uLamp;', { level: 'uLamp' });
   // The water that stands on the floor. The floor under it is finished; this sheet only adds what the water mirrors, and is not there where it is dry
   k.add(sheet(98, 806, 0, -37.9, -287, -PI / 2), `vec2 p=vP.xz, h=vec2(.6,0.); float w=texture2D(uWet,vec2((p.x+60.)/120.,(116.-p.y)/806.)).r+(n2(p*1.3)-.5)*.05, pool=smoothstep(.52,.60,w), damp=smoothstep(.34,.56,w)*.10; if(pool+damp<.004) discard;
     float a=n2(p*.10+uTime*.05), b=n2((p+h)*.10+uTime*.05)-a, e=n2((p+h.yx)*.10+uTime*.05)-a; N=normalize(vec3(b*.05,1.,e*.05)); float nv=max(dot(N,V),0.), F=.02+.98*pow(1.-nv,5.), feet=smoothstep(0.,90.,p.y);
-    vec3 s=seen(vP,vec2(b*.10,e*.16),mix(.8,1.8,feet)).rgb*.72+seen(vP,vec2(0.,.006),4.).rgb*.28, l=LAMP-vP; vec3 c=s*F*1.25*pool+seen(vP,vec2(0.),5.).rgb*damp*F*3.+lit(N,V,normalize(l),vec3(0.),.10,0.)*GLOW*.13*(pool+damp*1.5); c*=beside(vP)*mix(.55,1.,under(vP,17.));`, NIGHT, { floor: true, glow: true }); yield;
+    vec3 s=seen(vP,vec2(b*.10,e*.16),mix(.8,1.8,feet)).rgb*.72+seen(vP,vec2(0.,.006),4.).rgb*.28, l=LAMP-vP; vec3 c=s*F*1.25*pool+seen(vP,vec2(0.),5.).rgb*damp*F*3.+lit(N,V,normalize(l),vec3(0.),.10,0.)*GLOW*.13*uLamp*(pool+damp*1.5); c*=beside(vP)*mix(.55,1.,under(vP,17.));`, NIGHT, { floor: true, glow: true }); yield;
   // enamel on sheet iron, like the plates of the lines above: fired by hand, so never flat; greyed by a hundred years of brake dust, and chipped down to the rust along its edges
   k.word({ text: 'NIGHT POST', big: 15.6, z: -34, deep: 3 }, NIGHT, `
     float face=smoothstep(.6,.9,N.z), n=fbm(vP.xy*.10), f=n2(vP.xy*1.9), run=smoothstep(.45,.85,fbm(vec2(vP.x*.42,vP.y*.045+3.))), spot=flake(vP.xy), soft=fwidth(spot)*.7+.02, chip=smoothstep(.875-soft,.875+soft,spot), rim=smoothstep(.79,.87,spot), lip=(flake(vP.xy+vec2(-.09,.12))-spot)*rim*face;
@@ -186,7 +186,7 @@ function earth(k) {
 const MAKE = [yard, night, reservoir, lamplighter];
 // ---------------------------------------------------------------- the walk. It keeps the room you are in and its neighbours, and gives the others back
 export class Walk {
-  root = new THREE.Group(); #r; #rooms = [null, null, null, null]; #ground; #busy = false; #size = [1, 1]; #want = 0; #cam = new THREE.PerspectiveCamera(); #dead = false; #heat; #told; #half = null;
+  root = new THREE.Group(); lamp = 1; #r; #rooms = [null, null, null, null]; #ground; #busy = false; #size = [1, 1]; #want = 0; #cam = new THREE.PerspectiveCamera(); #dead = false; #heat; #told; #half = null;
   // heat(object): compiles it and sends it to the graphics card. told(): a room has been finished
   constructor(renderer, { slices, heat, told }) { this.#r = renderer; this.slices = slices; this.#heat = heat; this.#told = told; }
   async #make(i) {
@@ -242,7 +242,7 @@ export class Walk {
     [...this.#rooms, this.#ground].forEach((k, n) => {
       if (!k) return; const g = n > 3, home = g ? [0, 0, 0] : HOME[n], u = k.u; k.group.visible = dim > 0.004 && (g ? !rest && !along : rest ? n === Math.round(v) : n === i || n === i + 1); if (!k.group.visible) return;
       u.uEye.value.set(eye.x - home[0], eye.y - home[1], eye.z - home[2]); u.uPiece.value.set(piece[0] - home[0], piece[1] - home[1], piece[2] - home[2]); u.uDim.value = dim; u.uTime.value = t;
-      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); const on = u.uL.value = LIT.map((a, j) => smooth(a, a + 0.13, v - 2) * (1 - 0.09 * (1 - cos(t * (0.42 + j * 0.06))))); /* gas breathes */ u.uThree.value.set(on[0], (on[1] + on[3] + on[5]) / 3, (on[2] + on[4] + on[6]) / 3); } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v);
+      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); const on = u.uL.value = LIT.map((a, j) => smooth(a, a + 0.13, v - 2) * (1 - 0.09 * (1 - cos(t * (0.42 + j * 0.06))))); /* gas breathes */ u.uThree.value.set(on[0], (on[1] + on[3] + on[5]) / 3, (on[2] + on[4] + on[6]) / 3); } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v); if (n === 1) u.uLamp.value = this.lamp;
     });
     return [hangs, yaw];
   }

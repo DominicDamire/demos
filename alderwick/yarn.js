@@ -1,6 +1,7 @@
 // Thread as geometry. A Yarns object holds many strands; each strand is a row of points in a float texture,
 // the vertex shader twists the plies round it and lays loose fibres on it. World units: one yarn spacing (about a third of a millimetre).
 import * as THREE from 'three';
+import { ROOM } from './room.js';
 
 export const { sin, cos, tan, abs, min, max, sqrt, hypot, floor, round, exp, PI, sign, atan2 } = Math;
 export const TAU = PI * 2, RAD = PI / 180;
@@ -28,22 +29,27 @@ export const LIGHT = {                                // one lamp, low and to th
   uL: { value: new THREE.Vector3(-0.72, 0.42, 0.5).normalize() }, uLc: { value: new THREE.Vector3(3.5, 3.3, 3.0) },
   uL2: { value: new THREE.Vector3(0.75, 0.55, 0.35).normalize() }, uLc2: { value: new THREE.Vector3(0.42, 0.5, 0.6) },
   uSky: { value: new THREE.Vector3(0.44, 0.47, 0.5) }, uGround: { value: new THREE.Vector3(0.07, 0.07, 0.075) },
-  uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShR: { value: 0.004 }, uShZ: { value: 60 }, uPx: { value: 0.01 },
+  uSh: { value: null }, uShM: { value: new THREE.Matrix4() }, uShR: { value: 0.004 }, uShZ: { value: 60 }, uPx: { value: 0.01 }, ...ROOM,
 };
 export const LIT = /* glsl */`
-uniform vec3 uL,uLc,uL2,uLc2,uSky,uGround; uniform sampler2D uSh; uniform mat4 uShM; uniform float uShR,uShZ;
+vec3 mean_(sampler2D t){ return max(textureLod(t,vec2(.5),12.).rgb,vec3(1e-4)); } // the smallest picture of a photograph is its mean colour: see SCAN in room.js
+uniform vec3 uL,uLc,uL2,uLc2,uSky,uGround; uniform sampler2D uSh,uRoom; uniform mat4 uShM; uniform mat3 uTurn; uniform float uShR,uShZ,uRest,uLit; uniform vec2 uHold;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float sharp_(vec3 c,float bias){                      // one of the many lights of the finished picture: from one point only. The softness comes from their number
+  vec2 x=.8/vec2(textureSize(uSh,0)); float a=ign(gl_FragCoord.xy+uRest*5.3)*6.2832, s=0.; for(int i=0;i<4;i++){ float t=a+float(i)*1.5708; s+=step(c.z-bias,texture2D(uSh,c.xy+x*vec2(cos(t),sin(t))).r); } return s*.25; }
 float shadow(vec3 p,vec3 n){                          // soft with distance: sharp where a yarn touches, wide where it stands off
-  vec3 c=(uShM*vec4(p+n*.07,1.)).xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.;
+  vec3 c=(uShM*vec4(p+n*.07,1.)).xyz*.5+.5; if(any(lessThan(c,vec3(0)))||any(greaterThan(c,vec3(1)))) return 1.; if(uRest>.5) return sharp_(c,.0006);
   float a=ign(gl_FragCoord.xy)*6.2832, b=0., k=0.;
   for(int i=0;i<${LITE ? 3 : 5};i++){ float r=sqrt((float(i)+.5)/${LITE ? 3 : 5}.)*uShR*2.6, t=a+float(i)*2.39996; float d=texture2D(uSh,c.xy+r*vec2(cos(t),sin(t))).r; if(d<c.z-.0006){ b+=d; k+=1.; } }
   if(k<.5) return 1.; float pen=clamp((c.z-b/k)*uShZ*.34,.28,2.6)*uShR, s=0.;
   for(int i=0;i<${LITE ? 5 : 9};i++){ float r=sqrt((float(i)+.5)/${LITE ? 5 : 9}.)*pen, t=a+float(i)*2.39996; s+=step(c.z-.0006,texture2D(uSh,c.xy+r*vec2(cos(t),sin(t))).r); }
   return s/${LITE ? 5 : 9}.;
 }
-vec3 studio(vec3 r,float rough){                      // what polished steel sees: a dark room, one long window, one strip
+vec3 studio(vec3 r,float rough){                      // what polished steel sees: the room on the photograph. Until that is here, a dark room, one long window, one strip
+  if(uLit>.5){ vec3 d=uTurn*r; d=textureLod(uRoom,vec2(fract(-atan(d.y,d.x)/6.28318),acos(clamp(d.z,-1.,1.))/3.14159),max(0.,log2(rough*49.))).rgb; return mix(d,vec3(dot(d,vec3(.3,.6,.1)))*vec3(.97,1.,1.04),.7); } // the wood of that room is left out: steel under a window is white and grey
+
   float e=.04+rough*.6; vec3 c=mix(vec3(.05,.055,.06),vec3(.34,.37,.4),smoothstep(-.4,1.,r.z));
   c+=vec3(3.6,3.5,3.3)*smoothstep(.5-e,.5+e,r.z)*smoothstep(-.12-e,-.12+e,-r.x-.1)*smoothstep(.95+e,.95-e,r.z);
   c+=vec3(1.4,1.6,1.8)*smoothstep(.62-e,.62+e,r.x)*smoothstep(.9+e,.9-e,r.x); c+=vec3(.9,.95,1.)*smoothstep(.1+e,.02,abs(r.y-.55))*step(0.,r.z);
@@ -239,7 +245,7 @@ ${LIT} varying vec3 vN,vP,vO; uniform float uK; uniform vec3 uC;
 ${KEEP}
 // The shears, ground lengthwise (3), and their screw, turned on a lathe (4). The scratches spread what the steel mirrors across them: lamp, room, and under the horizon the cloth (uBed)
 uniform vec3 uBed;
-vec3 around(vec3 r){ return mix(uBed*(2.8+2.8*smoothstep(-1.,0.,r.z))/(1.+16.*uBed.g)+.07,min(studio(r,.42),vec3(1.25)),smoothstep(-.6,.35,r.z)); }
+vec3 around(vec3 r){ return mix(uBed*(2.8+2.8*smoothstep(-1.,0.,r.z))/(1.+16.*uBed.g)+.07,min(studio(r,.24)*1.25,vec3(3.)),smoothstep(-.6,.35,r.z)); }
 vec3 ground(vec3 N,vec3 V,float sh){
   vec3 up=vec3(0.,0.,1.); float ao=1., s, edge=0.;
   if(uK>3.5){ float r=length(vO.xz); up=vec3(vO.x,0.,vO.z)/max(r,.01); s=vn(vec2(r*22.,2.)); N=normalize(N+up*(smoothstep(1.3,1.68,r)*.9+(s-.5)*.12)); ao=1.-.35*smoothstep(1.5,1.72,r); }
@@ -247,16 +253,16 @@ vec3 ground(vec3 N,vec3 V,float sh){
     N=normalize(N+up*((clamp(z/h,0.,1.2)-.45)*1.15+edge*.7+(s-.5)*.3)+vec3(.12*sin(vO.x*.1+1.),0.,0.)); // hollow in the middle, with a fine bevel along the cutting edge
     ao=1.-.6*exp(-max(0.,length(vO.xz-vec2(-3.,4.6))-1.8)/.45); ao*=1.-.45*(1.-smoothstep(.0,.07,abs(z-1.))); }
   vec3 c=vec3(0.); float w=0.; for(int i=-3;i<4;i++){ float o=float(i)*.17, k=exp(-o*o*5.); c+=k*around(reflect(-V,normalize(N+up*o))); w+=k; } c/=w;
-  vec3 H=normalize(uL+V), T=uK>3.5?normalize(cross(up,vec3(0.,1.,0.))):vec3(1.,0.,0.); float th=dot(T,H); c=c*mix(.5,1.,sh)+uSky*.12+uLc*sh*.05*max(0.,dot(N,uL)+.3)+uLc*sh*pow(sqrt(max(0.,1.-th*th)),uK>3.5?60.:28.)*max(0.,dot(N,uL))*.4;
+  vec3 H=normalize(uL+V), T=uK>3.5?normalize(cross(up,vec3(0.,1.,0.))):vec3(1.,0.,0.); float th=dot(T,H); c=c*mix(.5,1.,sh)+uSky*.12+uLc*sh*.05*max(0.,dot(N,uL)+.3)+mix(1.,.5,step(.5,uRest))*uLc*sh*pow(sqrt(max(0.,1.-th*th)),uK>3.5?60.:28.)*max(0.,dot(N,uL))*.4;
   return c*mix(uC,vec3(1.),pow(1.-max(dot(N,V),0.),5.))*ao*(.62+.76*s)*(.93+.14*vn(vO.xz*vec2(.12,.5))); }
 void main(){ kept(); vec3 N=normalize(vN),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=-N; float sh=shadow(vP,N); vec3 c;
   if(uK>4.5){                                              // the handles: black japan, baked on in coats. Deep and smooth, it mirrors the window, the room and the cloth, more so where it turns away
     vec3 W=normalize(N+.035*vec3(vn(vO.xz*.7)-.5,vn(vO.zx*.6+7.)-.5,0.)), R=reflect(-V,W), H=normalize(uL+V); float f=.075+.925*pow(1.-max(dot(W,V),0.),5.), nh=max(dot(W,H),0.);
-    c=uC*(uLc*max(0.,dot(N,uL))*sh+uSky)+f*mix(uBed*2.2+.03,studio(R,.16)*1.25,smoothstep(-.3,.25,R.z))*mix(.5,1.,sh)+uLc*sh*(pow(nh,240.)*.75+pow(nh,26.)*.045)+uLc2*(pow(max(dot(W,normalize(uL2+V)),0.),40.)*.28+pow(1.-max(dot(N,V),0.),3.)*max(0.,dot(N,uL2)+.2)*.4); }
+    c=uC*(uLc*max(0.,dot(N,uL))*sh+uSky)+f*mix(uBed*2.2+.03,studio(R,.16)*1.25,smoothstep(-.3,.25,R.z))*mix(.5,1.,sh)+uLc*sh*(pow(nh,240.)*.75*(1.-step(.5,uRest))+pow(nh,26.)*.045)+uLc2*(pow(max(dot(W,normalize(uL2+V)),0.),40.)*.28+pow(1.-max(dot(N,V),0.),3.)*max(0.,dot(N,uL2)+.2)*.4); }
   else if(uK>2.5) c=ground(N,V,sh);
   else if(uK<.5){                                          // polished steel, with the faint lines the wheel leaves
     float l=vn(vec2(vO.x*.35,vO.y*38.+vO.z*38.))-.5; N=normalize(N+vec3(0.,.6,.8)*l*.045); vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.);
-    c=mix(uC,vec3(1.),f)*min(studio(R,.12),vec3(1.3))*mix(.45,.8,sh)*mix(.22,1.,smoothstep(-.1,.95,dot(N,uL)))*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6; }
+    float rest=step(.5,uRest); c=mix(uC,vec3(1.),f)*mix(uBed*1.6+.02,min(studio(R,.05)*1.25,vec3(6.)),smoothstep(-.35,.1,R.z))*mix(.4,.95,sh)*mix(mix(.4,1.,smoothstep(-.1,.95,dot(N,uL))),1.,rest)*(.94+.12*l); vec3 H=normalize(uL+V); c+=uC*uLc*sh*pow(max(dot(N,H),0.),180.)*1.6*(1.-rest); }
   else if(uK<1.5){ float g=vn(vO.xy*3.+vO.z)*.5+vn(vO.xz*11.)*.3+vn(vO.yz*29.)*.2; c=uC*(.8+.35*g)*(uLc*max(0.,dot(N,uL)*.8+.2)*mix(.15,1.,sh)+uLc2*max(0.,dot(N,uL2))+mix(uGround,uSky,N.z*.5+.5)); }
   else c=uC*(uLc*max(0.,dot(N,uL))*sh*.6+uSky*.35);
   gl_FragColor=vec4(c,1.); }`;

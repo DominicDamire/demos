@@ -111,6 +111,8 @@ export const FLATS = {
 
 export const FLOORS = Object.values(FLATS).flatMap((f) => f.floors); // every floor with flats, from the bottom
 export const flatOn = (n) => Object.keys(FLATS).find((id) => FLATS[id].floors.includes(n)); // undefined for the lobby and the gardens
+// Neighbours are furnished differently: on odd floors these flats have a second arrangement with colours, light and pictures of its own, <id>-b in furnish.js and in every file name
+export const setOf = (id, n) => (['studio', 'one-bed'].includes(id) && n % 2 ? id + '-b' : id);
 export const nearest = (n, on = FLOORS) => on.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
 export const area = (f) => f.w * f.d; // gross internal area: rooms plus the partitions, as agents measure it

@@ -217,9 +217,9 @@ export const FURNISH = {
       mats: {
         ...SHARED, floor: { tex: 'laminate_floor_02' }, wall: { color: '#e9e3d6', rough: 0.93 }, clay: { color: '#c9b29b', rough: 0.93 }, green: { color: '#5f6f62', rough: 0.93 }, leaf: { color: '#eeebe3', rough: 0.42 }, entry: { color: '#23372f', rough: 0.45 },
         tileWall: { tex: 'Tiles107' }, tilePanel: { tex: 'Tiles107' }, tileFloor: { tex: 'Tiles074' }, splashtile: { tex: 'Tiles133A' }, front: { color: '#2f4a3d', rough: 0.48 }, front2: { color: '#2f4a3d', rough: 0.48 }, worktop: { tex: 'Marble012' }, shelf: { tex: 'white_oak_veneer', color: '#d9bd93' },
-        rug: { tex: 'Carpet016', color: '#e6dcc8' }, rug2: { tex: 'poly_wool_herringbone', color: '#8c7f6c' }, mat: { tex: 'Carpet014', color: '#4a4238' }, sofa: { tex: 'velour_velvet', color: '#9a5a3c' }, head: { tex: 'rough_linen', color: '#8b8672' }, base: { tex: 'rough_linen', color: '#8b8672' }, throw: { tex: 'poly_wool_herringbone', color: '#a8623f' },
-        duvet: { tex: 'stretch_poplin', color: '#f0ebe0', n: 0.5 }, pillow2: { tex: 'rough_linen', color: '#a9b2a2' }, cushA: { tex: 'velour_velvet', color: '#a8623f' }, cushB: { tex: 'rough_linen', color: '#d9cdb4' }, cushC: { tex: 'poly_wool_herringbone', color: '#55685b' }, curtain: { tex: 'rough_linen', color: '#ded5c3', side: 2 },
-        wardrobe: { color: '#d8d2c4', rough: 0.5 }, night: { tex: 'oak_veneer_01', color: '#b0926f', rough: 0.7 }, vanity: { color: '#2f4a3d', rough: 0.45 }, pendant: { color: '#2f4a3d', rough: 0.35, side: 2 }, tote: { tex: 'rough_linen', color: '#d6c8a8' }, bookA: { color: '#7c3f2b', rough: 0.7 }, bookB: { color: '#d9c79f', rough: 0.7 }, bookC: { color: '#33463f', rough: 0.7 },
+        rug: { tex: 'Carpet016', color: '#e6dcc8' }, rug2: { tex: 'poly_wool_herringbone', color: '#8c7f6c' }, mat: { tex: 'Carpet014', color: '#4a4238' }, sofa: { tex: 'velour_velvet', color: '#8a5b46' }, head: { tex: 'rough_linen', color: '#8b8672' }, base: { tex: 'rough_linen', color: '#8b8672' }, throw: { tex: 'poly_wool_herringbone', color: '#8f6450' },
+        duvet: { tex: 'stretch_poplin', color: '#f0ebe0', n: 0.5 }, pillow2: { tex: 'rough_linen', color: '#a9b2a2' }, cushA: { tex: 'velour_velvet', color: '#8f6450' }, cushB: { tex: 'rough_linen', color: '#d9cdb4' }, cushC: { tex: 'poly_wool_herringbone', color: '#55685b' }, curtain: { tex: 'rough_linen', color: '#ded5c3', side: 2 },
+        wardrobe: { tex: 'white_oak_veneer', color: '#fff6e6', rough: 0.65 }, night: { tex: 'oak_veneer_01', color: '#b0926f', rough: 0.7 }, vanity: { color: '#2f4a3d', rough: 0.45 }, pendant: { color: '#2f4a3d', rough: 0.35, side: 2 }, tote: { tex: 'rough_linen', color: '#d6c8a8' }, bookA: { color: '#7c3f2b', rough: 0.7 }, bookB: { color: '#d9c79f', rough: 0.7 }, bookC: { color: '#33463f', rough: 0.7 },
         art1: { draw: hills('#eadfc8', ['#c98f62', '#a4603f', '#5d6b58', '#2f4a3d'], '#d9a441'), rough: 0.9 }, art2: { draw: stem('#efe8d8', '#2f4a3d'), rough: 0.9 }, art3: { draw: forms('#e8dcc6', [['#2f4a3d', 0.4, 0.62, 0.26, 1.25], ['#b9693f', 0.62, 0.4, 0.2], ['#d9a441', 0.36, 0.26, 0.09]]), rough: 0.9 },
       },
       rooms: { '*': { floor: 'floor', wall: 'wall' }, bed: { floor: 'floor', wall: 'wall', walls: { e: 'clay' } }, hall: { floor: 'floor', wall: 'wall', walls: { w: 'green' } }, bath: { floor: 'tileFloor', wall: 'wall', walls: { e: 'tileWall', s: 'tileWall' }, half: { n: { mat: 'tileWall', h: 1.2 }, w: { mat: 'tileWall', h: 1.2 } } } },
@@ -227,17 +227,31 @@ export const FURNISH = {
     build(k) {
       const L = 'living', B = 'bed', H = 'hall', S = 'store', T = 'bath';
       // living
-      k.on(L, 'w', 1.9, () => { k.place('sofa_three', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushB', c2: 'cushC', c3: 'cushB' } }); });
-      rug(k, L, 2.0, 1.9, 1.9, 2.6);
-      k.in(L, 1.95, 1.9, 0, () => { k.place('modern_coffee_table_01'); book(k, 0.05, 0.392, 0.28, 0.2, 0.27, 0.022, 'bookC', 0.2); book(k, 0.04, 0.414, 0.28, 0.17, 0.23, 0.018, 'bookB', 0.05); k.place('brass_vase_03', -0.02, 0.392, -0.3, 0, { s: 0.8 }); });
-      k.on(L, 'e', 1.5, () => { k.place('modern_wooden_cabinet', 0, 0, 0.02, 0, { back: true }); k.place('ceramic_vase_02', -0.98, 0.68, 0.24, 0.4, { s: 0.8 }); k.place('book_encyclopedia_set_01', 0.88, 0.68, 0.2, 0, { s: 0.8 }); });
-      tv(k, L, 'e', 1.5, 1.3, 0.95);
-      k.in(L, 0.42, 3.22, 0, () => floorLamp(k, 0, 0, 'brass')); k.in(L, 2.2, 0.56, 0.6, () => k.place('potted_plant_01'));
-      curtains(k, L, 'n', 2.2, 4.4);
-      picture(k, L, 'w', 1.45, 1.62, 0.5, 0.68, 'art1'); picture(k, L, 'w', 2.3, 1.62, 0.5, 0.68, 'art3');
-      k.in(L, 1.35, 4.35, 0, () => { k.place('wooden_table_02', 0, 0, 0, 0, { s: [1.1, 0.93, 1.1] }); lemons(k, 0.05, 0.745, 0); });
-      for (const x of [1.05, 1.68]) { chair(k, L, x, 3.74, 0); chair(k, L, x, 4.98, Math.PI); }
-      pendant(k, L, 1.35, 4.35, { r: 0.24, y: 1.62 }); picture(k, L, 'w', 4.35, 1.6, 0.42, 0.56, 'art2');
+      if (k.second) { // sofa on the other side, an armchair by the window, a round table
+        k.on(L, 'e', 1.72, () => { k.place('sofa_two', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushA', c2: 'cushC' } }); });
+        rug(k, L, 2.4, 2.0, 1.8, 2.3);
+        k.in(L, 2.5, 1.95, 0.3, () => { k.place('coffee_table_round_01', 0, 0, 0, 0, { s: [0.7, 0.8, 0.7] }); book(k, 0.17, 0.393, 0.1, 0.2, 0.27, 0.022, 'bookA', 0.4); k.place('brass_vase_03', -0.16, 0.393, -0.08, 0, { s: 0.8 }); });
+        k.on(L, 'w', 2.36, () => { k.place('modern_wooden_cabinet', 0, 0, 0.02, 0, { s: [0.76, 1, 1], back: true }); k.place('horse_statue_01', 0.78, 0.68, 0.24, 0.3, { s: 0.8 }); k.place('book_encyclopedia_set_01', -0.56, 0.68, 0.2, 0, { s: 0.8 }); });
+        tv(k, L, 'w', 2.36, 1.3, 0.95);
+        k.in(L, 1.02, 0.88, 0.75, () => k.place('mid_century_lounge_chair', 0, 0, 0, 0, { s: 0.88 })); k.in(L, 3.95, 0.5, 0, () => floorLamp(k, 0, 0, 'brass')); k.in(L, 2.55, 0.58, 1.2, () => k.place('potted_plant_01'));
+        curtains(k, L, 'n', 2.2, 4.4);
+        picture(k, L, 'e', 1.38, 1.62, 0.5, 0.68, 'art3'); picture(k, L, 'e', 2.06, 1.62, 0.5, 0.68, 'art2');
+        k.in(L, 1.3, 4.6, 0, () => { k.place('round_wooden_table_01', 0, 0, 0, 0, { s: [0.66, 0.75, 0.66] }); k.place('ceramic_vase_02', 0, 0.752, 0, 0, { s: 0.8 }); });
+        for (const a of [0.7, 2.6, 4.4]) chair(k, L, 1.3 + Math.sin(a) * 0.74, 4.6 + Math.cos(a) * 0.74, a + Math.PI, 'SchoolChair_01');
+        pendant(k, L, 1.3, 4.6, { r: 0.24, y: 1.62 }); picture(k, L, 'w', 4.6, 1.6, 0.42, 0.56, 'art1');
+      } else {
+        k.on(L, 'w', 1.9, () => { k.place('sofa_three', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushB', c2: 'cushC', c3: 'cushB' } }); });
+        rug(k, L, 2.0, 1.9, 1.9, 2.6);
+        k.in(L, 1.95, 1.9, 0, () => { k.place('modern_coffee_table_01'); book(k, 0.05, 0.392, 0.28, 0.2, 0.27, 0.022, 'bookC', 0.2); book(k, 0.04, 0.414, 0.28, 0.17, 0.23, 0.018, 'bookB', 0.05); k.place('brass_vase_03', -0.02, 0.392, -0.3, 0, { s: 0.8 }); });
+        k.on(L, 'e', 1.5, () => { k.place('modern_wooden_cabinet', 0, 0, 0.02, 0, { back: true }); k.place('ceramic_vase_02', -0.98, 0.68, 0.24, 0.4, { s: 0.8 }); k.place('book_encyclopedia_set_01', 0.88, 0.68, 0.2, 0, { s: 0.8 }); });
+        tv(k, L, 'e', 1.5, 1.3, 0.95);
+        k.in(L, 0.42, 3.22, 0, () => floorLamp(k, 0, 0, 'brass')); k.in(L, 2.2, 0.56, 0.6, () => k.place('potted_plant_01'));
+        curtains(k, L, 'n', 2.2, 4.4);
+        picture(k, L, 'w', 1.45, 1.62, 0.5, 0.68, 'art1'); picture(k, L, 'w', 2.3, 1.62, 0.5, 0.68, 'art3');
+        k.in(L, 1.35, 4.35, 0, () => { k.place('wooden_table_02', 0, 0, 0, 0, { s: [1.1, 0.93, 1.1] }); lemons(k, 0.05, 0.745, 0); });
+        for (const x of [1.05, 1.68]) { chair(k, L, x, 3.74, 0); chair(k, L, x, 4.98, Math.PI); }
+        pendant(k, L, 1.35, 4.35, { r: 0.24, y: 1.62 }); picture(k, L, 'w', 4.35, 1.6, 0.42, 0.56, 'art2');
+      }
       kitchen(k, L, 's', 1.8, [['tall', 0.6], ['drawers', 0.6], ['oven', 0.6], ['door', 0.4], ['sink', 0.8], ['doorR', 0.6]], { up: [['shelf', -0.89, 0.62], ['hood', -0.3, 0.6], ['L', 0.2, 0.4], ['L', 0.8, 0.8], ['R', 1.5, 0.6]] });
       k.on(L, 's', 1.8, () => {
         crockery(k, -1.05, 1.528, 0.12); k.place('ceramic_vase_03', -1.05, 1.888, 0.11, 0, { s: 0.6 }); k.place('potted_plant_04', -0.75, 1.888, 0.12, 0, { s: 0.75 });
@@ -245,13 +259,14 @@ export const FURNISH = {
         socket(k, -0.98, 1.16, 0.0075); socket(k, 1.35, 1.16, 0.0075);
       }, false);
       downlights(k, L, [[0.9, 5.45], [2.3, 5.45], [3.7, 5.2], [3.5, 3.6]], 1);
-      roomSwitch(k, L, 'e', 4.78, 2); sockets(k, L, [['w', 0.62], ['w', 3.55], ['e', 2.84]]); alarm(k, L, 2.9, 4.2);
+      roomSwitch(k, L, 'e', 4.78, 2); sockets(k, L, k.second ? [['w', 3.5], ['e', 0.62]] : [['w', 0.62], ['w', 3.55], ['e', 2.84]]); alarm(k, L, 2.9, 4.2);
       // bedroom
       rug(k, B, 6.35, 1.45, 1.9, 2.3, 'rug2'); bed(k, B, 'e', 1.45); nightstand(k, B, 'e', 0.42, () => k.place('alarm_clock_01', -0.13, 0.5, 0.22, 0.2, { s: 0.8 })); nightstand(k, B, 'e', 2.53, () => { book(k, -0.1, 0.5, 0.25, 0.13, 0.2, 0.02, 'bookA', 0.3); });
       wardrobe(k, B, 's', 6.98, 2.0); curtains(k, B, 'n', 6.25, 3.5);
-      chest(k, B, 'w', 1.35, 1.1, 0.78, 0.42, 3, 2, 'night', {}, () => { mirror(k, 0, 1.45, 0.62, 0.62, { round: true, frame: 'brass' }); k.place('ceramic_vase_01', 0.4, 0.781, 0.2, 0, { s: 0.75 }); k.place('potted_plant_04', -0.38, 0.781, 0.2, 1); });
-      picture(k, B, 'e', 1.45, 1.75, 0.78, 0.5, 'art3', 'brass'); pendant(k, B, 6.0, 1.6, { shape: 'globe', r: 0.13, y: 2.02, mat: 'brass', power: 1.8 });
-      roomSwitch(k, B, 's', 5.66, 1); sockets(k, B, [['e', 0.08, 0.6], ['w', 2.3]]);
+      if (k.second) { k.in(B, 5.22, 0.98, 0.9, () => k.place('modern_arm_chair_01', 0, 0, 0, 0, { s: 0.9 })); k.in(B, 4.76, 1.78, 0, () => floorLamp(k, 0, 0, 'brass')); k.on(B, 'w', 2.42, () => mirror(k, 0, 1.1, 0.5, 1.6, { frame: 'brass' })); picture(k, B, 'w', 0.98, 1.6, 0.5, 0.68, 'art1'); }
+      else chest(k, B, 'w', 1.35, 1.1, 0.78, 0.42, 3, 2, 'night', {}, () => { mirror(k, 0, 1.45, 0.62, 0.62, { round: true, frame: 'brass' }); k.place('ceramic_vase_01', 0.4, 0.781, 0.2, 0, { s: 0.75 }); k.place('potted_plant_04', -0.38, 0.781, 0.2, 1); });
+      picture(k, B, 'e', 1.45, 1.75, 0.78, 0.5, 'art3', 'brass'); pendant(k, B, 6.0, 1.6, k.second ? { r: 0.2, y: 2.0, power: 1.8 } : { shape: 'globe', r: 0.13, y: 2.02, mat: 'brass', power: 1.8 });
+      roomSwitch(k, B, 's', 5.66, 1); sockets(k, B, [['e', 0.08, 0.6], ['w', k.second ? 2.95 : 2.3]]);
       // hall
       console_(k, H, 'w', 5.5, 0.9, 0.24, () => { mirror(k, 0, 1.5, 0.55, 0.8, { frame: 'brass' }); k.place('ceramic_vase_04', -0.3, 0.831, 0.12, 0, { s: 0.7 }); k.place('carved_wooden_plate', 0.25, 0.831, 0.12, 0, { s: 0.6 }); k.place('wicker_basket_02', 0, 0.18, 0.12, 0, { s: 0.5 }); });
       hooks(k, H, 'e', 6.0, 4); rug(k, H, 5.12, 6.1, 0.8, 0.5, 'mat'); intercom(k, H, 'e', 5.62); roomSwitch(k, H, 'e', 6.42, 1); sockets(k, H, [['e', 4.47]]); downlights(k, H, [[5.12, 4.2], [5.12, 5.7]], 0.9); alarm(k, H, 5.12, 4.95);
@@ -271,8 +286,8 @@ export const FURNISH = {
       mats: {
         ...SHARED, floor: { tex: 'laminate_floor_03' }, wall: { color: '#e6e6e1', rough: 0.93 }, blue: { color: '#3b4f63', rough: 0.93 }, leaf: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.8 }, entry: { color: '#2d3a48', rough: 0.45 },
         tileWall: { tex: 'Tiles101' }, tilePanel: { tex: 'Tiles107' }, tilePlain: { tex: 'Tiles107' }, tileFloor: { tex: 'Tiles138' }, splashtile: { tex: 'Tiles107' }, front: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.75 }, front2: { color: '#e9e8e3', rough: 0.4 }, worktop: { tex: 'Marble016' }, shelf: { tex: 'white_oak_veneer', color: '#e2c9a4' },
-        rug: { tex: 'poly_wool_herringbone', color: '#c9b27c' }, mat: { tex: 'Carpet014', color: '#33383d' }, sofa: { tex: 'rough_linen', color: '#3f556b' }, head: { tex: 'velour_velvet', color: '#b98a35' }, base: { tex: 'rough_linen', color: '#6b6f72' }, throw: { tex: 'poly_wool_herringbone', color: '#c39a45' }, duvet: { tex: 'stretch_poplin', color: '#cdd6dc', n: 0.5 },
-        pillow2: { tex: 'rough_linen', color: '#4a6077' }, cushA: { tex: 'velour_velvet', color: '#c39a45' }, cushB: { tex: 'rough_linen', color: '#e4dfd2' }, cushC: { tex: 'poly_wool_herringbone', color: '#c39a45' }, wardrobe: { color: '#e9e8e3', rough: 0.45 }, night: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.75 }, vanity: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.7 },
+        rug: { tex: 'poly_wool_herringbone', color: '#b3a27d' }, mat: { tex: 'Carpet014', color: '#33383d' }, sofa: { tex: 'rough_linen', color: '#3f556b' }, head: { tex: 'velour_velvet', color: '#9c7c42' }, base: { tex: 'rough_linen', color: '#6b6f72' }, throw: { tex: 'poly_wool_herringbone', color: '#a98a4e' }, duvet: { tex: 'stretch_poplin', color: '#cdd6dc', n: 0.5 },
+        pillow2: { tex: 'rough_linen', color: '#4a6077' }, cushA: { tex: 'velour_velvet', color: '#a98a4e' }, cushB: { tex: 'rough_linen', color: '#e4dfd2' }, cushC: { tex: 'poly_wool_herringbone', color: '#a98a4e' }, wardrobe: { color: '#e9e8e3', rough: 0.45 }, night: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.75 }, vanity: { tex: 'white_oak_veneer', color: '#e2c9a4', rough: 0.7 },
         pendant: { color: '#c39a45', rough: 0.4, side: 2 }, tote: { tex: 'rough_linen', color: '#4a6077' }, bookA: { color: '#c39a45', rough: 0.7 }, bookB: { color: '#e4dfd2', rough: 0.7 }, bookC: { color: '#2d3a48', rough: 0.7 },
         art1: { draw: bars('#ece8dc', [['#2d3a48', 0.12, 0.14, 0.34, 0.72], ['#c39a45', 0.5, 0.14, 0.38, 0.3], ['#8fa1b0', 0.5, 0.48, 0.38, 0.38]]), rough: 0.9 }, art2: { draw: hills('#dfe4e6', ['#aebcc6', '#7f93a3', '#4a6077', '#2d3a48'], '#c39a45'), rough: 0.9 }, art3: { draw: stem('#e9e4d6', '#3b4f63', 9), rough: 0.9 },
       },
@@ -280,11 +295,19 @@ export const FURNISH = {
     },
     build(k) {
       const M = 'main', H = 'hall', T = 'bath', S = 'store';
-      k.on(M, 'w', 1.42, () => { k.place('sofa_two', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushB', c2: 'cushC' } }); });
-      rug(k, M, 1.7, 1.42, 1.7, 2.1); k.in(M, 1.75, 1.42, 0.3, () => { k.place('industrial_coffee_table', 0, 0, 0, 0, { s: [0.8, 0.62, 0.8] }); book(k, 0.05, 0.4, 0.05, 0.2, 0.26, 0.022, 'bookC', 0.3); });
-      k.in(M, 0.34, 0.4, 0, () => floorLamp(k, 0, 0)); k.in(M, 2.85, 1.45, 0, () => k.place('potted_plant_02', 0, 0, 0, 0.4));
-      k.in(M, 0.85, 3.2, 0, () => { k.place('round_wooden_table_01', 0, 0, 0, 0, { s: [0.58, 0.75, 0.58] }); k.place('ceramic_vase_03', 0.05, 0.75, 0, 0, { s: 0.7 }); }); chair(k, M, 1.5, 3.2, -P2, 'SchoolChair_01'); chair(k, M, 0.85, 2.61, 0, 'SchoolChair_01');
-      pendant(k, M, 0.85, 3.2, { r: 0.19, y: 1.65, power: 2 }); picture(k, M, 'w', 1.42, 1.62, 0.9, 0.6, 'art1', 'black'); picture(k, M, 'w', 3.2, 1.6, 0.4, 0.54, 'art3');
+      if (k.second) { // a table for two along the wall, a round low table, a tub chair with its back to the light
+        k.on(M, 'w', 1.4, () => { k.place('sofa_two', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushA', c2: 'cushC' } }); });
+        rug(k, M, 1.8, 1.4, 1.7, 2.1); k.in(M, 1.72, 1.5, 0.4, () => { k.place('coffee_table_round_01', 0, 0, 0, 0, { s: [0.6, 0.8, 0.6] }); book(k, 0.12, 0.393, 0.08, 0.18, 0.25, 0.022, 'bookC', 0.4); });
+        k.in(M, 2.72, 0.78, -0.75, () => k.place('tub_chair', 0, 0, 0, 0, { s: 0.74, mats: { fabric: 'head', legs: 'legs' } })); k.in(M, 0.3, 2.6, 0, () => floorLamp(k, 0, 0)); k.in(M, 2.95, 2.4, 0, () => k.place('potted_plant_02', 0, 0, 0, 0.4, { s: 0.9 }));
+        k.in(M, 0.38, 3.45, P2, () => { k.place('wooden_table_02', 0, 0, 0, 0, { s: [0.95, 0.93, 0.9] }); k.place('ceramic_vase_03', 0.05, 0.745, 0, 0, { s: 0.7 }); }); for (const z of [3.2, 3.7]) chair(k, M, 1.0, z, -P2);
+        pendant(k, M, 0.42, 3.45, { r: 0.17, y: 1.65, power: 2 }); picture(k, M, 'w', 1.1, 1.62, 0.42, 0.56, 'art1'); picture(k, M, 'w', 1.7, 1.62, 0.42, 0.56, 'art3'); picture(k, M, 'w', 3.45, 1.6, 0.4, 0.54, 'art2');
+      } else {
+        k.on(M, 'w', 1.42, () => { k.place('sofa_two', 0, 0, 0.04, 0, { back: true, mats: { fabric: 'sofa', legs: 'legs', c1: 'cushB', c2: 'cushC' } }); });
+        rug(k, M, 1.7, 1.42, 1.7, 2.1); k.in(M, 1.75, 1.42, 0.3, () => { k.place('industrial_coffee_table', 0, 0, 0, 0, { s: [0.8, 0.62, 0.8] }); book(k, 0.05, 0.4, 0.05, 0.2, 0.26, 0.022, 'bookC', 0.3); });
+        k.in(M, 0.34, 0.4, 0, () => floorLamp(k, 0, 0)); k.in(M, 2.85, 1.45, 0, () => k.place('potted_plant_02', 0, 0, 0, 0.4));
+        k.in(M, 0.85, 3.2, 0, () => { k.place('round_wooden_table_01', 0, 0, 0, 0, { s: [0.58, 0.75, 0.58] }); k.place('ceramic_vase_03', 0.05, 0.75, 0, 0, { s: 0.7 }); }); chair(k, M, 1.5, 3.2, -P2, 'SchoolChair_01'); chair(k, M, 0.85, 2.61, 0, 'SchoolChair_01');
+        pendant(k, M, 0.85, 3.2, { r: 0.19, y: 1.65, power: 2 }); picture(k, M, 'w', 1.42, 1.62, 0.9, 0.6, 'art1', 'black'); picture(k, M, 'w', 3.2, 1.6, 0.4, 0.54, 'art3');
+      }
       kitchen(k, M, 's', 1.2, [['drawers', 0.5], ['oven', 0.6], ['sink', 0.7], ['tall', 0.6]], { style: 'slab', hw: 'black', tap: 'black', up: [['shelf', -0.95, 0.48], ['hood', -0.4, 0.6], ['L', 0.25, 0.7]] });
       k.on(M, 's', 1.2, () => { crockery(k, -1.06, 1.528, 0.12, 2); k.place('potted_plant_04', -0.95, 1.888, 0.12, 0, { s: 0.75 }); k.place('vintage_electric_kettle', -1.0, 0.905, 0.22, 0.5); k.place('brass_pan_01', -0.55, 0.912, 0.4, 0.8, { s: 0.8 }); k.place('wooden_cutting_board', 0.02, 0.905, 0.0075, 0, { rx: -1.35, back: true }); socket(k, -0.78, 1.16, 0.0075); }, false);
       bed(k, M, 'e', 1.55); nightstand(k, M, 'e', 0.46, () => k.place('alarm_clock_01', -0.13, 0.5, 0.22, 0.2, { s: 0.8 })); nightstand(k, M, 'e', 2.64); wardrobe(k, M, 's', 4.6, 2.0, { style: 'slab', hw: 'black' });
@@ -300,9 +323,9 @@ export const FURNISH = {
     style: {
       door: 'groove', handle: 'chrome',
       mats: {
-        ...SHARED, floor: { tex: 'herringbone_parquet', n: 0.35 }, wall: { color: '#ece5dc', rough: 0.93 }, wall2: { color: '#d2c9bc', rough: 0.93 }, /* the second bedroom: sun on the lighter paint burns out to white */ pink: { color: '#cda896', rough: 0.93 }, teal: { color: '#567078', rough: 0.93 }, leaf: { color: '#efece5', rough: 0.4 }, entry: { color: '#4b2f2a', rough: 0.45 },
+        ...SHARED, floor: { tex: 'herringbone_parquet', n: 0.35 }, wall: { color: '#d6c8b7', rough: 0.93 }, wall2: { color: '#d2c9bc', rough: 0.93 }, /* the second bedroom: sun on the lighter paint burns out to white */ pink: { color: '#cda896', rough: 0.93 }, teal: { color: '#567078', rough: 0.93 }, leaf: { color: '#efece5', rough: 0.4 }, entry: { color: '#4b2f2a', rough: 0.45 },
         tileWall: { tex: 'Tiles141' }, tilePanel: { tex: 'Tiles141' }, tileFloor: { tex: 'Tiles138' }, splashtile: { tex: 'Marble012' }, front: { tex: 'oak_veneer_01', color: '#a08468', rough: 0.65 }, front2: { color: '#e8e1d6', rough: 0.4 }, worktop: { tex: 'Marble012' }, shelf: { tex: 'oak_veneer_01', color: '#a08468' },
-        rug: { tex: 'Carpet015', color: '#d8a08a' }, rug2: { tex: 'Carpet016', color: '#e9e0d2' }, mat: { tex: 'Carpet014', color: '#3a302c' }, sofa: { tex: 'Fabric062', color: '#d8d0c2' }, tubf: { tex: 'velour_velvet', color: '#8d4f45' }, head: { tex: 'velour_velvet', color: '#8d4f45' }, base: { tex: 'rough_linen', color: '#b8ab98' }, throw: { tex: 'poly_wool_herringbone', color: '#b06f5c' }, duvet: { tex: 'stretch_poplin', color: '#f3ede4', n: 0.5 },
+        rug: { tex: 'Carpet015', color: '#d8a08a' }, rug2: { tex: 'Carpet016', color: '#e9e0d2' }, mat: { tex: 'Carpet014', color: '#3a302c' }, sofa: { tex: 'Fabric062', color: '#c2b6a2' }, tubf: { tex: 'velour_velvet', color: '#8d4f45' }, head: { tex: 'velour_velvet', color: '#8d4f45' }, base: { tex: 'rough_linen', color: '#b8ab98' }, throw: { tex: 'poly_wool_herringbone', color: '#b06f5c' }, duvet: { tex: 'stretch_poplin', color: '#f3ede4', n: 0.5 },
         pillow2: { tex: 'rough_linen', color: '#cda896' }, cushA: { tex: 'poly_wool_herringbone', color: '#567078' }, cushB: { tex: 'velour_velvet', color: '#8d4f45' }, cushC: { tex: 'rough_linen', color: '#567078' }, curtain: { tex: 'rough_linen', color: '#d8bfae', side: 2 }, wardrobe: { tex: 'oak_veneer_01', color: '#a08468', rough: 0.65 }, wardrobe2: { color: '#e8e1d6', rough: 0.45 },
         night: { tex: 'oak_veneer_01', color: '#a08468', rough: 0.65 }, vanity: { tex: 'oak_veneer_01', color: '#a08468', rough: 0.6 }, pendant: { color: '#ece5dc', rough: 0.5, side: 2 }, tote: { tex: 'rough_linen', color: '#d8d0c2' }, bookA: { color: '#8d4f45', rough: 0.7 }, bookB: { color: '#ece5dc', rough: 0.7 }, bookC: { color: '#567078', rough: 0.7 },
         art1: { draw: forms('#ece0d2', [['#8d4f45', 0.36, 0.4, 0.25, 1.1], ['#567078', 0.62, 0.62, 0.23], ['#dcb27a', 0.66, 0.24, 0.1]]), rough: 0.9 }, art2: { draw: stem('#e6d3c6', '#8d4f45', 8), rough: 0.9 }, art3: { draw: hills('#f0e4d6', ['#dcb8a4', '#c08a75', '#8d4f45', '#4b2f2a'], '#e9c48e'), rough: 0.9 },
@@ -335,10 +358,10 @@ export const FURNISH = {
     style: {
       door: 'panel', handle: 'black',
       mats: {
-        ...SHARED, floor: { tex: 'wood_floor' }, wall: { color: '#e8e5dd', rough: 0.93 }, ink: { color: '#34414d', rough: 0.93 }, moss: { color: '#7d8268', rough: 0.93 }, sand: { color: '#cdb994', rough: 0.93 }, leaf: { color: '#ecebe6', rough: 0.42 }, entry: { color: '#1d2a35', rough: 0.45 }, deck: { tex: 'wood_floor_deck', color: '#b3aba0' },
+        ...SHARED, floor: { tex: 'wood_floor' }, wall: { color: '#d5cec0', rough: 0.93 }, ink: { color: '#34414d', rough: 0.93 }, moss: { color: '#7d8268', rough: 0.93 }, sand: { color: '#cdb994', rough: 0.93 }, leaf: { color: '#ecebe6', rough: 0.42 }, entry: { color: '#1d2a35', rough: 0.45 }, deck: { tex: 'wood_floor_deck', color: '#b3aba0' },
         tileWall: { tex: 'Tiles141' }, tilePanel: { tex: 'Tiles141' }, tileFloor: { tex: 'Tiles141', color: '#9c9a94' }, tileDark: { tex: 'Tiles138' }, tileChk: { tex: 'Tiles074' }, splashtile: { tex: 'Marble012' }, front: { color: '#22313f', rough: 0.45 }, front2: { color: '#e4e1d9', rough: 0.42 }, worktop: { tex: 'Marble012' }, shelf: { tex: 'white_oak_veneer', color: '#cfae80' },
-        soil: { color: '#2b211a' }, rug: { tex: 'Carpet016', color: '#d9d2c4' }, rug2: { tex: 'Carpet014', color: '#7a7d78' }, mat: { tex: 'Carpet014', color: '#2f3335' }, sofa: { tex: 'Fabric030', color: '#8f9284' }, head: { tex: 'rough_linen', color: '#5d6a74' }, base: { tex: 'rough_linen', color: '#77756d' }, throw: { tex: 'poly_wool_herringbone', color: '#5d6a74' }, duvet: { tex: 'stretch_poplin', color: '#f2efe8', n: 0.5 },
-        pillow2: { tex: 'rough_linen', color: '#b7ad98' }, cushA: { tex: 'velour_velvet', color: '#8a6a3a' }, cushB: { tex: 'velour_velvet', color: '#34414d' }, cushC: { tex: 'rough_linen', color: '#d2b98c' }, curtain: { tex: 'rough_linen', color: '#cfcabd', side: 2 }, wardrobe: { color: '#d5d2c8', rough: 0.45 }, night: { tex: 'white_oak_veneer', color: '#cfae80', rough: 0.75 }, vanity: { color: '#22313f', rough: 0.45 },
+        soil: { color: '#2b211a' }, rug: { tex: 'Carpet016', color: '#c2b8a6' }, rug2: { tex: 'Carpet014', color: '#7a7d78' }, mat: { tex: 'Carpet014', color: '#2f3335' }, sofa: { tex: 'Fabric030', color: '#8f9284' }, head: { tex: 'rough_linen', color: '#5d6a74' }, base: { tex: 'rough_linen', color: '#77756d' }, throw: { tex: 'poly_wool_herringbone', color: '#5d6a74' }, duvet: { tex: 'stretch_poplin', color: '#f2efe8', n: 0.5 },
+        pillow2: { tex: 'rough_linen', color: '#b7ad98' }, cushA: { tex: 'velour_velvet', color: '#8a6a3a' }, cushB: { tex: 'velour_velvet', color: '#34414d' }, cushC: { tex: 'rough_linen', color: '#d2b98c' }, curtain: { tex: 'rough_linen', color: '#cfcabd', side: 2 }, wardrobe: { tex: 'white_oak_veneer', color: '#fff6e6', rough: 0.65 }, night: { tex: 'white_oak_veneer', color: '#cfae80', rough: 0.75 }, vanity: { color: '#22313f', rough: 0.45 },
         pendant: { color: '#1b1d1f', rough: 0.4, side: 2 }, tote: { tex: 'rough_linen', color: '#cfcabd' }, bookA: { color: '#8a6a3a', rough: 0.7 }, bookB: { color: '#dcd7cb', rough: 0.7 }, bookC: { color: '#22313f', rough: 0.7 },
         art1: { draw: hills('#dfe0da', ['#b9bdb4', '#8c958d', '#56646a', '#22313f'], '#c79b4e'), rough: 0.9 }, art2: { draw: bars('#e8e2d3', [['#22313f', 0.14, 0.12, 0.28, 0.5], ['#c79b4e', 0.46, 0.12, 0.4, 0.22], ['#7d8268', 0.46, 0.38, 0.4, 0.5], ['#cdb994', 0.14, 0.66, 0.28, 0.22]]), rough: 0.9 }, art3: { draw: stem('#e6e0cf', '#4d5440', 10), rough: 0.9 },
       },
@@ -373,3 +396,17 @@ export const FURNISH = {
     },
   },
 };
+
+// ------------------------------------------------------------------ the second set of a flat: other colours and, where build() asks for k.second, other furniture
+const second = (id, mats) => { const f = FURNISH[id]; FURNISH[id + '-b'] = { ...f, style: { ...f.style, mats: { ...f.style.mats, ...mats } } }; };
+second('one-bed', { // sage, oat and dark oak
+  floor: { tex: 'laminate_floor_03', color: '#d8dcdc' }, wall: { color: '#dcdacf', rough: 0.93 }, clay: { color: '#8d9484', rough: 0.93 }, green: { color: '#93846f', rough: 0.93 }, front: { color: '#6f6858', rough: 0.48 }, front2: { color: '#6f6858', rough: 0.48 }, vanity: { color: '#6f6858', rough: 0.45 },
+  sofa: { tex: 'Fabric030', color: '#7d7f6d' }, cushA: { tex: 'poly_wool_herringbone', color: '#b3a383' }, cushB: { tex: 'rough_linen', color: '#cfc6b2' }, cushC: { tex: 'velour_velvet', color: '#7c5442' }, rug: { tex: 'Carpet015', color: '#b9ab98' }, rug2: { tex: 'Carpet016', color: '#9a9484' },
+  throw: { tex: 'poly_wool_herringbone', color: '#7d7c6e' }, duvet: { tex: 'stretch_poplin', color: '#cfc9bb', n: 0.5 }, pillow2: { tex: 'rough_linen', color: '#8d9484' }, head: { tex: 'velour_velvet', color: '#665a4c' }, base: { tex: 'rough_linen', color: '#7a7063' }, curtain: { tex: 'rough_linen', color: '#c9c3b1', side: 2 }, wardrobe: { tex: 'oak_veneer_01', color: '#c2bba9', rough: 0.65 }, pendant: { color: '#cfc6b2', rough: 0.5, side: 2 },
+  art1: { draw: forms('#e2ddd0', [['#6f7a63', 0.42, 0.6, 0.25, 1.2], ['#b9a37c', 0.6, 0.36, 0.2], ['#7c5442', 0.32, 0.26, 0.08]]), rough: 0.9 }, art2: { draw: hills('#e4dfd0', ['#c4bda6', '#98a08c', '#6f7a63', '#4a5144'], '#c9a15e'), rough: 0.9 }, art3: { draw: stem('#e6e0d0', '#5a5042'), rough: 0.9 },
+});
+second('studio', { // clay, oat and olive
+  floor: { tex: 'laminate_floor_02' }, wall: { color: '#e3dccf', rough: 0.93 }, blue: { color: '#9c8574', rough: 0.93 }, sofa: { tex: 'rough_linen', color: '#a99b85' }, head: { tex: 'velour_velvet', color: '#6d5546' }, base: { tex: 'rough_linen', color: '#857a6b' }, throw: { tex: 'poly_wool_herringbone', color: '#827f69' }, duvet: { tex: 'stretch_poplin', color: '#dcd1c0', n: 0.5 }, pillow2: { tex: 'rough_linen', color: '#96705d' },
+  cushA: { tex: 'velour_velvet', color: '#8a5f4d' }, cushC: { tex: 'poly_wool_herringbone', color: '#7b7a62' }, rug: { tex: 'Carpet016', color: '#a89683' }, front: { tex: 'oak_veneer_01', color: '#c2bba9', rough: 0.7 }, leaf: { tex: 'oak_veneer_01', color: '#c2bba9', rough: 0.75 }, shelf: { tex: 'oak_veneer_01', color: '#c2bba9' }, night: { tex: 'oak_veneer_01', color: '#c2bba9', rough: 0.7 }, pendant: { color: '#4a3b32', rough: 0.4, side: 2 },
+  art1: { draw: bars('#e8e0d0', [['#6d5546', 0.12, 0.14, 0.34, 0.72], ['#a9785f', 0.5, 0.14, 0.38, 0.3], ['#8b8f74', 0.5, 0.48, 0.38, 0.38]]), rough: 0.9 }, art2: { draw: hills('#e8ddcc', ['#cdb49c', '#ad826a', '#7a5a48', '#4a3b32'], '#c9a15e'), rough: 0.9 }, art3: { draw: stem('#e6dccb', '#5f6549', 9), rough: 0.9 },
+});

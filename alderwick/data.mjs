@@ -106,6 +106,13 @@ export const WORK = [
   ['Pressed', 'Wool takes a shape from heat, steam and weight, and keeps it when it cools. Seams are pressed as they are sewn, and the whole coat once more before it is yours.'],
   ['Fitted', 'Usually three fittings. Between them the coat waits on a stand, comes apart where it must change, and is sewn again.', 'stand', 'lapel'],
 ];
+export const ROOM = { title: "Combination Room", by: "Sergej Majboroda", page: "https://polyhaven.com/a/combination_room", deed: "https://creativecommons.org/publicdomain/zero/1.0/" }; // the room whose light falls on the finished picture
+export const SCANS = [ // the photographed surfaces in the film, all CC0
+  { file: "table", what: "The cutting table", title: "Wood Table 001", by: "Dimitrios Savva and Rico Cilliers, Poly Haven", page: "https://polyhaven.com/a/wood_table_001", work: "Half its width, 75 cm, by its whole length, 150 cm" },
+  { file: "card", what: "The pattern card", title: "Paper 002", by: "ambientCG", page: "https://ambientcg.com/a/Paper002", work: "Made smaller; coloured brown in the film" },
+  { file: "linen", what: "The dummy's cover", title: "Rough Linen", by: "colormass and Rico Cilliers, Poly Haven", page: "https://polyhaven.com/a/rough_linen", work: "Made smaller, without its blue" },
+  { file: "oak", what: "The dummy's neck cap and stand", title: "Oak Veneer 01", by: "Jenelle van Heerden, Poly Haven", page: "https://polyhaven.com/a/oak_veneer_01", work: "A piece 23 by 46 cm; stained darker in the film" },
+];
 // Photographs from Wikimedia Commons, each cropped and colour graded, each still under its own licence. Fetched 2026-12-25. build.mjs writes credits.html and CREDITS.md from this.
 export const PHOTOS = {
   horn: { w: 1200, h: 1200, alt: "A polished horn button with four holes", cap: "A horn button from the nineteenth century, in a museum collection.", work: "Cropped and colour graded, its background darkened and widened", title: "Buttons (USA), 19th century (CH 18351919).jpg", by: "Cooper Hewitt, Smithsonian Design Museum (maker unknown)", licence: "Public domain", deed: "https://creativecommons.org/publicdomain/mark/1.0/", page: "https://commons.wikimedia.org/wiki/File:Buttons_(USA),_19th_century_(CH_18351919).jpg" },

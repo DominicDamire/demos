@@ -2,7 +2,7 @@
 // Bounced light is baked (assets/bake). The sun, its shadows and the reflections are live.
 import * as THREE from 'three';
 import { Reflector } from './vendor/addons/objects/Reflector.js';
-import { FLATS, HEIGHT, FLOORS, flatOn, nearest } from './layouts.mjs';
+import { FLATS, HEIGHT, FLOORS, flatOn, setOf, nearest } from './layouts.mjs';
 import { Kit, TILE } from './flat.js';
 import { outlook } from './outside.js';
 import { unpack } from './pack.mjs';
@@ -10,12 +10,12 @@ import { V } from './assets/pack/v.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const id = Object.hasOwn(FLATS, q.get('flat') || '') ? q.get('flat') : flatOn(+q.get('floor')) || 'one-bed', flat = FLATS[id];
-let floor = nearest(parseInt(q.get('floor'), 10) || 24, flat.floors); // each part of the tower has one kind of flat: the kind in the address wins over the floor
+let floor = nearest(parseInt(q.get('floor'), 10) || 24, flat.floors); const set = setOf(id, floor); // each part of the tower has one kind of flat: the kind in the address wins over the floor
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const low = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const EYE = 1.6, EL = 20 * Math.PI / 180, SUN = new THREE.Vector3(-0.7071 * Math.cos(EL), Math.sin(EL), -0.7071 * Math.cos(EL)); // the bearing of the sun in the photograph, higher so it reaches the floor
 const VIEWTURN = 0.534; // turns the panorama so that the city stands in front of the main windows
-const LIGHT = { expo: 1, dim: 1.9, sun: 9, out: 1 }; // exposure, how far the eye opens in a room without a window, sun strength, brightness of the view
+const LIGHT = { expo: 1, dim: 2.35, sun: 9, out: 1 }; // exposure, how far the eye opens in a room without a window, sun strength, brightness of the view
 
 // peek.js has the page until the room is ready: the still picture, the last frame of the flight, and a picture of the room that turns
 const P = window.peek, arrive = P.arrive; // arrive: flown in from the tower
@@ -30,7 +30,7 @@ const lift = $('floor'), storey = (n) => { const k = flatOn(n), f = FLATS[k]; $(
 lift.insertAdjacentHTML('beforebegin', Object.entries(FLATS).map(([k, f]) => `<i class="band" data-id="${k}" style="--lo:${f.floors[0]};--hi:${f.floors.at(-1)}" aria-hidden="true">${f.short}</i>`).join(''));
 lift.min = FLOORS[0]; lift.max = FLOORS.at(-1); lift.value = floor; storey(floor); links();
 const pickOf = () => { const v = +lift.value, n = nearest(v); return n === floor && v !== floor ? FLOORS[FLOORS.indexOf(floor) + Math.sign(v - floor)] ?? floor : n; }; /* an arrow key steps over the gardens */ lift.oninput = () => storey(pickOf());
-const moveTo = (n) => { if (flatOn(n) === id) return true; location.href = `?flat=${flatOn(n)}&floor=${n}`; }; // another kind of flat is another page
+const moveTo = (n) => { if (setOf(flatOn(n), n) === set) return true; location.href = `?flat=${flatOn(n)}&floor=${n}`; }; // another kind of flat, or the same one furnished differently, is another page
 addEventListener('pageshow', (e) => { if (e.persisted) { lift.value = floor; storey(floor); } });
 $('lt').textContent = `${flat.name}, floor ${floor}`; $('title').textContent = `Walk inside: ${flat.name}`; facts();
 const fail = (msg) => { $('load').classList.remove('off', 'shot', 'peek'); document.body.classList.remove('flying', 'live'); $('still')?.remove(); $('peek')?.remove(); $('load').classList.add('fail'); $('ls').textContent = msg; };
@@ -46,7 +46,7 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 9000); camera.rotation.order = 'YXZ'; camera.layers.enable(1);
 
   // ---- loading: what the first room needs, then the other rooms in the order you would walk. The files come from assets/tools/shrink.mjs ----
-  if (q.has('export')) return (await import('./assets/tools/export.js')).run(id);
+  if (q.has('export')) return (await import('./assets/tools/export.js')).run(set);
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy()), sharpFar = !low && renderer.capabilities.maxTextureSize >= 8192;
   let entered = false, got = 0, all = 0; const bar = () => { const v = got / all; $('fill').style.transform = `scaleX(${v})`; $('track').setAttribute('aria-valuenow', Math.round(v * 100)); $('ls').textContent = P.shown ? 'Drag to look round. You can walk in a moment.' : `${got} of ${all} files`; };
   const get = async (url, as) => { const first = !entered; if (first) all++; const r = await fetch(`${url}?v=${V}`, { cache: 'force-cache' }) /* the name changes with the contents, so a second visit asks for nothing */; if (!r.ok) throw new Error(`${url}: ${r.status}`); const v = await r[as](); if (first) { got++; bar(); } return v; };
@@ -65,12 +65,12 @@ async function start() {
   const bring = (e) => e.here ||= (async () => { if (entered || !e.small) return full(e); const img = await e.sketch(); await run(() => fill(e, img)); owing.push(e); })(); // before you enter, small pictures will do
   const RGB = { colorSpace: THREE.SRGBColorSpace }, REP = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
   // the town takes 0.9 MB: until it is there, a picture of it stands in the windows, taken from the start on the middle floor of this kind of flat
-  const atlas = hold('atlas', `assets/bake/${id}.webp`, '#888', { generateMipmaps: false, minFilter: THREE.LinearFilter }, false), ahead = hold('ahead', `assets/pack/${id}-out.webp`, '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping }), base = [bring(atlas), bring(ahead).catch(() => {})];
+  const atlas = hold('atlas', `assets/bake/${set}.webp`, '#888', { generateMipmaps: false, minFilter: THREE.LinearFilter }, false), ahead = hold('ahead', `assets/pack/${set}-out.webp`, '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping }), base = [bring(atlas), bring(ahead).catch(() => {})];
   const view = hold('view', 'assets/t/view-s.webp', '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping }), far = sharpFar && hold('far', 'assets/t/view-far.webp', '#9ab', { ...RGB, wrapS: THREE.RepeatWrapping });
   const land = hold('land', low ? 'assets/pack/s/ground.webp' : 'city/ground.webp', '#000', { anisotropy: aniso }, false), street = hold('street', `city/street${low ? '-s' : ''}.webp`, '#444', { ...RGB, anisotropy: aniso }, false), tree = hold('tree', low ? 'assets/pack/s/tree.webp' : 'city/tree.webp', '#454', RGB);
-  const bins = {}, bin = (n) => bins[n] ||= get(`assets/pack/${id}-${n}.bin`, 'blob').then((b) => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const bins = {}, bin = (n) => bins[n] ||= get(`assets/pack/${set}-${n}.bin`, 'blob').then((b) => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const now = arrive ? 'in' : 'start', then = arrive ? 'start' : 'in', opening = ['shell', 'first', now]; /* the walls, and what is seen from where you come in */ for (const p of [...base, ...opening.map(bin)]) p.catch(() => {}); // a failure is told where it is waited for
-  const list = await get(`assets/pack/${id}.json`, 'json'), kit = Object.assign(new Kit(id), { solids: list.solids, mirrors: list.mirrors.map((d) => ({ ...d, M: new THREE.Matrix4().fromArray(d.M) })) });
+  const list = await get(`assets/pack/${set}.json`, 'json'), kit = Object.assign(new Kit(set), { solids: list.solids, mirrors: list.mirrors.map((d) => ({ ...d, M: new THREE.Matrix4().fromArray(d.M) })) });
   const shared = { uMap: { value: atlas.t }, uV: { value: list.light[0] }, uLo: { value: Math.log2(list.light[1]) }, uSpan: { value: Math.log2(list.light[2] / list.light[1]) } };
 
   // ---- outside: one photographed city, so far off that it does not move as you walk. The band round the horizon, the only part seen from near enough, is there twice as sharp ----
@@ -92,6 +92,8 @@ async function start() {
   const sun = new THREE.DirectionalLight('#ffd8a6', LIGHT.sun), mid = new THREE.Vector3(flat.w / 2 - (flat.rooms.some((r) => r.out) ? 2 : 0), 1, flat.d / 2), R = Math.hypot(flat.w + (flat.rooms.some((r) => r.out) ? 4.5 : 1), flat.d + 1) / 2 + 0.3;
   sun.position.copy(mid).addScaledVector(SUN, 25); sun.target.position.copy(mid); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 5, far: 45 }); sun.shadow.mapSize.setScalar(low ? 2048 : 4096); sun.shadow.normalBias = 0.012; sun.shadow.bias = -0.0002; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
+  // Walls are single sheets, and within 2 cm behind one the shadow map's bias lets the sun through: a bright line up the far corner. A slab nobody sees, inside the wall there, throws the shadow from its outer face
+  { const g = new THREE.BoxGeometry(0.05, HEIGHT, 0.7), m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.FrontSide }); for (const r of flat.rooms) if (!r.out) { const p = new THREE.Mesh(g, m); p.position.set(r.x0 - 0.035, HEIGHT / 2, r.z1 - 0.3); p.castShadow = true; scene.add(p); } }
 
   // ---- materials ----
   const rooms = Object.fromEntries(flat.rooms.map((r) => [r.id, { r, mats: [], colour: new Set(), relief: new Set(), ready: false, u: { uP: { value: new THREE.Vector3((r.x0 + r.x1) / 2, 1.35, (r.z0 + r.z1) / 2) }, uA: { value: new THREE.Vector3(r.x0 - (r.out ? 60 : 0.02), r.out ? -80 : -0.02, r.z0 - (r.out ? 60 : 0.02)) }, uB: { value: new THREE.Vector3(r.x1 + (r.out ? 0 : 0.02), r.out ? 200 : HEIGHT + 0.02, r.z1 + (r.out ? 60 : 0.02)) }, uRef: { value: 1 }, uFull: { value: 0.4 } /* the light an open floor gets here: more where there is a window */ } }]));
@@ -132,9 +134,9 @@ async function start() {
         vec3 bE = ${V ? 'vBk' : 'exp2(texture2D(uMap, vUvb).rgb * uSpan + uLo)'};
         float bL = dot(bE, vec3(0.3, 0.59, 0.11));
         ${V ? '' : 'if (dot(geometryNormal, viewMatrix[1].xyz) > 0.9) bE *= clamp(pow(bL / uFull, 0.5), 0.4, 1.0);'} // what stands on a floor shades it: a little deeper than the bake
-        ${low ? '' : `#if defined(USE_NORMALMAP_TANGENTSPACE)
+        #if defined(USE_NORMALMAP_TANGENTSPACE)
         bE *= clamp(1.0 + 0.8 * dot(geometryNormal - nonPerturbedNormal, (viewMatrix * vec4(0.0, 0.45, -0.9, 0.0)).xyz), 0.6, 1.5); // light mostly comes from the window side, so the weave catches it
-        #endif`}
+        #endif
         irradiance += bE;
         radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(pow(bL / uRef, 0.75), 0.06, 1.0);`);
     };
@@ -153,6 +155,7 @@ async function start() {
       m = new THREE.MeshStandardMaterial({ color: d.color || '#fff', roughness: d.rough ?? 1, metalness: d.metal || 0, transparent: !!d.transparent, opacity: d.opacity ?? 1, side: d.side || 0 });
       if (d.emissive) { m.emissive.set(d.emissive); m.emissiveIntensity = d.ei; }
       if (d.tex) { m.map = kitTex(room, d.tex, 'c'); m.normalMap = kitTex(room, d.tex, 'n'); m.roughnessMap = kitTex(room, d.tex, 'r'); m.normalScale.setScalar(d.n ?? 1); }
+      if (d.fold) { m.normalMap = kitTex(room, 'linen_folds', 'n'); m.normalScale.setScalar(d.fold); }
       if (d.nr) { m.normalMap = kitTex(room, d.nr, 'n', d.k); m.roughnessMap = kitTex(room, d.nr, 'r', d.k); m.normalScale.setScalar(d.n); }
       if (d.draw) m.map = art[p.mat] ||= canvasTex(d.draw);
       if (d.transparent) m.depthWrite = false;
@@ -236,7 +239,7 @@ async function start() {
   };
   const wear = (room, t) => { room.probe?.dispose(); room.probe = t; setEnv(room, t.texture); dirty = true; };
   // phones: the same reflections, caught beforehand by a computer (assets/tools/firsts.py). A row of six sides for each room, as logarithms from 2^-9 to 2^7
-  const stored = async () => { const img = await pic(`assets/pack/${id}-env.webp`, false), t = Object.assign(new THREE.Texture(img), { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true }), row = { value: 0 }, s = new THREE.Scene();
+  const stored = async () => { const img = await pic(`assets/pack/${set}-env.webp`, false), t = Object.assign(new THREE.Texture(img), { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, needsUpdate: true }), row = { value: 0 }, s = new THREE.Scene();
     s.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.ShaderMaterial({ side: THREE.BackSide, toneMapped: false, uniforms: { t: { value: t }, row }, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform sampler2D t; uniform float row; varying vec3 d;
       void main() { vec3 a = abs(d); vec2 u; float f; if (a.z >= a.x && a.z >= a.y) { u = vec2(d.z < 0.0 ? d.x : -d.x, d.y) / a.z; f = d.z < 0.0 ? 0.0 : 2.0; } else if (a.x >= a.y) { u = vec2(d.x > 0.0 ? d.z : -d.z, d.y) / a.x; f = d.x > 0.0 ? 1.0 : 3.0; } else { u = vec2(d.x, d.y > 0.0 ? d.z : -d.z) / a.y; f = d.y > 0.0 ? 4.0 : 5.0; }
         u = clamp(u / 1.008 * vec2(0.5, -0.5) + 0.5, 0.004, 0.996); gl_FragColor = vec4(exp2(textureLod(t, vec2((f + u.x) / 6.0, (row + u.y) / ${flat.rooms.length}.0), 0.0).rgb * 16.0 - 9.0), 1.0); }` })));

@@ -44,11 +44,12 @@ STUDIO.gilt = { ...STUDIO, room: [1.5, 1.29, 0.98], fill: [0.024, 0.018, 0.012],
 // a gold case takes more of the lamps before it goes white, and no card: uCard of these parts
 const GOLDEN = { caseTop: [0, 1.65, 0.016, 0], caseSide: [0, 1.2, 0, 0], satin: [0, 1.3, 0, 0], ray: [0, 1.5, 0, 0], hands: [0.34, 1.5, 0.075, 5] }, BLUED = 0x1f4fbe; // thin blued steel: near black, and bright blue where a lamp or the card meets it
 const REST = 9e6, SMALL = 2.5e6, MOVING = 2.6e6; // how many pixels a picture may have, standing still and while the page scrolls: 1920 x 1080 on a Retina screen is 8.3 million, so the picture there is never stretched. SMALL: the limit on phones
+const DUSK = 0.3, OUTAGE = 3.1, WANE = 3.6; // the lamps of the Night Post's tunnel: how far down they are when the visitor stands there (0 all of their light, 1 out), what is left of them then, exp(-OUTAGE), and how fast they fade
 const BEATS = WATCH.beats / 3600, SHOWN = (10 * 60 + 8) * 60 + 36, OUT = 1; // beats a second; the time on the dial when the page opens
 
 // ---------------------------------------------------------------- finishes, written into the standard metal
 const TOOLS = `
-varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; uniform vec2 uWipe; uniform float uPat; uniform float uHoles; uniform vec2 uMid; uniform mat3 normalMatrix; uniform float uGilt; uniform vec4 uCard, uFrom; varying float vSeed; vec3 gG=vec3(0.); float gW=0., gK=0., gS=0., gQ=1., gCut=0.; // the lines of a brushed face in the soft light: their direction, how wide they spread, light or dark here; gS: how much of it is lacquer, which takes a shadow like paint does; gQ: how much a part of the gold case darkens another, whose steps are as small as a dot of the shadow
+varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; uniform vec2 uWipe; uniform float uPat; uniform float uHoles; uniform float uGlow; uniform vec4 uHands; uniform vec2 uMid; uniform mat3 normalMatrix; uniform float uGilt; uniform vec4 uCard, uFrom; varying float vSeed; vec3 gG=vec3(0.); float gW=0., gK=0., gS=0., gQ=1., gCut=0.; // the lines of a brushed face in the soft light: their direction, how wide they spread, light or dark here; gS: how much of it is lacquer, which takes a shadow like paint does; gQ: how much a part of the gold case darkens another, whose steps are as small as a dot of the shadow
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
@@ -58,12 +59,21 @@ float hide(vec2 p){ return n2(p*3.2)*.6+n2(p*8.)*.4; }
 float hairs(float s, float t){ float w=fwidth(s); s=s*1.7+vSeed*17.3; w*=1.7; return (n2(vec2(s,t*.7))-.5)*clamp(1.-w*1.1,0.,1.)+(n2(vec2(s*.43,t*.33+9.))-.5)*.5*clamp(1.-w*.5,0.,1.)+(n2(vec2(s*.15,t*.15+4.))-.5)*.12*clamp(1.-w*.16,0.,1.); }
 // scratches along g: the reflection spreads across them. s is the coordinate over the scratches, a how strong
 vec3 cells(vec2 p){ mat2 turn=mat2(1.); float loose=.47; if(uHoles>.5){ turn=mat2(.81,.59,-.59,.81); p=turn*p*1.3; p+=1.5*vec2(n2(p*.37),n2(p.yx*.37+7.))+.45*vec2(n2(p*1.1+3.),n2(p.yx*1.1+11.)); loose=.74; } vec2 i=floor(p), A=vec2(1.), B=vec2(1.); float a=9., b=9.; for(int k=0;k<9;k++){ vec2 c=i+vec2(k%3,k/3)-1., o=c+.5+loose*(vec2(h2(c+.37),h2(c+9.7))-.5)-p; float d=dot(o,o); if(d<a){ b=a; B=A; a=d; A=o; } else if(d<b){ b=d; B=o; } } a=sqrt(a)+1e-4; b=sqrt(b); float t=clamp((b-a)/.34,0.,1.); return vec3(t*t*(3.-2.*t),(A/a-B/b)*turn*17.6*t*(1.-t)); } // small round pebbles with creases between them: how high, and the slope, so that one look is enough. It is most of what the calf costs
+// the luminous paint of the Night Post in the dark. uGlow: how strongly it shines, 0 on the other three. uHands: where the hour and the minute hand point. paint: how far a place on the dial is from the nearest of it, in millimetres
+const vec3 LUME=vec3(.17,.92,.66); float strip(vec2 p, vec2 to, float a, float b, float w){ float y=dot(p,to); return length(vec2(max(abs(dot(p,vec2(to.y,-to.x)))-w,0.),y-clamp(y,a,b))); }
+float paint(vec2 p){ float k=floor(atan(p.x,p.y)/.5235988+.5), a=k*.5235988, l=3.; k=mod(k+12.,12.); if(k==6.) l=2.6; else if(mod(k,3.)<.5) l=3.8; if(k<.5) p.x=abs(p.x)-.78; return min(strip(p,vec2(sin(a),cos(a)),15.2-l,14.8,.45),length(p-vec2(k<.5?-.78:0.,16.98))-.45); }
+float hands(vec2 p){ return min(strip(p,uHands.xy,2.75,8.4,.55),strip(p,uHands.zw,2.75,13.2,.38)); }
+// what it throws on the dial, the inner bezel and the steel beside it
+float spill(vec2 p){ float d=max(paint(p),0.), e=hands(p); return .70*exp(-d*2.4)+.20*exp(-d*.85)+.36*exp(-e*1.8)+.10*exp(-e*.7); }
 void brush(vec3 g, float s, float a, inout vec3 nrm){ vec3 G=normalize(normalMatrix*g), across=normalize(cross(G,nrm)); gG=G; gW=a; gK=hairs(s,dot(vP,g))*(1.+1.1*uGilt); nrm=normalize(nrm+across*gK*.05); }`;
 const WORK = {
   // under the soft light a neighbour's edge in so small a mirror is softened, or it shows steps. And no hand-polished edge is quite flat: along its length the reflection moves a little
   polished: `gS=.4; if(uCard.w<-.5&&uGilt<.5){ vec2 g=(abs(vN0.z)>.6?vP.xy:abs(vN0.y)>.6?vP.xz:vP.yz)*5.4; vec3 pit=cells(g); float h0=pit.x; normal=normalize(normal-normalMatrix*vec3(pit.yz*.10,0.)*.5); diffuseColor.rgb*=1.5*mix(.78,1.12,h0)*(.8+.4*n2(g*.13)); } /* loops of the same calf */ if(uGilt>.5) gQ=.5; if(uCard.z>0.){ gS=.8; roughnessFactor=max(roughnessFactor,.16); vec2 t=normalize(vec2(-vN0.y,vN0.x)+1e-5); normal=normalize(normal+normalMatrix*vec3(t*clamp(dot(vP.xy-vec2(0.,uCard.w),t),-9.,9.)*uCard.z,0.)); }`,
   // paint that glows: a little grainy, thinner towards its edge, no two strokes alike
-  lume: `gS=.8; { vec2 g=vP.xy; float a=n2(g*7.)*.6+n2(g*17.+3.)*.4, w=clamp(1.3-fwidth(g.x)*9.,0.,1.); normal=normalize(normal+normalMatrix*vec3(n2(g*8.)-.5,n2(g.yx*8.+5.)-.5,0.)*.22*w); diffuseColor.rgb*=.80+.16*n2(g*1.1+9.)+.22*(a-.5)*w; }`,
+  lume: `gS=.8; { vec2 g=vP.xy; float a=n2(g*7.)*.6+n2(g*17.+3.)*.4, w=clamp(1.3-fwidth(g.x)*9.,0.,1.); normal=normalize(normal+normalMatrix*vec3(n2(g*8.)-.5,n2(g.yx*8.+5.)-.5,0.)*.22*w); diffuseColor.rgb*=.80+.16*n2(g*1.1+9.)+.22*(a-.5)*w;
+    // in the dark: thickest and so brightest along the middle, thin at the edge where the brush lifted, and no two marks quite alike
+    if(uGlow>0.){ bool top=length(vSoft.xy)>15.8; float x=abs(g.x), q=clamp(top?1.-min(.72-g.y,((g.y+.8)*.95-x*1.52)/1.792)/.45:x/(vP.z>.75?.4:vP.z>.3?.58:.45),0.,1.), dome=sqrt(1.-.92*q*q); vec2 h=vP.z>.3?g+3.:vSoft.xy;
+      float coat=(.74+.40*n2(h*.9+4.))*(.90+.20*n2(h*.31+8.))*(1.+.34*(a-.5)*w); totalEmissiveRadiance+=uGlow*mix(LUME*.42,vec3(.46,.98,.79),dome*dome)*mix(.42,1.,dome)*coat; } }`,
   seconds: `if(uPat<.5){ vec2 d=vP.xy-uMid; float e=4.25-length(d+vec2(-.30,.36)); diffuseColor.rgb*=vec3(1.,.972,.918)*mix(.42,1.08,smoothstep(-.10,.5,e)); metalnessFactor=.7; roughnessFactor=max(roughnessFactor,.34); gS=.8; }
     if(uGilt>.5){ vec2 d=vP.xy-uMid; float e=4.25-length(d+vec2(-.36,.46)); diffuseColor.rgb*=mix(.34,1.,smoothstep(-.10,.42,e))*1.38; metalnessFactor=.55; }`,
   sunray: `if(abs(vN0.z)>.9){ vec2 d=vP.xy-uMid; brush(vec3(normalize(d+1e-4),0.),atan(d.y,d.x)*150.,.5,normal); }`,
@@ -157,20 +167,23 @@ uniform vec3 uPlane; uniform vec3 uDialC;
 vec3 fromDial(vec3 r, vec3 light){ // r: the mirrored direction, in the watch
   if(uPlane.z<=0.||r.z>-.02||vSoft.z<.004||vSoft.z>1.4) return light; vec2 h=vSoft.xy-r.xy*(vSoft.z/r.z);
   float e=uPlane.y>1.5?uPlane.x+min(max(abs(h.x)-13.6,abs(h.y)-12.),max(abs(h.x)-10.9,abs(h.y)-15.6)):mix(length(h),max(max(abs(h.x),abs(h.y)),(abs(h.x)+abs(h.y))*.70711),uPlane.y), on=smoothstep(uPlane.x+.12,uPlane.x-.12,e)*smoothstep(-.02,-.12,r.z); vec3 up=normalize(vec3(r.xy,-r.z)*mat3(uSoftIn));
-  return mix(light,textureCubeUV(envMap,envMapRotation*up,.42).rgb*envMapIntensity*uDialC*uPlane.z,on); }
+  light=mix(light,textureCubeUV(envMap,envMapRotation*up,.42).rgb*envMapIntensity*uDialC*uPlane.z,on); if(uGlow>0.) light+=uGlow*on*LUME*.75*smoothstep(.30,-.10,min(paint(h),hands(h))); return light; }
 void softMetal(vec3 V, vec3 N, vec3 G, float ro, inout vec3 radiance, inout vec3 even){
   vec3 W=reflect(-V,N), R=inverseTransformDirection(W,viewMatrix), r=normalize(mat3(uSoftIn)*R), n=normalize(mat3(uSoftIn)*inverseTransformDirection(N,viewMatrix)), g=normalize(mat3(uSoftIn)*inverseTransformDirection(G,viewMatrix)); vec3 light=vec3(0.);
   if(gW>0.){ vec3 T=normalize(cross(gG,N)); float s=0., ro4=pow4(ro), m1=clamp(roughnessToMip(ro),cubeUV_m0,CUBEUV_MAX_MIP), m0=floor(m1); m1-=m0; for(int i=-FAN;i<=FAN;i++){ float a=float(i)/float(FAN), w=exp(-1.6*a*a); vec3 q=normalize(N+T*a*gW*.62), d=envMapRotation*inverseTransformDirection(normalize(mix(reflect(-V,q),q,ro4)),viewMatrix); light+=w*mix(bilinearCubeUV(envMap,d,m0),bilinearCubeUV(envMap,d,m0+1.),m1); s+=w; } light*=envMapIntensity/s; } else light=getIBLRadiance(V,N,ro);
   vec2 see=softLight(vSoft,g,n,r,mix(8.,4.,clamp(ro*1.6+gW,0.,1.))); if(uCard.w>0.) see=mix(vec2(1.),see,.25); else see=mix(vec2(1.),see,gQ); vec3 e=getIBLIrradiance(N); light=light*mix(see.y,see.x*see.x,gS)*(1.+.3*gK)+(e*RECIPROCAL_PI*.3*(1.-see.y)+uCard.x*envMapIntensity*smoothstep(uFrom.w,1.,dot(W,uFrom.xyz))*(1.+.5*gK))*see.x; if(uCard.y>0.){ float l=max(light.r,max(light.g,light.b)), k=uCard.y*.5; if(l>k) light*=(k+k*(1.-exp(1.-l/k)))/l; } radiance+=fromDial(r,light); even+=e*see.x; }
 #endif
 `;
+// the spill, on whatever lies under the glass. The dial is lacquered, so it also shows the paint once more, dimly: by way of the underside of the glass
+const SPILL = `
+if(uGlow>0.&&vSoft.z>-.5&&vSoft.z<1.35){ float r=length(vSoft.xy); if(r<17.9){ float s=spill(vSoft.xy)*(r>15.75?.35:vSoft.z>.05?.3+.4*n2(vSoft.xy*1.7):1.); totalEmissiveRadiance+=uGlow*LUME*s*(diffuseColor.rgb*.55+.012); if(vSoft.z<.05){ vec3 E=mat3(uSoftIn)*inverseTransformDirection(normalize(vViewPosition),viewMatrix); totalEmissiveRadiance+=uGlow*LUME*.007*smoothstep(.55,-.50,paint(vSoft.xy-E.xy/max(E.z,.2)*2.1)); } } }`;
 const V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
-  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() } };
+  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uGlow: { value: 0 }, uHands: { value: new THREE.Vector4(0, 1, 0, 1) }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() } };
   #soft; #skies = new Map(); #fresh = true; #fan;
   #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
-  #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  #dark = DUSK; #wish = DUSK; #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // v: the room to begin in, 0 to 3
   constructor(canvas, { quality = 'auto', v = 0 } = {}) {
@@ -207,7 +220,7 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; varyi
 softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,iblIrradiance);
 #endif`)
         .replace('void main() {', 'void main() {\n if((vWy-uWipe.x)*uWipe.y>0.) discard;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WORK[finish])
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WORK[finish] + (finish === 'lume' || finish === 'leather' ? '' : SPILL))
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (finish === 'leather' ? '{ reflectedLight.indirectSpecular*=1.-gCut; float e=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); reflectedLight.indirectDiffuse*=1.+1.6*e*e*e; /* inside the loop a sliver of sun gets past the case: on calf it glows, it does not flash */ if(uPat<.5&&vSoft.z<-6.){ float l=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.33)), c=(.05+.22*max(l-.05,0.))/max(l,.05); reflectedLight.indirectDiffuse*=c; reflectedLight.indirectSpecular*=c; } }' : ''))
         .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(.85,.66,.32),smoothstep(.22,0.,abs(vWy-uWipe.x)));\n#include <opaque_fragment>');
     };
@@ -638,10 +651,12 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
     x = x * loupe + (tall ? 0.2 : 0.6) * close; y = y * loupe + (tall ? 0.3 : 0) * close + (tall ? LIFTED / H : 0) * share;
     c.fov = Math.atan(half / z) * 360 / PI; c.aspect = w / h; c.position.z = z; const dim = bare ? 0 : (d < 1.5 ? 1 - smooth(1, 1.3, d) : smooth(7.45, 7.95, d)) * (1 - this.#jump); c.near = dim ? 8 : max(4, z - 130); c.far = dim ? 1500 : z + 160; c.updateProjectionMatrix();
     c.projectionMatrix.elements[8] = -x; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    // the tunnel of the Night Post: its lamps are down while the visitor stands there, and what they no longer light, the paint on the dial does
+    const dark = m === 1 && !bare ? this.#dark * smooth(0.5, 0.1, abs(v - 1)) * share : 0, lamp = exp(-OUTAGE * dark), hour = this.#g.hour.rotation.z, minute = this.#g.minute.rotation.z; this.#walk.lamp = lamp; this.#u.uGlow.value = dark; this.#u.uHands.value.set(-sin(hour), cos(hour), -sin(minute), cos(minute)); this.#mat.crystal.emissive.setRGB(0.0004, 0.0019, 0.0015).multiplyScalar(dark);
     const W = this.#w, [hang, turn] = this.#walk.stand(v, m, dim, this.#time, z, V.copy(W.position).sub(this.#away).toArray()); // the room stays put, only the piece moves in it
     W.position.add(V.set(...hang)); if (turn) W.rotation.y += turn;
     // on the way to the lamp store the light goes out and the lamps there bring it back. At the end of the bench it dips for a moment, while the room's own takes over
-    const f = v - 2, bench = !bare && P > 0.96 && P < 6.55 && this.whole, night = f > 0 && f < 1 ? 1 - smooth(0.24, 0.42, f) * (1 - smooth(0.56, 0.86, f)) * 0.97 : 1, dip = P > 6 ? 1 - 0.92 * exp(-pow((P - 6.55) / 0.1, 2)) : 1; this.#lit(bench || bare ? 4 : m); this.#scene.environmentIntensity = night * dip;
+    const f = v - 2, bench = !bare && P > 0.96 && P < 6.55 && this.whole, night = f > 0 && f < 1 ? 1 - smooth(0.24, 0.42, f) * (1 - smooth(0.56, 0.86, f)) * 0.97 : 1, dip = P > 6 ? 1 - 0.92 * exp(-pow((P - 6.55) / 0.1, 2)) : 1; this.#lit(bench || bare ? 4 : m); this.#scene.environmentIntensity = night * dip * lamp;
     W.visible = this.#jump < 0.5 || dim > 0;
     // the opening over the dial mirrors in what stands round it, once the dial is there
     const eight = this.#look.case === 'octagon', steps = this.#look.case === 'lantern', up = P < 1 || P > 4.95; this.#u.uPlane.value.set(eight ? OCTAGON.open : 16.35, eight ? 1 : steps ? 2 : 0, up ? (m === 1 ? 0.12 : 1.05) : 0);
@@ -673,6 +688,7 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
       if (!this.#held) { const a = this.#pull; for (let i = 0; i < 2; i++) { a[i] = abs(a[i]) < 1e-3 ? 0 : a[i] * exp(-dt * 3.2); if (a[i]) more = true; } }
     }
     const still = !calm && !more && !this.#moved && out && this.#walk.alive; if (still !== this.#still) { this.#still = still; this.#slow = 0; } if (still) more = true;
+    if (this.#dark !== this.#wish) { const left = this.#wish - this.#dark; if (calm || abs(left) < 0.004) this.#dark = this.#wish; else { this.#dark += left * (1 - exp(-dt * WANE)); more = true; } }
     // while the page scrolls the picture may be a little coarser, and more so when it comes too slowly. When the scroll rests, it goes up in full again
     if (dt && dt < 0.2 && this.#flow) this.#slow = this.#slow * 0.8 + dt * 0.2; if (this.#slow > (still ? 0.045 : 0.0195) && this.#low > 0.6) { this.#low -= 0.1; this.#slow = still ? 0.033 : 0.0167; }
     let q = this.#low; if (this.#moved) { if (t - this.#moved > 120) { q = this.#low = 1; this.#slow = this.#moved = 0; } else { q = min(q, Math.sqrt(MOVING / (this.#rt.width * this.#rt.height))); more = true; } }
@@ -706,20 +722,21 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   set(part) { const next = { ...this.#look, ...part }; for (const k in next) if (!LOOKS[k] || !(next[k] in LOOKS[k])) throw new RangeError('This watch cannot be made: ' + JSON.stringify(part)); this.#look = next; if (this.#now) this.#paint(this.#colours(next)); }
   // v: the room, 0 to 3, and the way between them. d: 0 the watch in its room, 1 close to its strap, 2 to 7 the making, 8 finished, in its room again. No memory: the same v and d, the same picture
   go(v, d = 0) { v = clamp(v, 0, 3); d = clamp(d, 0, 8); if (this.#calm.matches) { v = Math.round(v); d = Math.round(d); } if (v !== this.#to[0] || d !== this.#to[1]) { this.#to = [v, d]; this.#ask(); } }
+  lights(on) { this.#wish = on ? DUSK : 1; this.#ask(); } // the lamps in the tunnel of the Night Post
   get at() { return { v: this.#v, d: this.#d, model: this.#model, rooms: this.#walk.loaded }; }
   drag(on) { this.#drag = !!on; this.#canvas.style.cursor = on ? 'grab' : ''; if (!on) this.#held = null; }
   loupe(box) { this.#box = box; } // the part of the canvas the page shows: left, bottom, width, height in pixels, or null for all of it. Say it before `go`
   place(...at) { if (at.some((v, i) => v !== this.#place[i])) { this.#place = at; this.#ask(); } }
   // A picture of a room, or with a `pose` of the bare watch on a transparent ground. Drawn on the live canvas and put back before the browser paints, so nobody sees it
-  async still(width, height, { look, v = this.#v, d = this.#d, pose = null, place = [0, 0, 0.96], beat = 0.5, time = 0, type = 'image/png', quality } = {}) {
-    await this.full; while (!this.#walk.has(v)) { this.#to[0] = v; await this.#walk.tend(v); await pause(); } const box = this.#box; this.#box = null; const keep = [this.#look, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump];
-    this.#v = v; this.#d = d; this.#pose = pose && pad(pose); this.#pull = [0, 0]; this.#beat = beat; this.#spin = 0; this.#clock = SHOWN; this.#time = time; this.#lean = [0, 0]; this.#jump = 0; const size = this.#size; this.#size = [width, height]; if (look) this.set(look); this.#scale(width, height, 1); this.#fresh = true; this.#shoot([width, height], place); this.#fresh = true;
+  async still(width, height, { look, v = this.#v, d = this.#d, pose = null, place = [0, 0, 0.96], beat = 0.5, time = 0, dark = DUSK, type = 'image/png', quality } = {}) {
+    await this.full; while (!this.#walk.has(v)) { this.#to[0] = v; await this.#walk.tend(v); await pause(); } const box = this.#box; this.#box = null; const keep = [this.#look, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump, this.#dark];
+    this.#dark = dark; this.#v = v; this.#d = d; this.#pose = pose && pad(pose); this.#pull = [0, 0]; this.#beat = beat; this.#spin = 0; this.#clock = SHOWN; this.#time = time; this.#lean = [0, 0]; this.#jump = 0; const size = this.#size; this.#size = [width, height]; if (look) this.set(look); this.#scale(width, height, 1); this.#fresh = true; this.#shoot([width, height], place); this.#fresh = true;
     const c = document.createElement('canvas'); c.width = width; c.height = height; c.getContext('2d').drawImage(this.#canvas, 0, 0); const look2 = keep[0];
-    [, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump] = keep; this.#size = size; this.set(look2); this.#box = box; this.#fit(); this.#shoot(this.#size);
+    [, this.#v, this.#d, this.#pose, this.#pull, this.#beat, this.#spin, this.#model, this.#clock, this.#time, this.#lean, this.#jump, this.#dark] = keep; this.#size = size; this.set(look2); this.#box = box; this.#fit(); this.#shoot(this.#size);
     return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('No picture'))), type, quality));
   }
   // for the loading screen: draws the canvas as it will be at v, d, so that everything in that picture is on the graphics card. The next go() puts the page's own place back
-  async show(v, d = 0) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#shoot(this.#size); }
+  async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#dark = dark; this.#shoot(this.#size); this.#dark = DUSK; }
   // where the whole watch stands on the page: left, top, right, bottom in parts of the canvas. The tests ask
   bounds() {
     const c = this.#cam, b = [9, 9, -9, -9], p = new THREE.Vector3(); this.#w.updateMatrixWorld(true); c.updateMatrixWorld(true);
