@@ -40,36 +40,23 @@ export function label(f, c = document.createElement('canvas'), wide = W) {
   for (const x of [0, W]) { g.save(); g.translate(x - BACK.w / 2, 0); back(g, f); g.restore(); } // the back, across the seam
   return c;
 }
-// Cold water: beads from a grain of salt to a pea, tracks where one ran. Red and green are the slope of the water, blue is the frost under the neck.
+// Cold water: beads from a grain of salt to a pea, tracks where one ran. Red and green are the slope of the water, blue says where there is any.
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const wash = (x, y) => 0.5 + 0.25 * Math.sin(x * 0.011 + 2 * Math.sin(y * 0.008)) + 0.25 * Math.sin(y * 0.017 + x * 0.0061);
 function bead(a, b, sag) { // never quite round: two waves on the outline and a heavier foot
   const c = document.createElement('canvas'), n = 96; c.width = c.height = n; const g = c.getContext('2d'), d = g.createImageData(n, n);
-  for (let i = 0; i < n * n; i++) { const x = (i % n - 47.5) / 46, y = (Math.floor(i / n) - 47.5) / 46, t = Math.atan2(y, x), r = Math.hypot(x, y) * (1.08 + 0.05 * Math.sin(2 * t + a) + 0.045 * Math.sin(3 * t + b) - sag * y), k = r < 1 ? 0.2 * r + 0.72 * r ** 4 : 0, q = Math.hypot(x, y) || 1; d.data.set([128 + 127 * x / q * k, 128 - 127 * y / q * k, 0, 255 * Math.min(1, Math.max(0, (1 - r) * 12))], i * 4); }
+  for (let i = 0; i < n * n; i++) { const x = (i % n - 47.5) / 46, y = (Math.floor(i / n) - 47.5) / 46, t = Math.atan2(y, x), r = Math.hypot(x, y) * (1.08 + 0.05 * Math.sin(2 * t + a) + 0.045 * Math.sin(3 * t + b) - sag * y), k = 0.94 * Math.min(1, r), q = Math.hypot(x, y) || 1; d.data.set([128 + 127 * x / q * k, 128 - 127 * y / q * k, 255, 255 * Math.min(1, Math.max(0, (1 - r) * 12))], i * 4); }
   g.putImageData(d, 0, 0); return c;
 }
 export function water(wide = W) {
   const k = wide / W, c = document.createElement('canvas'); c.width = wide; c.height = Math.round(H * k); const g = c.getContext('2d'), beads = Array.from({ length: 7 }, () => bead(rnd() * 6, rnd() * 6, rnd() * 0.14)), long = bead(1, 2, 0.24); g.scale(k, k); g.fillStyle = '#808000'; g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'lighter'; const cold = g.createLinearGradient(0, 20, 0, 330); cold.addColorStop(0, '#000090'); cold.addColorStop(0.4, '#000040'); cold.addColorStop(1, '#000000'); g.fillStyle = cold; g.fillRect(0, 0, W, 330); g.globalCompositeOperation = 'source-over';
   const drop = (x, y, r, h, s) => { for (const o of x < 60 ? [0, W] : x > W - 60 ? [0, -W] : [0]) g.drawImage(s, x + o - r, y - h, r * 2, h * 2); };
-  for (let i = 0; i < 2300; i++) { const x = rnd() * W, y = 40 + rnd() * (H - 60); if (rnd() > wash(x, y) * 1.1) continue; const r = 1.6 + rnd() ** 3 * 4; drop(x, y, r, r * (1 + rnd() * 0.2), beads[i % 7]); }
-  for (let i = 0; i < 260; i++) { const x = rnd() * W, y = 60 + rnd() * (H - 90); if (rnd() > wash(x + 300, y) * 1.2) continue; const r = 5 + rnd() ** 4 * 14; drop(x, y, r, r * (1 + rnd() * 0.3), beads[i % 7]); }
+  for (let i = 0; i < 5200; i++) { const x = rnd() * W, y = 40 + rnd() * (H - 60); if (rnd() > wash(x, y) * 1.1) continue; const r = 1.5 + rnd() ** 3 * 4; drop(x, y, r, r * (1 + rnd() * 0.2), beads[i % 7]); }
+  for (let i = 0; i < 330; i++) { const x = rnd() * W, y = 60 + rnd() * (H - 90); if (rnd() > wash(x + 300, y) * 1.2) continue; const r = 5 + rnd() ** 4 * 14; drop(x, y, r, r * (1 + rnd() * 0.3), beads[i % 7]); }
   for (const [x0, y0, len, r] of [[330, 260, 520, 13], [560, 150, 700, 14], [815, 330, 560, 12], [1190, 210, 760, 15], [1330, 620, 380, 11], [1600, 260, 520, 13], [1760, 190, 800, 14]]) {
     const at = y => x0 + 7 * Math.sin(y * 0.021 + x0) + 4 * Math.sin(y * 0.06); g.strokeStyle = '#808000'; g.lineWidth = r * 1.5; g.lineCap = 'round'; g.beginPath(); for (let y = y0; y < y0 + len; y += 6) g.lineTo(at(y), y); g.stroke();
     for (let y = y0; y < y0 + len - 30; y += 14 + rnd() * 46) { const q = 2 + rnd() * 4.5; drop(at(y), y, q, q * (1.2 + rnd() * 0.8), beads[Math.floor(rnd() * 7)]); } drop(at(y0 + len), y0 + len, r, r * 1.75, long); }
   return c;
-}
-export function lid(n = 1024) { // black anodised, brushed: the light fans out over the grain
-  const c = document.createElement('canvas'), k = 1024 / 1.72, m = 512; c.width = c.height = n; const g = c.getContext('2d'); g.scale(n / 1024, n / 1024); g.fillStyle = '#8d9096'; g.fillRect(0, 0, 1024, 1024);
-  const f = g.createConicGradient(-0.5, m, m); [[0, '#ffffff'], [0.09, '#8a8d93'], [0.2, '#5a5d63'], [0.31, '#9ea1a6'], [0.42, '#e8e9eb'], [0.5, '#ffffff'], [0.6, '#85888e'], [0.72, '#54575d'], [0.84, '#989ba0'], [0.94, '#eeeff0'], [1, '#ffffff']].forEach(a => f.addColorStop(...a)); g.fillStyle = f; g.beginPath(); g.arc(m, m, 0.68 * k, 0, TAU); g.fill();
-  for (let i = 0; i < 1300; i++) { const y = rnd() * 1024, x = rnd() * 1024 - 200; g.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.03 + rnd() * 0.12})` : `rgba(20,22,26,${0.02 + rnd() * 0.12})`; g.fillRect(x, y, 150 + rnd() * 700, 1); }
-  const round = (r, w, s) => { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); g.arc(m, m, r * k, 0, TAU); g.stroke(); }; round(0.655, 10, '#0a0b0d99'); round(0.608, 5, '#0a0b0d99'); round(0.585, 7, '#ffffffaa'); round(0.56, 5, '#0a0b0d88'); round(0.7, 26, '#050506cc');
-  const oval = (x, y, a, b, w, s) => { g.strokeStyle = s; g.lineWidth = w; g.beginPath(); g.ellipse(m + x * k, m + y * k, a * k, b * k, 0, 0, TAU); g.stroke(); }; oval(0, 0.36, 0.268, 0.213, 5, '#08090bcc'); oval(0, 0.362, 0.277, 0.222, 2, '#ffffffaa');
-  return c;
-}
-export function pool() { // the drink inside: black, with a ring of foam and one window of light on it
-  const c = document.createElement('canvas'); c.width = 256; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#050506'; g.fillRect(0, 0, 256, 200); g.save(); g.beginPath(); g.ellipse(128, 138, 106, 78, 0, 0, TAU); g.clip(); const f = g.createLinearGradient(0, 60, 0, 216); f.addColorStop(0, '#585858'); f.addColorStop(1, '#c8c8c8'); g.fillStyle = f; g.fillRect(0, 0, 256, 220);
-  for (let i = 0; i < 520; i++) { const a = rnd() * TAU, k = 1 - rnd() ** 2.4 * 0.42, r = 1 + rnd() ** 3 * 6; g.fillStyle = `rgba(255,255,255,${0.1 + rnd() * 0.3})`; g.beginPath(); g.arc(128 + Math.cos(a) * 102 * k, 138 + Math.sin(a) * 74 * k, r, 0, TAU); g.fill(); } g.fillStyle = '#ffffffcc'; g.beginPath(); g.ellipse(98, 118, 24, 7, -0.35, 0, TAU); g.fill(); g.restore(); return c;
 }
 export function noise(n = 256) { // grey clouds that repeat, for smoke, floor and the grain of the paint
   const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), d = g.createImageData(n, n), out = new Float32Array(n * n);

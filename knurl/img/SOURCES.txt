@@ -1,0 +1,3 @@
+studio.webp: Poly Haven "monochrome_studio_02", CC0. Brightness only, turned, its white walls darkened and its lamp repeated in make/light.py. Used for light and reflections.
+floor.webp: Poly Haven "hangar_concrete_floor", CC0. Bumps and roughness only, made small in make/light.py.
+Everything else is geometry and drawing written in shapes.js, label.js, food.js, crate.js and scene.js.
