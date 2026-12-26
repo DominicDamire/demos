@@ -33,6 +33,7 @@
   P.take = () => { P.live = true; for (const k in hands) view.removeEventListener(k, hands[k]); body.classList.add('live'); load.classList.add('off'); if (!P.shown) return can.remove(); can.classList.add('off'); setTimeout(() => { P.shown = false; can.remove(); gl.getExtension('WEBGL_lose_context')?.loseContext(); }, 450); };
   // ---- the page opens ----
   const open = () => {
+    if (q.has('above') && parent !== self) return; // over the tower, which has the page until the flat is there
     let shot = null; try { shot = sessionStorage.getItem('arrive'); sessionStorage.removeItem('arrive'); } catch { /* storage off */ } P.arrive &&= /^data:image\/jpeg;base64,[\w+/=]+$/.test(shot || '');
     if (id) { const i = new Image(); i.id = 'still'; i.alt = ''; i.fetchPriority = 'high'; if (P.arrive) i.className = 'shot'; i.src = P.arrive ? shot : `assets/still/${set}${innerWidth < innerHeight ? '-tall' : ''}.webp`; load.prepend(i); }
     load.classList.toggle('shot', P.arrive); body.classList.toggle('flying', P.arrive); if (q.has('arrive')) { q.delete('arrive'); history.replaceState({ tower: 1 }, '', '?' + q); }

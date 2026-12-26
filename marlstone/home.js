@@ -55,7 +55,7 @@ const tell = () => {
   steps.forEach((s, i) => { // a chapter's words stay solid until the next ones take their place
     const d = p - i, on = clamp((i === LAST && d > 0 ? 0.28 - d : 0.5 - Math.abs(d)) / 0.06), k = `o${i}`; if (told.get(k) !== on) { told.set(k, on); s.style.opacity = on; s.style.visibility = on ? 'visible' : 'hidden'; s.inert = on < 0.5; } });
   if (covers()) hint.classList.remove('on');
-  const { night } = Tower.mood(p), picking = open(), at = mix(Math.min(p, LAST) * 7, pick.floor, ease(clamp((p - 6.2) / 0.7))), n = Math.round(at);
+  const { night } = Tower.mood(p), picking = open(), at = picking ? pick.floor : Math.min(p, LAST) * 7, n = Math.round(at); // with the finder open, the number and the lift say what it says
   put($('.car'), '--car', (at / 42).toFixed(4));
   if (told.get('n') !== n) { told.set('n', n); $('b', count).textContent = n || 'G'; $('span', count).textContent = n ? 'Floor' : 'Ground'; }
   const stop = Math.min(LAST, Math.round(p)); if (told.get('stop') !== stop) { told.set('stop', stop); $$('a', lift).forEach((a, i) => (i === stop ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current'))); }
@@ -67,7 +67,7 @@ const draw = now => {
   const run = on && !scrub && inView() && !document.hidden; if (run) { time = Math.min(END, time + dt); if (time >= END) playing(false); }
   const was = p; aim = story(time); p = Math.abs(aim - p) < 0.0006 ? aim : p + (aim - p) * (1 - Math.exp(-dt * 9)); if (leap !== null) { leap = clamp(leap + (aim > 1 ? dt : -dt) / 0.8); if (leap === (aim > 1 ? 1 : 0)) leap = null; }
   moved ||= p !== was; swingBy(dt); pose(); light(); tell();
-  if (run || p !== aim || leap !== null || (speed && !held) || sway !== swing(time)) frame ||= requestAnimationFrame(draw); else if (moved) { moved = false; under(); }
+  if (run || p !== aim || leap !== null || (speed && !held) || sway !== swing(time)) frame ||= requestAnimationFrame(draw); else { rested(); if (moved) { moved = false; under(); } }
 };
 const pose = () => house?.place(...room()).turn(off + sway, tilt).making(p, leap === null ? null : ease(leap));
 const go = () => { if (flying || frame || root.classList.contains('nogl')) return; then = performance.now(); frame = requestAnimationFrame(draw); };
@@ -92,6 +92,10 @@ const plan = ({ plan: f }) => { // the plan of the walk-through itself, the same
 const fits = () => { const n = $('form [name=floor]'); n.setCustomValidity(flatOn(+n.value) ? '' : 'not there'); }; // the floor says which flat it is, so only a floor without flats is wrong
 $('.kinds').innerHTML = Object.entries(FLATS).map(([id, f]) => `<button type="button" data-id="${id}" aria-label="${f.name}, floors ${floorsOf(id)}">${f.short}</button>`).join('');
 const step = by => FLOORS[FLOORS.indexOf(pick.floor) + by]; // the next floor with flats: it steps over the gardens
+// once a floor is picked and nothing moves its flat is opened behind the page: then it slides out at once when you ask for it
+let early = 0; const rested = () => { clearTimeout(early); early = setTimeout(() => { if (house && open() && !flying && !frame && !held && !document.hidden && !navigator.connection?.saveData) open1(pick.id, pick.floor); }, 300); };
+// walk.js asks before every piece of work whether it has to wait: while you turn the tower or run through the floors
+window.hush = () => !flying && !!(held || frame || house?.frame || house?.moves.size);
 const say = () => {
   const id = flatOn(pick.floor), f = FLATS[id], r = $('#floor'); r.value = pick.floor; r.setAttribute('aria-valuetext', `Floor ${pick.floor}, ${f.name}`); $$('[data-by]').forEach(b => { b.disabled = !step(+b.dataset.by); });
   if (id !== pick.id) { pick.id = id; $('.drawing').innerHTML = plan(f); $('[data-name]').textContent = f.name; $$('.kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); $$('.zone').forEach(z => z.classList.toggle('on', z.dataset.id === id)); }
@@ -99,30 +103,31 @@ const say = () => {
   $('[data-more]').textContent = `Floor ${pick.floor}`; $('[data-price]').textContent = gbp(priceOf(id, pick.floor)); $('[data-walk]').href = walkLink(id, pick.floor);
   $('form [name=flat]').value = id; $('form [name=floor]').value = pick.floor; fits(); $$('.board li').forEach(li => { $('a', li).href = walkLink(li.dataset.id, nearest(pick.floor, FLATS[li.dataset.id].floors)); });
 };
-const choose = (n, ms) => { over = 0; pick.floor = n; say(); light(ms); tell(); label(); };
+const choose = (n, ms) => { pick.floor = n; say(); light(ms); tell(); label(); };
 const jump = e => { const b = e.target.closest('[data-id]'); if (b) choose(FLATS[b.dataset.id].floors[0], 600); }; // up or down to where that kind of flat begins
 $('.kinds').addEventListener('click', jump);
 $('#floor').addEventListener('input', e => { const n = nearest(+e.target.value); if (n !== pick.floor) choose(n, 220); else say(); }); $('.floors').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) choose(step(+b.dataset.by)); });
 
-// ---- the tower is the control. Point at a floor and it lights; click it and you go in. With a finger: tap to light, tap again to go in, or slide up and down it
-let held = null, over = 0, again = false, touch = matchMedia('(pointer: coarse)').matches, dwell = 0; // over: a storey without flats that you point at
+// ---- the tower is the control. Point at a floor and it lights; click it and you go in. With a finger: tap it, or slide up and down it to light one first
+let held = null, touch = matchMedia('(pointer: coarse)').matches, dwell = 0;
 stage.insertAdjacentHTML('beforeend', `<div class="zones" aria-hidden="true">${Object.entries(FLATS).map(([id, f]) => `<i class="zone" data-id="${id}"><span>${f.short}<small>${floorsOf(id).replace(' to ', '\u2013')}</small></span></i>`).join('')}</div><i class="lead"></i><a class="tag glass" tabindex="-1" aria-hidden="true"></a>`); // for the eye and the pointer only: the finder says the same to everyone else
 const tag = $('.tag'), lead = $('.lead'), zones = $$('.zone'); let tw = 0, th = 0; $('.zones').addEventListener('click', jump);
 const label = () => {
-  const n = over || pick.floor, f = FLATS[pick.id]; tag.classList.toggle('none', !!over); if (over) tag.removeAttribute('href'); else tag.href = walkLink(pick.id, n);
-  tag.innerHTML = over ? `<p><b>${n < 3 ? 'Ground' : `Floor ${n}`}</b> <span>${n < 3 ? 'Lobby' : 'Garden'}</span></p><p><em>No flats here</em></p>` : `<p><b>Floor ${n}</b> <span>${f.short}</span></p><p><span>${gbp(priceOf(pick.id, n))}</span> <em>${touch ? (again ? 'Tap again to walk in' : 'Tap to walk in') : 'Click to walk in'}</em></p>`;
+  rested();
+  const n = pick.floor, f = FLATS[pick.id]; tag.href = walkLink(pick.id, n);
+  tag.innerHTML = `<p><b>Floor ${n}</b> <span>${f.short}</span></p><p><span>${gbp(priceOf(pick.id, n))}</span> <em>${touch ? 'Tap to walk in' : 'Click to walk in'}</em></p>`;
   tw = 0; ride();
 };
 const pin = (el, k, v) => { if (el[`_${k}`] !== v) el.style[k] = el[`_${k}`] = v; }; // write only what moved
 const ride = () => { // after every frame the label rides beside the light, and the names of the four parts stand along the other side
   if (!house || !open() || flying) return; const { rest: r } = free ||= measure(), S = house.girth(), W = [S[0], house.mark(level(3), level(43) - 0.2)[1], S[1]], gap = 22; // W: the room it takes all the way round, so nothing beside it moves while it is turned
   const right = r.right - W[2] > 262; if (told.get('side') !== right) { told.set('side', right); stage.classList.toggle('leftward', !right); tw = 0; } if (!tw) { tw = tag.offsetWidth; th = tag.offsetHeight; }
-  const f = house.mark(...(over ? [level(over), level(over + 1)] : [undefined, undefined]), right ? 1 : -1), mid = (f[1] + f[3]) / 2, x = right ? W[2] + gap : Math.max(r.left, W[0] - gap - tw), meets = b => x < b.right + 6 && x + tw > b.left - 6, top = Math.max(r.top, meets(r.count) ? r.count.bottom + 8 : 0, meets(r.menu) ? r.menu.bottom + 8 : 0), y = clamp(mid - th / 2, top, r.bottom - th);
+  const f = house.mark(undefined, undefined, right ? 1 : -1), mid = (f[1] + f[3]) / 2, x = right ? W[2] + gap : Math.max(r.left, W[0] - gap - tw), meets = b => x < b.right + 6 && x + tw > b.left - 6, top = Math.max(r.top, meets(r.count) ? r.count.bottom + 8 : 0, meets(r.menu) ? r.menu.bottom + 8 : 0), y = clamp(mid - th / 2, top, r.bottom - th);
   const names = right ? W[0] - 12 - 74 > r.left : W[2] + 12 + 54 < Math.min(r.right, W[1] < r.menu.bottom ? r.menu.left : 1e4), tight = !right && x + tw > W[0] - 4; if (told.get('fit') !== `${names} ${tight}`) { told.set('fit', `${names} ${tight}`); stage.classList.toggle('nameless', !names); stage.classList.toggle('tight', tight); } // a very small window: no room beside the tower, the finder says it all
   pin(tag, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); const x0 = right ? f[2] : f[0], dx = (right ? x : x + tw) - x0, dy = clamp(mid, y + 14, y + th - 14) - mid; pin(lead, 'transform', `translate(${x0.toFixed(1)}px,${mid.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) scaleX(${Math.hypot(dx, dy).toFixed(1)})`);
   zones.forEach((z, i) => { const on = FLATS[z.dataset.id].floors, s = house.mark(level(on[0]), level(on.at(-1) + 1), right ? -1 : 1); pin(z, 'transform', `translate(${(right ? W[0] - 12 : W[2] + 12).toFixed(1)}px,${(s[1] + 2).toFixed(1)}px)`); pin(z, 'height', `${(s[3] - s[1] - 4).toFixed(1)}px`); });
 };
-const point = n => { if (!n) { if (over) { over = 0; label(); } } else if (flatOn(n)) { if (n !== pick.floor || over) choose(n, 220); } else if (n !== over) { over = n; label(); } canvas.style.cursor = n && flatOn(n) ? 'pointer' : ''; };
+const point = n => { if (n && (n = nearest(n)) !== pick.floor) choose(n, 220); canvas.style.cursor = n ? 'pointer' : ''; }; // a garden or the lobby gives the nearest floor with flats: label, light, number and finder never differ
 // the film can end, or the tower stop turning, under a mouse that lies still: light that floor without waiting for it to move
 const under = () => { if (mouse && !held && !flying && house && document.elementFromPoint(...mouse) === canvas) aimAt(...mouse); };
 const aimAt = (x, y) => { if (p < 6.5) { canvas.style.cursor = ''; return 0; } const n = house.hit(x, y); point(n); light(); return n; };
@@ -131,7 +136,7 @@ canvas.addEventListener('touchstart', e => { if (p > 6.5 && e.touches.length ===
 // sideways turns the tower, all the time. While a floor is picked, up and down on the tower runs through the floors; everywhere else up and down is the page's, with a finger (touch-action), or tilts, with a mouse
 canvas.addEventListener('pointerdown', e => {
   if (held || e.button || !e.isPrimary || !house) return; touch = e.pointerType === 'touch'; const n = house.hit(e.clientX, e.clientY), f = house.mark(), picking = p > 6.5, caught = Math.abs(speed) > 10; speed = 0; // caught: a finger that stops it is not a tap
-  held = { x: e.clientX, y: e.clientY, t: e.timeStamp, off, tilt, n, picking, from: pick.floor, way: '', path: [], caught, lit: !over && n > 0 && (n === pick.floor || Math.abs(e.clientY - canvas.getBoundingClientRect().top - (f[1] + f[3]) / 2) <= 12) }; canvas.setPointerCapture(e.pointerId); // lit: on the lit floor, or as near as a finger can be told to
+  held = { x: e.clientX, y: e.clientY, t: e.timeStamp, off, tilt, n, picking, from: pick.floor, way: '', path: [], caught, lit: n > 0 && (n === pick.floor || Math.abs(e.clientY - canvas.getBoundingClientRect().top - (f[1] + f[3]) / 2) <= 12) }; canvas.setPointerCapture(e.pointerId); // lit: on the lit floor, or as near as a finger can be told to
   if (picking && flatOn(n)) { house.room(setOn(n)); fetchAll(setOn(n)); }
 });
 canvas.addEventListener('pointermove', e => {
@@ -139,16 +144,15 @@ canvas.addEventListener('pointermove', e => {
   if (!e.isPrimary) return; const dx = e.clientX - held.x, dy = e.clientY - held.y;
   if (!held.way && Math.hypot(dx, dy) > (touch ? 9 : 6)) { const down = Math.abs(dy) > Math.abs(dx); held.way = down && held.n && held.picking ? 'floors' : down && touch ? 'page' : 'turn'; if (held.way === 'turn') { held.x = e.clientX; held.y = e.clientY; stage.classList.add('turning'); turned(); } return; } // the first few pixels decide, and from there it starts: no jump
   if (held.way === 'turn') { const g = grip(), all = e.getCoalescedEvents?.() ?? []; off = held.off - dx * g; tilt = clamp(held.tilt + dy * 0.1, -3, 14); for (const c of all.length ? all : [e]) held.path.push([c.timeStamp, held.off - (c.clientX - held.x) * g]); while (held.path.length > 1 && e.timeStamp - held.path[0][0] > 90) held.path.shift(); touched = performance.now(); if (!frame) pose(); } // while the film runs its next frame does it
-  else if (held.way === 'floors' && (!touch || e.timeStamp - held.t > 140)) { const n = house.hit(held.x, e.clientY); if (n) { again = true; point(n); } }
+  else if (held.way === 'floors' && (!touch || e.timeStamp - held.t > 140)) { const n = house.hit(held.x, e.clientY); if (n) point(n); }
 });
 canvas.addEventListener('pointerup', e => {
   if (!e.isPrimary) return; const h = held; held = null; if (!h) return; stage.classList.remove('turning'); const dy = e.clientY - h.y, ms = e.timeStamp - h.t;
-  if (h.way === 'turn') { const [a] = h.path, b = h.path.at(-1), t = a && b ? b[0] - a[0] : 0; if (t > 12 && e.timeStamp - b[0] < 60 && !calm.matches) speed = clamp((b[1] - a[1]) / t * 1000, -420, 420); touched = performance.now(); if (over) point(0); go(); } // it has some weight: let go of it and it runs on a little, and stays where it stops
+  if (h.way === 'turn') { const [a] = h.path, b = h.path.at(-1), t = a && b ? b[0] - a[0] : 0; if (t > 12 && e.timeStamp - b[0] < 60 && !calm.matches) speed = clamp((b[1] - a[1]) / t * 1000, -420, 420); touched = performance.now(); go(); } // it has some weight: let go of it and it runs on a little, and stays where it stops
   else if (!h.way) { if (h.caught) return;
-    if (!h.picking) { if (ms > 500) return; if (p > 5.9 && flatOn(h.n)) { again = true; choose(h.n); seek(END); } else playing(!on); } // a tap on the film stops it and starts it; on the finished tower it goes on to the picker with that floor lit
-    else if (touch ? h.lit : flatOn(h.n)) { if (!touch) point(h.n); enter(); } else { again ||= h.n > 0; point(h.n); }
+    if (!h.picking) { if (ms > 500) return; if (p > 5.9 && flatOn(h.n)) { choose(h.n); seek(END); } else playing(!on); } // a tap on the film stops it and starts it; on the finished tower it goes on to the picker with that floor lit
+    else if (touch && h.lit) enter(); else { point(h.n); if (flatOn(h.n)) enter(); } // near the lit floor is the lit floor
   } else if (h.way === 'floors' && touch && ms < 400 && Math.abs(dy) > 50 && Math.abs(dy) / ms > 0.7) { choose(h.from); scrollBy({ top: clamp(-dy / ms * 500, -innerHeight, innerHeight) }); } // a flick is somebody on the way down the page, not choosing
-  else if (over) point(0);
 });
 canvas.addEventListener('pointercancel', () => { held = null; stage.classList.remove('turning'); go(); }); canvas.addEventListener('pointerleave', e => { clearTimeout(dwell); if (!held && e.pointerType !== 'touch') point(0); }); // a lifted finger also leaves: what it tapped stays named
 addEventListener('keydown', e => { // left and right go round it
@@ -166,23 +170,42 @@ const fetchAll = async id => {
   if (asked.has(id) || navigator.connection?.saveData) return; asked.add(id);
   try { const small = matchMedia('(pointer: coarse)').matches || innerWidth < 700, all = (await (list ||= fetch('assets/arrive/files.json').then(r => r.json())))[id].filter(f => !small || !f.endsWith('/view-far.webp')); await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await fetch(all.shift()).then(r => r.arrayBuffer()); })); } catch { asked.delete(id); /* walk.html fetches for itself */ }
 };
-for (const k of ['pointerover', 'pointerdown']) document.addEventListener(k, e => { const a = linkOf(e); if (!a || !house || calm.matches || (k === 'pointerover' && e.pointerType !== 'mouse')) return; house.room(flatOf(a)); fetchAll(flatOf(a)); });
+for (const k of ['pointerover', 'pointerdown']) document.addEventListener(k, e => { const a = linkOf(e); if (!a || !house || calm.matches || (k === 'pointerover' && e.pointerType !== 'mouse')) return; house.room(flatOf(a)); fetchAll(flatOf(a)); if (k === 'pointerdown' || a.matches('.finder a')) { const q = new URL(a.href).searchParams; open1(q.get('flat'), +q.get('floor')); } });
 
-// ---- walking inside: fly to the window of that flat, then let walk.html carry on from there. Only for a plain click or tap; every other way of following the link stays a link
-document.addEventListener('click', e => { const a = linkOf(e); if (!a || !house || calm.matches || e.button || !e.detail || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); walkIn(a.href); });
+// ---- a floor, then the flat from above, then inside. `at` is where you are and `aim2` where you want to be: 0 the tower, 1 above, 2 inside; it goes there one step at a time. The browser's own Back and Forward are the same three steps
+// walk.html does the last two on a page of its own, laid over this one. Only a plain click, tap or Enter comes this way; every other way of following the link stays a link
+document.addEventListener('click', e => { const a = linkOf(e); if (!a || !house || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); walkIn(a.href); });
 const enter = () => { house.press(); tag.classList.add('press'); walkIn(walkLink(pick.id, pick.floor)); }; // from the tower itself, or Enter
-const walkIn = async href => {
-  if (flying) return; if (calm.matches) { location.href = href; return; } if (p !== LAST + 1) { done(); pose(); } flying = true; speed = 0; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); try { sessionStorage.setItem('stood', JSON.stringify([(off + sway) % 360, tilt])); } catch { /* storage off */ }
-  const to = new URL(href, location.href), q = to.searchParams, id = q.get('flat'), n = +q.get('floor'); fetchAll(setOf(id, n)); q.set('arrive', 1); if (flatOn(n) === id) { pick.floor = n; say(); }
-  if (HTMLScriptElement.supports?.('speculationrules')) { const s = document.createElement('script'); s.type = 'speculationrules'; s.textContent = JSON.stringify({ prerender: [{ urls: [to.href] }] }); document.head.append(s); } // the flat gets ready out of sight while you fly, in a process of its own, so it is there when you are. Other browsers open it at the glass
-  try { await house.fly(id, n); house.sharp(true, 2.5e6); house.draw(); sessionStorage.setItem('arrive', canvas.toDataURL('image/jpeg', 0.9)); } catch (x) { console.warn(x); } // the last frame, for walk.html to show while it loads
-  location.href = to;
+let deck = null, at = 0, aim2 = 0, going = null, before = null;
+const open1 = (id, n) => { // the page over the tower. It stays when you go back, so the same flat comes out at once the next time
+  const set = setOf(id, n); if (deck?.set === set) return deck; deck?.el.remove(); const el = Object.assign(document.createElement('iframe'), { className: 'above', title: `${FLATS[id].name}: the flat from above, and inside`, src: `walk.html?flat=${id}&floor=${n}&above=1` }), me = deck = { el, set, id };
+  me.ready = new Promise((ok, no) => { el.onload = async () => { try { const a = el.contentWindow.above; a.ask = by => { if (by < 0) history.back(); else if (at === 1 && !going) { history.pushState({ ...history.state, above: 2 }, ''); climb(2); } }; await a.ready; ok(me.api = a); } catch (x) { no(x); } }; }); me.ready.catch(() => { if (deck === me) deck = null; el.remove(); }); document.body.append(el); return me;
 };
+const others = v => { for (const x of document.body.children) if (x !== deck?.el && !/^(SCRIPT|NOSCRIPT)$/.test(x.tagName)) x.inert = v; };
+const walkIn = href => {
+  if (flying) return; const q = new URL(href, location.href).searchParams, id = q.get('flat'), n = +q.get('floor'); before = document.activeElement; history.pushState({ above: 1, id, n }, '', `walk.html?flat=${id}&floor=${n}`); climb(1);
+};
+const climb = to => { aim2 = to; return going ||= (async () => { try { while (at !== aim2) await (at < aim2 ? [up1, () => deck.api.enter()][at] : [, down1, () => deck.api.rise().then(same)][at])().then(v => { at = v ?? (at < aim2 ? at + 1 : at - 1); }); } catch (x) { console.warn(x); location.replace(location.href); } finally { going = null; } })(); }; // it cannot open here: the address is that of the walk by now, so that opens as a page of its own
+const up1 = async () => {
+  const { id, n } = history.state; if (p !== LAST + 1) { done(); pose(); } flying = true; speed = 0; cancelAnimationFrame(frame); frame = 0; root.classList.add('flying'); if (flatOn(n) === id) { pick.floor = n; say(); } shown = n;
+  fetchAll(setOf(id, n)); const d = open1(id, n); others(true); d.el.classList.add('on'); if (await house.soar(id, n, d.ready.then(a => { a.to(n); return a; }), calm.matches) === 0) return ground(n); d.el.focus(); d.api.land(); return 1;
+};
+// back at 1 the address follows the floor you went to inside
+const same = () => { const n = deck.api.floor; if (history.state?.above === 1) history.replaceState({ above: 1, id: deck.id, n }, '', `walk.html?flat=${deck.id}&floor=${n}`); };
+const down1 = async () => {
+  const d = deck, n = d.api.floor; await d.api.settle(); if (n !== pick.floor) { pick.floor = n; say(); } await house.soar(d.id, n, d.api, calm.matches, true);
+  return ground(n);
+};
+const ground = n => { // on the page again
+  deck?.el.classList.remove('on'); others(false); flying = false; root.classList.remove('flying'); tag.classList.remove('press'); shown = n; label(); go(); (before?.isConnected ? before : $('.finder [data-walk]')).focus?.({ preventScroll: true }); return 0;
+};
+addEventListener('popstate', () => { const s = history.state?.above || 0; if (s === aim2 || !house) return; if (!s && !at && house.trip) house.trip.quit = true; climb(Math.min(s, at + 1)); });
+addEventListener('resize', () => { if (at && !going) house.size(); });
 // ---- and out again: walk.html leaves its last picture and which flat it was. The camera goes back the way it came and the same floor is lit
 const left = () => { try { const v = JSON.parse(sessionStorage.getItem('leave')); sessionStorage.removeItem('leave'); if (!v || flatOn(v.floor) !== v.id) return null; if (!/^data:image\/jpeg;base64,[\w+/=]+$/.test(v.shot || '')) v.shot = ''; return v; } catch { return null; } };
 const done = () => { time = END; p = aim = 7; leap = null; off += sway; sway = 0; playing(false); }; // the end of the film at once
 const stand = v => { // the page as it was: at the picker, on that floor, seen from the same side
-  pick.floor = v.floor; over = 0; say(); root.style.scrollBehavior = 'auto'; scrollTo(0, 0); root.style.scrollBehavior = ''; free = null; done();
+  pick.floor = v.floor; say(); root.style.scrollBehavior = 'auto'; scrollTo(0, 0); root.style.scrollBehavior = ''; free = null; done();
   try { const [a, b] = JSON.parse(sessionStorage.getItem('stood')).map(Number); if (Number.isFinite(a) && Number.isFinite(b)) { off = a; tilt = clamp(b, -3, 14); } } catch { /* the way it opens */ } // from the side you went in
 };
 const flyOut = async v => {
