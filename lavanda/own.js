@@ -1,7 +1,7 @@
 // «Свой букет»: what can be chosen, how it is counted, written in words and kept in the address. No 3D and no page here, so check.mjs can try it
 import { C } from './data.mjs';
-export const LEAST = 3, MOST = 35, FULL = 6.3, TRIM = 12; // stems; FULL: how much room there is on the largest dome, in squares of a bloom's half width. TRIM: pieces of fruit and decor among them
-// group: which tab it stands in, flowers if nothing is said. as, cut: the shape in flora.js, where it is not called the same. Every kind and colour of the ten ready bouquets is here (the table in HANDOFF.md)
+export const LEAST = 3, MOST = 35, FULL = 6.3; // stems; FULL: how much room there is on the largest dome, in squares of a bloom's half width
+// group: which tab it stands in, flowers if nothing is said. Every kind and colour of the ten ready bouquets is here (the table in HANDOFF.md)
 // words: one, two to four, five and more. he: a masculine word, its colour bends differently. r: half width of the bloom, as KINDS and room() in flora.js have it
 export const FLOWERS = {
   garden: { title: 'Пионовидная роза', words: ['пионовидная роза', 'пионовидные розы', 'пионовидных роз'], r: .455, tones: ['blush', 'ohara', 'pink', 'peach', 'cream', 'white'] },
@@ -16,14 +16,10 @@ export const FLOWERS = {
   eucalyptus: { title: 'Эвкалипт', words: ['ветка эвкалипта', 'ветки эвкалипта', 'веток эвкалипта'], r: .17, group: 'greens', green: true, tones: ['euca'] },
   foliage: { title: 'Зелень', words: ['ветка зелени', 'ветки зелени', 'веток зелени'], r: .17, group: 'greens', green: true, tones: ['leaf'] },
   fir: { title: 'Ель', words: ['еловая ветка', 'еловые ветки', 'еловых веток'], r: .17, group: 'greens', green: true, tones: ['fir'] },
-  mandarin: { title: 'Мандарин', words: ['мандарин', 'мандарина', 'мандаринов'], group: 'decor', r: .335, tones: ['orange'] },
-  slice: { title: 'Половинка мандарина', words: ['половинка мандарина', 'половинки мандарина', 'половинок мандарина'], group: 'decor', as: 'mandarin', cut: 1, r: .335, tones: ['orange'] },
-  cone: { title: 'Шишка', words: ['шишка', 'шишки', 'шишек'], group: 'decor', r: .24, tones: ['bark'] },
-  bauble: { title: 'Ёлочный шар', words: ['шар цвета шампанского', 'шара цвета шампанского', 'шаров цвета шампанского'], group: 'decor', r: .27, tones: ['champagne'] },
 };
 // the small pictures, img/own.webp: twelve in a row, every flower in every colour, then what it can stand in. stills.html takes them in this order
 export const PICS = { list: [], wide: 12 }; for (const [k, f] of Object.entries(FLOWERS)) for (const t of f.tones) PICS.list.push(`${k}.${t}`);
-const TONES = { blush: 'пудров', pink: 'розов', peach: 'персиков', white: 'бел', red: 'красн', lemon: 'жёлт', cream: 'кремов', sky: 'голуб', lime: 'лаймов', rasp: 'малинов', lilac: 'сиренев', wine: 'бордов', ohara: 'нежно-розов', hot: 'ярко-розов', blue: 'васильков', ice: 'бледно-голуб', green: 'зелён', marigold: 'янтарн', mauve: 'лилов' }, OY = /голуб$/; // the greens and the decor have none: their name says it
+const TONES = { blush: 'пудров', pink: 'розов', peach: 'персиков', white: 'бел', red: 'красн', lemon: 'жёлт', cream: 'кремов', sky: 'голуб', lime: 'лаймов', rasp: 'малинов', lilac: 'сиренев', wine: 'бордов', ohara: 'нежно-розов', hot: 'ярко-розов', blue: 'васильков', ice: 'бледно-голуб', green: 'зелён', marigold: 'янтарн', mauve: 'лилов' }, OY = /голуб$/; // the greens have none: their name says it
 export const VESSELS = { // [what gather() calls it, how the shop would say it, its name in the choice]
   basket: ['basket:#C9A66B', 'плетёная корзина', 'Корзина'], white: ['basket:#F3EBE0', 'белая корзина', 'Белая корзина'], bowl: ['bowl', 'стальная чаша', 'Стальная чаша'], pail: ['pail:#F6F5F0', 'белое ведёрко', 'Ведёрко'], wrap: ['wrap:#C79A66', 'обёртка', 'Обёртка'],
   grey: ['basket:#8E8A86', 'серая корзина', 'Серая корзина'], green: ['pail:#C2D84C', 'салатовое ведёрко', 'Салатовое ведёрко'], bag: ['bag:#4A8FD6', 'мягкая сумочка', 'Сумочка'],
@@ -36,17 +32,17 @@ export const RIBBONS = { rose: ['#F3A9CB', 'розовая'], cream: ['#EFE8D2',
   pale: ['#F6C3D3', 'бледно-розовая'], sun: ['#F6B800', 'жёлтая'], orchid: ['#C79BD9', 'сиреневая'], haze: ['#D8C4EC', 'бледно-сиреневая'], sky: ['#A9C3EA', 'голубая'], white: ['#FFFFFF', 'белая'] };
 export const colours = (kind, tone) => C[tone];
 export const toneName = (kind, tone) => TONES[tone] ? TONES[tone] + (FLOWERS[kind].he ? OY.test(TONES[tone]) ? 'ой' : 'ый' : 'ая') : '';
-export const GROUPS = { flowers: 'Цветы', greens: 'Зелень', decor: 'Декор' }, groupOf = kind => FLOWERS[kind].group ?? 'flowers', inGroup = (s, g) => s.stems.filter(f => groupOf(f.kind) === g).length;
+export const GROUPS = { flowers: 'Цветы', greens: 'Зелень' }, groupOf = kind => FLOWERS[kind].group ?? 'flowers', inGroup = (s, g) => s.stems.filter(f => groupOf(f.kind) === g).length;
 // what born() in nest.js needs to know about one stem
 const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus']; // as `builds` in flora.js: neighbours are never the same bloom
-export const stem = f => ({ ...f, kind: FLOWERS[f.kind].as ?? f.kind, variant: FLOWERS[f.kind].cut ?? (THREE_BUILDS.includes(f.kind) ? (f.id ?? 0) % 3 : 0), colours: C[f.tone] });
+export const stem = f => ({ ...f, variant: THREE_BUILDS.includes(f.kind) ? (f.id ?? 0) % 3 : 0, colours: C[f.tone] });
 export const plural = n => n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
 
 export const blank = () => ({ stems: [], vessel: 'basket', ribbon: 'rose' });
 export const count = (s, kind, tone) => s.stems.filter(f => f.kind === kind && (!tone || f.tone === tone)).length;
 export const room = s => s.stems.reduce((n, f) => n + FLOWERS[f.kind].r ** 2, 0);
 // why one more does not go in, or nothing
-export const refuses = (s, kind) => s.stems.length >= MOST ? `${MOST} стеблей, больше рука не удержит. Для букета крупнее позвоните нам.` : groupOf(kind) === 'decor' && inGroup(s, 'decor') >= TRIM ? `Украшений уже ${TRIM}, больше закроют цветы. Уберите одно, и место найдётся.` : room(s) + FLOWERS[kind].r ** 2 > FULL ? 'Букет уже полный. Уберите крупный цветок, и место найдётся.' : '';
+export const refuses = (s, kind) => s.stems.length >= MOST ? `${MOST} стеблей, больше рука не удержит. Для букета крупнее позвоните нам.` : room(s) + FLOWERS[kind].r ** 2 > FULL ? 'Букет уже полный. Уберите крупный цветок, и место найдётся.' : '';
 export const add = (s, kind, tone) => { if (refuses(s, kind)) return false; let id = 1; while (s.stems.some(f => f.id === id)) id++; s.stems.push({ id, kind, tone }); return true; };
 export const drop = (s, kind, tone) => { const i = s.stems.findLastIndex(f => f.kind === kind && f.tone === tone); if (i < 0) return false; s.stems.splice(i, 1); return true; };
 
@@ -63,9 +59,9 @@ export const snap = n => way(...code(n), n);
 const spot = f => { const [a, b] = code(f.n); return SIGNS[f.id] + put(a) + put(b * 2 + (f.pin ? 1 : 0)); };
 // The address: #svoy=garden.blush.3,fir.fir.2/basket/rose, and after each number the places of its stems, after the ribbon how far the dome has grown (s.step), once the 3D has set them. Last the paper, if it is not the usual one
 export const write = s => { const set = s.stems.length && s.stems.every(f => f.n && f.id < 64); return `#svoy=${groups(s).map(([k, t, n]) => [k, t, n, ...set ? [s.stems.filter(f => f.kind === k && f.tone === t).map(spot).join('')] : []].join('.')).join(',')}/${s.vessel}/${s.ribbon}${set ? `/${s.step ?? 0}` : ''}${sheet(s) === usual(s.vessel) ? '' : `/${sheet(s)}`}`; };
-export const read = hash => { // whatever stands there, only what the shop has comes out, and never more than goes in
-  const m = /^#svoy(?:=([\w.,-]*)(?:\/([a-z]+))?(?:\/([a-z]+))?(?:\/(\d\d?))?(?:\/([a-z]+))?)?$/.exec(hash); if (!m) return null; const s = blank(), own = (o, k) => k && Object.hasOwn(o, k), at = [];
+export const read = hash => { // whatever stands there, only what the shop has comes out, and never more than goes in. Until December 26, 2026 there were mandarins, cones and balls: an old link opens without them, and as after taking them out by hand (no step) the others close up
+  const m = /^#svoy(?:=([\w.,-]*)(?:\/([a-z]+))?(?:\/([a-z]+))?(?:\/(\d\d?))?(?:\/([a-z]+))?)?$/.exec(hash); if (!m) return null; const s = blank(), own = (o, k) => k && Object.hasOwn(o, k), at = []; let gone = false;
   if (own(VESSELS, m[2])) s.vessel = m[2]; if (own(RIBBONS, m[3])) s.ribbon = m[3]; if (own(PAPERS, m[5]) && goes(s.vessel, m[5])) s.paper = m[5];
-  for (const g of (m[1] ?? '').split(',')) { const [kind, tone, n, where = ''] = g.split('.'); if (!own(FLOWERS, kind) || !FLOWERS[kind].tones.includes(tone)) continue; for (let i = 0; i < Math.min(MOST, Number(n) || 0); i++) { if (!add(s, kind, tone)) break; at.push(where.slice(i * 5, i * 5 + 5)); } }
-  if (m[4] && at.every(t => t.length === 5) && new Set(at.map(t => t[0])).size === at.length) { s.step = Math.min(20, +m[4]); s.stems.forEach((f, i) => { const t = at[i], low = get(t, 3); f.id = SIGNS.indexOf(t[0]); f.n = way(get(t, 1), low >> 1); f.pin = !!(low & 1); }); } return s;
+  for (const g of (m[1] ?? '').split(',')) { const [kind, tone, n, where = ''] = g.split('.'); if (!own(FLOWERS, kind) || !FLOWERS[kind].tones.includes(tone)) { gone ||= !!g; continue; } for (let i = 0; i < Math.min(MOST, Number(n) || 0); i++) { if (!add(s, kind, tone)) break; at.push(where.slice(i * 5, i * 5 + 5)); } }
+  if (m[4] && at.every(t => t.length === 5) && new Set(at.map(t => t[0])).size === at.length) { if (!gone) s.step = Math.min(20, +m[4]); s.stems.forEach((f, i) => { const t = at[i], low = get(t, 3); f.id = SIGNS.indexOf(t[0]); f.n = way(get(t, 1), low >> 1); f.pin = !!(low & 1); }); } return s;
 };

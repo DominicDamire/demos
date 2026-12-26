@@ -11,13 +11,13 @@ export const C = {
   blush: ['#E9B4B0', '#D0757F'], ohara: ['#EE96AE', '#CF3F70'], peach: ['#F0BE9F', '#DD7F58'], rasp: ['#D0327C', '#9A1553'], hot: ['#D93A86', '#9C0E58'], cream: ['#F3E9D2', '#E2C57E'], white: ['#F8F6EC', '#DDDDA4'],
   lilac: ['#C08AD6', '#8C4FB0'], mauve: ['#B068A6', '#83407F'], lime: ['#C6D096', '#93A85E'], lemon: ['#F6DC40', '#E6B81E'], sky: ['#8FB2E6', '#5B82CC'], blue: ['#4A84D2', '#2E52A6'], ice: ['#CBDCF2', '#94B4E0'],
   marigold: ['#F8AE26', '#EE8A14'], rust: ['#C2521F', '#8E2C0C'], green: ['#A3B96C', '#6F8A44'], pink: ['#E46FA5', '#B83274'], red: ['#C8102E', '#7E0A1C'], wine: ['#A3123F', '#7C0C2E'],
-  euca: ['#66876A', '#3D5F45'], leaf: ['#3E6A2A', '#24471A'], fir: ['#4F8360', '#35592F'], bark: ['#C08F66', '#84583A'], orange: ['#FFA32E', '#FB8A1C'], copper: ['#A65A35', '#A65A35'], champagne: ['#CBB48A', '#CBB48A'],
+  euca: ['#66876A', '#3D5F45'], leaf: ['#3E6A2A', '#24471A'], fir: ['#4F8360', '#35592F'], copper: ['#A65A35', '#A65A35'],
 };
 // The ranges: the shop's own highlight titles in its order. A look is [kind, colour, share]. The acid note is always one kind, a few heads.
 // A price stands only where a caption in REFERENCE.md has a figure for that very type (section 3 and "Also sold"); it belongs to the name next to it, not to the range. «от» only where the caption says so
 export const RANGES = [
-  { title: 'Новогодний вайб', name: 'Еловая композиция', still: 7310, line: 'Еловые ветки, белые ранункулюсы, садовые розы, шишки и шары цвета шампанского.', looks: [
-    { full: .62, mix: [['ranunculus', 'white', 4], ['garden', 'white', 3], ['cone', 'bark', 6], ['bauble', 'champagne', 5]], green: [['fir', 'fir', 34]], acid: ['ranunculus', 'wine'], in: ['bowl'], ribbon: ['#A3123A', '#EFE8D2'] }] },
+  { title: 'Новогодний вайб', name: 'Еловая композиция', still: 7310, line: 'Еловые ветки, белые и бордовые ранункулюсы, садовые розы.', looks: [
+    { full: .62, mix: [['ranunculus', 'white', 8], ['garden', 'white', 3], ['garden', 'cream', 2]], green: [['fir', 'fir', 32]], acid: ['ranunculus', 'wine'], in: ['bowl'], ribbon: ['#A3123A', '#EFE8D2'] }] },
   { title: 'STICH 💙', name: 'Цветы в сумочке', price: `от ${rub(2650)}`, still: 2471, line: 'Хризантемы, гортензия и ранункулюсы в мягкой сумочке.', looks: [
     { mix: [['hydrangea', 'blue', 3], ['mum', 'lemon', 3], ['carnation', 'white', 5], ['ranunculus', 'ice', 4], ['mum', 'white', 3]], green: [['eucalyptus', 'euca', 6]], acid: ['mum', 'lemon'], in: ['bag:#4A8FD6'], ribbon: ['#A9C3EA', '#FFFFFF'] }] },
   { title: 'ВЫГОДНЫЕ/ПЫШНЫЕ', name: 'Корзина хризантем', price: rub(5500), still: 5132, line: 'Хризантемы малиновые, сиреневые, белые и зелёные.', looks: [
@@ -29,8 +29,8 @@ export const RANGES = [
     { mix: [['rose', 'hot', 7], ['garden', 'ohara', 6], ['spray', 'mauve', 6], ['ranunculus', 'blush', 5]], green: [['eucalyptus', 'euca', 9]], acid: ['carnation', 'lime'], in: ['bowl'], ribbon: ['#FFFFFF', '#E9A0C8'] }] },
   { title: 'ДЛЯ ДОМА', name: 'Букет в белом ведёрке', price: rub(3700), still: 1094, line: 'Яркие ранункулюсы, кремовые розы и зелёная гортензия.', looks: [
     { mix: [['ranunculus', 'marigold', 9], ['garden', 'cream', 5], ['hydrangea', 'ice', 2], ['ranunculus', 'lemon', 3]], green: [['foliage', 'leaf', 7]], acid: ['hydrangea', 'lime'], in: ['pail:#F6F5F0'], ribbon: ['#F6B800'] }] },
-  { title: 'ДОФАМИН🩷', name: 'Цветы и фрукты в корзине', still: 3025, line: 'Гвоздики, розы и мандарины. Ярко и вкусно.', looks: [
-    { mix: [['carnation', 'hot', 6], ['rose', 'hot', 4], ['carnation', 'lilac', 5], ['spray', 'lilac', 4], ['mandarin', 'orange', 7]], green: [['foliage', 'leaf', 7]], acid: ['carnation', 'lime'], in: ['basket:#C49A62'], ribbon: ['#C79BD9', '#FFFFFF'] }] },
+  { title: 'ДОФАМИН🩷', name: 'Яркие цветы в корзине', still: 3025, line: 'Гвоздики, розы и оранжевые ранункулюсы. Ярко и радостно.', looks: [
+    { mix: [['carnation', 'hot', 6], ['rose', 'hot', 4], ['ranunculus', 'marigold', 7], ['carnation', 'lilac', 5], ['spray', 'lilac', 4]], green: [['foliage', 'leaf', 7]], acid: ['carnation', 'lime'], in: ['basket:#C49A62'], ribbon: ['#C79BD9', '#FFFFFF'] }] },
   { title: 'СОБРАН В САДУ', name: 'Садовая композиция', still: 6286, line: 'Голубой дельфиниум, хризантемы, гвоздики и гортензия.', looks: [
     { mix: [['delphinium', 'sky', 7], ['delphinium', 'ice', 4], ['hydrangea', 'green', 3], ['mum', 'marigold', 4], ['carnation', 'white', 4]], green: [['eucalyptus', 'euca', 10], ['foliage', 'leaf', 4]], acid: ['carnation', 'lime'], in: ['basket:#8E8A86'], ribbon: ['#D8C4EC', '#FFFFFF'] },
     { mix: [['delphinium', 'lilac', 6], ['delphinium', 'ice', 4], ['garden', 'peach', 5], ['ranunculus', 'cream', 6], ['hydrangea', 'green', 2]], green: [['eucalyptus', 'euca', 10]], acid: ['mum', 'lemon'], in: ['basket:#8E8A86', 'pail:#F6F5F0'], ribbon: ['#D8C4EC', '#FFFFFF'] }] },

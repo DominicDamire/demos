@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), root = document.documentElement, range
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), mouse = matchMedia('(hover: hover) and (pointer: fine)'), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2, SPIN = TAU * TURN.fps / TURN.frames, ASPECT = TURN.cell[0] / TURN.cell[1], FOOT = .92, FACE = 1800, N = RANGES.length;
 const items = [...wall.querySelectorAll('button')].map((el, i) => ({ el, i, seed: +el.dataset.seed, video: null, at: 0, stamp: 0, fresh: false, born: 0 })); // at: where its film is, and when (stamp) that frame was on
 let pos = TURN.first, goal = pos, speed = 0, held = false, still = 0, out = 0; // pos: which bouquet is in the middle, counted on without end. goal: where it goes. still: since when it stands. out: 0 the row, 1 one brought forward
-let cur = -1, seed = 0, stopped = false, seen = true, frame = 0, then = 0, dirty = true, S = { x: 0, y: 0, w: 1, W: 1, H: 1 }; // cur: brought forward, or -1. S: the place in the middle
+let cur = -1, seed = 0, seen = true, frame = 0, then = 0, dirty = true, S = { x: 0, y: 0, w: 1, W: 1, H: 1 }; // cur: brought forward, or -1. S: the place in the middle
 const open = () => cur >= 0, wrap = i => ((i % N) + N) % N, away = i => { const d = wrap(i - pos + N / 2) - N / 2; return d; }, centre = () => wrap(Math.round(pos)), moving = () => held || Math.abs(goal - pos) > .002;
 
 // ---- the row, drawn by one small canvas: ten pictures, one texture each. No WebGL: the same from the still pictures
@@ -74,7 +74,7 @@ const live = (now, dt) => { // true: something still moves
       if (L.show === null && !L.touched && out === 1 && L.a > .99 && !L.slide && !calm.matches && now > L.face - FACE + 700) { let had; try { had = sessionStorage.getItem(SEEN); sessionStorage.setItem(SEEN, 1); } catch {} L.show = had ? 0 : now; }
       if (L.show) act(now);
       if (L.goal && !L.held && L.a > .97) { const k = ease(5), [a, t] = L.goal, d = a === null ? 0 : round(a - L.yaw); L.yaw += d * k; L.up += (t - L.up) * k; if (Math.abs(d) + Math.abs(t - L.up) < .004) { L.yaw += d * (1 - k); L.up = t; L.goal = null; } }
-      else if (!L.held) { if (L.touched) { L.yaw += L.v * dt; L.v = Math.abs(L.v) < .004 ? 0 : L.v * (1 - ease(2.5)); } else if (now < L.face || calm.matches || stopped) L.yaw -= round(L.yaw) * ease(7); else { L.v += (SPIN - L.v) * ease(1.6); L.yaw += L.v * dt; } }
+      else if (!L.held) { if (L.touched) { L.yaw += L.v * dt; L.v = Math.abs(L.v) < .004 ? 0 : L.v * (1 - ease(2.5)); } else if (now < L.face || calm.matches) L.yaw -= round(L.yaw) * ease(7); else { L.v += (SPIN - L.v) * ease(1.6); L.yaw += L.v * dt; } }
     }
   }
   // drawn as fine as it will stand, and less so where that is too slow
@@ -131,9 +131,12 @@ addEventListener('pointerup', loose); addEventListener('pointercancel', loose); 
 // «Собрать другой»: one that has not been seen yet, worked out ahead
 let spare = 0; const next = () => { again.inert = true; spare = another(spare || items[0].seed); L.b.prepare(spare, false).then(() => { again.inert = !L.b.has(spare); }); }; again.addEventListener('click', () => { const s = spare; show(s % 10, s, 1); next(); });
 
-// ---- films: the middle one first, then the garden behind it, then its neighbours, then the others one by one. Fetched whole, so the loop has no gap and any server will do
-const run = () => { const on = seen && !L.own && !document.hidden && !stopped && !calm.matches; if (film.src) on ? film.play().catch(() => {}) : film.pause(); films(); if (seen && !document.hidden) ask(); };
-const films = () => { const on = seen && !L.own && !document.hidden && !stopped && !calm.matches; for (const t of items) if (t.video) { const d = Math.min(Math.abs(away(t.i)), Math.abs(wrap(t.i - goal + N / 2) - N / 2)); if (on && d < 1.9 && (!open() || t.i === cur)) { if (t.video.paused) t.video.play().catch(() => {}); } else if (!t.video.paused) t.video.pause(); } }; // only what is in view runs
+// ---- films: the middle one first, then its neighbours, then the garden behind them, then the others one by one. Fetched whole, so the loop has no gap and any server will do
+const run = () => { garden(); films(); if (seen && !document.hidden) ask(); };
+// the garden can be skipped: it fades to one sharp picture (the film's own first frame) and stands still, so nothing of it is decoded. The choice holds for the visit; without one, whoever asked for less motion or less data begins with the picture and is sent no film
+const KEPT = 'lavanda-film', clip = $('.clip'); let wanted = !calm.matches && !navigator.connection?.saveData; try { const had = sessionStorage.getItem(KEPT); if (had) wanted = had === 'on'; } catch {}
+const garden = () => { clip.textContent = wanted ? 'Пропустить' : 'Смотреть фильм'; wanted ? clip.setAttribute('aria-label', 'Пропустить фильм') : clip.removeAttribute('aria-label'); const here = wanted && !!film.src; film.classList.toggle('on', here); here && seen && !L.own && !document.hidden ? film.play().catch(() => {}) : film.pause(); };
+const films = () => { const on = seen && !L.own && !document.hidden && !calm.matches; for (const t of items) if (t.video) { const d = Math.min(Math.abs(away(t.i)), Math.abs(wrap(t.i - goal + N / 2) - N / 2)); if (on && d < 1.9 && (!open() || t.i === cur)) { if (t.video.paused) t.video.play().catch(() => {}); } else if (!t.video.paused) t.video.pause(); } }; // only what is in view runs
 const plays = async (type, w, h) => { try { const r = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: type, width: w, height: h, bitrate: 1.5e6, framerate: 30 } }); return r.supported && (r.powerEfficient || w < 1500); } catch { return false; } };
 // a file, whole, and how much of it has come so far
 const bytes = async (url, got) => { const r = await fetch(url); if (!r.ok) throw new Error(url); if (!r.body?.getReader) return r.blob(); const all = +r.headers.get('content-length') || 0, from = r.body.getReader(), had = []; let n = 0; for (;;) { const { done, value } = await from.read(); if (done) break; had.push(value); got(n += value.length, all); } return new Blob(had, { type: r.headers.get('content-type') ?? '' }); };
@@ -146,7 +149,7 @@ const row0 = async () => { const e = items[TURN.first].el; shelf.scrollLeft = e.
 const after = () => rush && three; // somebody has asked for the 3D: the films let it pass
 const later = async () => { await after(); for (const t of beside.slice(5)) await picture(t); if (!navigator.connection?.saveData) for (const t of beside.slice(3)) await reel(t); };
 const both = async () => { for (const t of beside.slice(1, 3)) { await after(); await reel(t); } };
-const make = async () => { if (calm.matches || root.classList.contains('still')) return; await after(); const tall = innerWidth / innerHeight < 13 / 12; await load(film, tall ? 'film-tall' : 'film', tall ? 360 : 640, tall ? 640 : 400); film.classList.add('on'); run(); };
+let made = null; const make = () => wanted && !root.classList.contains('still') ? made ??= (async () => { await after(); const tall = innerWidth / innerHeight < 13 / 12; await load(film, tall ? 'film-tall' : 'film', tall ? 540 : 1280, tall ? 960 : 800); run(); })().catch(e => { console.warn(e); made = null; wanted = false; run(); }) : null; // it did not come: the picture stays and the button offers it again
 // ---- the live 3D: fetched after the first films, on phones too, or at once when it is asked for (now). --p is what is really here: the files, then the steps of the setting up. Set up in the spare moments of the page, so nothing stands still for it
 const parts = JSON.parse(canvas.dataset.parts), have = { files: 0, set: 0 }, tellP = () => root.style.setProperty('--p', (have.files * .6 + have.set * .4).toFixed(3));
 const bring = async () => { const all = parts.reduce((n, p) => n + p[1], 0); let n = 0; await Promise.all(parts.map(async ([f, size]) => { let had = 0; const to = k => { k = Math.min(k, size); n += k - had; had = k; have.files = n / all; tellP(); }; try { await bytes(f, to); } catch { /* whoever needs it asks again */ } to(size); })); };
@@ -163,7 +166,7 @@ let got; const three = new Promise(r => { got = r; }); const build = async (hash
 document.querySelectorAll('[data-own]').forEach(q => q.addEventListener('click', () => build())); for (const q of document.querySelectorAll('[data-own], .closer')) for (const e of ['pointerenter', 'focus']) q.addEventListener(e, () => start(), { once: true }); // a hand near the button: begin
 const called = () => { if (location.hash.startsWith('#svoy') && !L.own) build(location.hash); }; addEventListener('hashchange', called);
 
-$('.pause').addEventListener('click', e => { stopped = !stopped; const b = e.currentTarget, t = stopped ? 'Продолжить движение' : 'Остановить движение'; b.classList.toggle('stopped', stopped); b.setAttribute('aria-label', t); b.title = t; run(); });
-new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { rootMargin: '-15% 0px 0px' }).observe(range); document.addEventListener('visibilitychange', run); calm.addEventListener('change', run); new ResizeObserver(measure).observe(range); addEventListener('resize', measure); addEventListener('scroll', () => top.classList.toggle('ground', range.getBoundingClientRect().bottom < innerHeight * .5), { passive: true });
+clip.addEventListener('click', () => { wanted = !wanted; try { sessionStorage.setItem(KEPT, wanted ? 'on' : 'off'); } catch {} if (wanted) { film.currentTime = 0; make(); } run(); }); garden();
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { rootMargin: '-15% 0px 0px' }).observe(range); document.addEventListener('visibilitychange', run); calm.addEventListener('change', () => { if (calm.matches) wanted = false; run(); }); new ResizeObserver(measure).observe(range); addEventListener('resize', measure); addEventListener('scroll', () => top.classList.toggle('ground', range.getBoundingClientRect().bottom < innerHeight * .5), { passive: true });
 const asked = Number(new URLSearchParams(location.search).get('b')); if (Number.isInteger(asked) && asked >= 1000 && asked <= 9999) { measure(); show(asked % 10, asked); } called();
-row0().catch(e => console.warn(e)).then(make).catch(e => console.warn(e)).then(() => { if (!navigator.connection?.saveData) start(); return both(); }).catch(e => console.warn(e)).then(later).catch(e => console.warn(e))
+row0().catch(e => console.warn(e)).then(() => { if (!navigator.connection?.saveData) start(); return both(); }).catch(e => console.warn(e)).then(make).then(later).catch(e => console.warn(e))
