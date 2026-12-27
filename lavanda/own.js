@@ -10,6 +10,7 @@ export const FLOWERS = {
   hydrangea: { title: 'Гортензия', words: ['гортензия', 'гортензии', 'гортензий'], r: .7, tones: ['sky', 'blue', 'ice', 'blush', 'lime', 'green', 'white'] },
   ranunculus: { title: 'Ранункулюс', words: ['ранункулюс', 'ранункулюса', 'ранункулюсов'], he: true, r: .342, tones: ['peach', 'marigold', 'lemon', 'rasp', 'wine', 'mauve', 'ice', 'white', 'blush', 'cream'] },
   mum: { title: 'Хризантема', words: ['хризантема', 'хризантемы', 'хризантем'], r: .441, tones: ['white', 'lilac', 'pink', 'marigold', 'lemon', 'lime', 'cream', 'peach', 'ohara'] },
+  pom: { title: 'Хризантема помпон', words: ['шаровидная хризантема', 'шаровидные хризантемы', 'шаровидных хризантем'], r: .441, tones: ['white', 'lilac', 'pink', 'marigold', 'lemon', 'lime', 'cream', 'peach', 'ohara'] },
   carnation: { title: 'Гвоздика', words: ['гвоздика', 'гвоздики', 'гвоздик'], r: .371, tones: ['blush', 'ohara', 'hot', 'wine', 'lilac', 'lime', 'green', 'white', 'cream'] },
   tulip: { title: 'Тюльпан', words: ['тюльпан', 'тюльпана', 'тюльпанов'], he: true, r: .22, tones: ['white', 'blush', 'pink', 'lilac', 'lemon', 'rasp', 'lime'] },
   delphinium: { title: 'Дельфиниум', words: ['дельфиниум', 'дельфиниума', 'дельфиниумов'], he: true, r: .23, tones: ['sky', 'ice', 'lilac', 'white'] },
@@ -34,7 +35,7 @@ export const colours = (kind, tone) => C[tone];
 export const toneName = (kind, tone) => TONES[tone] ? TONES[tone] + (FLOWERS[kind].he ? OY.test(TONES[tone]) ? 'ой' : 'ый' : 'ая') : '';
 export const GROUPS = { flowers: 'Цветы', greens: 'Зелень' }, groupOf = kind => FLOWERS[kind].group ?? 'flowers', inGroup = (s, g) => s.stems.filter(f => groupOf(f.kind) === g).length;
 // what born() in nest.js needs to know about one stem
-const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus']; // as `builds` in flora.js: neighbours are never the same bloom
+const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus', 'tulip']; // as `builds` in flora.js: neighbours are never the same bloom
 export const stem = f => ({ ...f, variant: THREE_BUILDS.includes(f.kind) ? (f.id ?? 0) % 3 : 0, colours: C[f.tone] });
 export const plural = n => n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
 

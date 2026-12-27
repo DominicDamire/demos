@@ -1,6 +1,6 @@
 // Paper: the sheets a bouquet lies on in its vessel, and the ones it is wrapped in. Only shapes here, no picture, so check.mjs can measure them
 import * as THREE from './vendor/three.module.min.js';
-import { points, room, rng, clamp, mix, smooth } from './flora.js';
+import { points, outline, room, rng, clamp, mix, smooth } from './flora.js';
 const { sin, cos, PI, abs, sqrt, max, min, floor, ceil, hypot, atan2 } = Math, UP = new THREE.Vector3(0, 1, 0), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // n: how many sheets. thick: of the edge. stiff: 0 soft tissue, squeezed in a hand, 1 a sheet that only folds. rise: how far the collar stands up. tall: how far the wrapping goes up
 // look: what flesh('SHEET') in flora.js takes; skin: how deep the creases are, light through the sheet, light in its own shade, how much of the scan of kraft
@@ -33,9 +33,14 @@ export function sill(parts, from) {
 export function lid(heads, greens = [], wrap, stems) {
   const C = field(9), put = wrap ? (F, x, y, z, s) => { const r = hypot(x, z); if (r > .7 * (y - .1) && r > wrap.userData.skin(atan2(x, z), y, 0) - .03) drop(F, x, y, z, s); } : drop, M = new THREE.Matrix4(), q = new THREE.Quaternion(), p = V(), d = V();
   for (const f of heads) for (const [h, r0] of room(f.kind, f.variant ?? 0)) { d.copy(f.pos).addScaledVector(f.dir, f.size * h); const r = f.size * r0 * 1.12, R = hypot(d.x, d.z), n = ceil(r / .035); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const x = i / n * r, z = j / n * r, k = r * r - x * x - z * z; if (k >= 0 && R + r > .4) put(C, d.x + x, d.y - sqrt(k), d.z + z, -1); } }
-  for (const f of greens) { q.setFromUnitVectors(UP, f.dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, f.roll ?? 0)); M.compose(f.pos, q, (f.wide?.clone() ?? V(1, 1, 1)).multiplyScalar(f.size)); for (const w of points(f.kind, f.variant ?? 0, 900)) { p.set(...w).applyMatrix4(M); put(C, p.x, p.y, p.z, -1); } }
+  for (const f of greens) { q.setFromUnitVectors(UP, f.dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, f.roll ?? 0)); M.compose(f.pos, q, (f.wide?.clone() ?? V(1, 1, 1)).multiplyScalar(f.size)); for (const w of f.kind === 'foliage' ? outline(f.kind, f.variant ?? 0) : points(f.kind, f.variant ?? 0, 900)) { p.set(...w).applyMatrix4(M); put(C, p.x, p.y, p.z, -1); } }
   if (wrap) return drape(C, -1, 4, 4, 2); drape(C, -1, 1.1, 1.1, 1.1); if (!stems) return C;
   const S = field(9); for (const s of stems) drop(S, s.x, s.y - .04, s.z, -1); drape(S, -1, 4, 4, 2); return C.map((y, q) => min(y, S[q])); // a stem is thin: the paper gives way right under it and nowhere else
+}
+// A sprig that would still hang through the laid paper outside the wall (the paper could not go lower: the rim is there) is lifted till it lies on it. G: the top of the paper, as lay() gives it; rim: from where out it counts
+export function lift(G, greens, rim, deep = 1) {
+  const q = new THREE.Quaternion(), r = new THREE.Quaternion(), M = new THREE.Matrix4(), p = V(), ax = V(), under = f => { q.setFromUnitVectors(UP, f.dir).multiply(r.setFromAxisAngle(UP, f.roll ?? 0)); M.compose(f.pos, q, (f.wide?.clone() ?? V(1, 1, 1)).multiplyScalar(f.size)); for (const w of outline('foliage', f.variant ?? 0)) { p.set(...w).applyMatrix4(M); if (hypot(p.x, p.z / deep) > rim && p.y < get(G, p.x, p.z) + .012) return true; } return false; };
+  for (const f of greens) if (f.kind === 'foliage') for (let i = 0; i < 14 && f.dir.y < .97 && under(f); i++) f.dir.applyAxisAngle(ax.crossVectors(f.dir, UP).normalize(), .07).normalize();
 }
 // A sheet laid between the two. If there is no room, the wall wins: turn is how the sheet is turned in the bouquet, i of n which one it is from below. The next one lies on it: what comes back is its floor
 const sag = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };

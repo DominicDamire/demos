@@ -2,7 +2,7 @@
 import { stemAt, bendOf } from './bouquet.js';
 import { Vector3, Quaternion } from './vendor/three.module.min.js';
 import { cone, slope } from './paper.js';
-import { KINDS, points, room, rng, clamp, mix } from './flora.js';
+import { KINDS, points, outline, room, rng, clamp, mix } from './flora.js';
 import { snap } from './own.js';
 const { sin, cos, PI, sqrt, max, min } = Math, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), GOLD = PI * (3 - sqrt(5)), at = (i, n, a0, a1, t = 0) => { const c = mix(a0, a1, (i + .5) / n), s = sqrt(1 - c * c), a = i * GOLD + t; return V(cos(a) * s, c, sin(a) * s); };
 export const LOW = { head: .16, ball: .42, green: -.08, delphinium: .5, tulip: .3 };
@@ -79,7 +79,7 @@ export function scales(heads, { dome, flat, y0, deep = 1, rim = dome * .72, hide
   for (let i = 0; i < 170 && at2.length < 18; i++) { const n = at(i, 170, .97, .05, 2.2), tip = V(n.x * dome, y0 + n.y * dome * flat, n.z * dome * deep); let gap = 9; for (const b of B) gap = min(gap, tip.distanceTo(b.c) - b.r); if (gap < .1 || at2.some(o => o.tip.distanceTo(tip) < .3)) continue; const k = clamp(.34 + gap * .6, .36, .6); at2.push({ tip, pos: q.copy(tip).addScaledVector(n, -k * 1.02).clone(), dir: n, k, roll: i }); }
   const R = rng(5); hedge.forEach(([y, r, much], i) => { const n = Math.round((6 + r * 14) / deep); for (let j = 0; j < n; j++) { const a = (j + i / 2 + .5 * (R() - .5)) / n * 2 * PI, side = (R() - .5) * .7, out = (stems ? .95 : .45) + .3 * i + .25 * R(), l = { pos: V(sin(a) * r, y - .1 * R(), cos(a) * r * deep), dir: V(sin(a) * out + cos(a) * side, .8, cos(a) * out - sin(a) * side).normalize(), k: (.62 - .1 * i + .1 * R()) * much, roll: a + (R() - .5) * 1.2, least: .19 }; at2.push(l); if (stems) { q.copy(l.pos).addScaledVector(l.dir, -.5 * l.k); l.foot = stems.reduce((m, s) => s.distanceToSquared(q) < m.distanceToSquared(q) ? s : m); l.pos.copy(l.foot).addScaledVector(l.dir, .5 * l.k); } } });
   // none of them comes out through a petal or the tissue: it is smaller, or not there
-  const q1 = new Quaternion(), q2 = new Quaternion(), p = V(), dots = points('foliage', 0, 60);
+  const q1 = new Quaternion(), q2 = new Quaternion(), p = V(), dots = outline('foliage', 0);
   const clear = l => { q1.setFromUnitVectors(up, l.dir).multiply(q2.setFromAxisAngle(up, l.roll)); for (const d of dots) { p.set(...d).multiplyScalar(l.k * 1.04).applyQuaternion(q1).add(l.pos); if (Math.hypot(p.x, p.z / deep) > room(p.y) || hides(p)) return false; for (const b of B) if (p.distanceToSquared(b.c) < b.r * b.r * .74) return false; } return true; };
   return out.concat(at2).filter(l => { while (!clear(l)) { if ((l.k *= .88) < (l.least ?? .27)) return false; if (l.foot) { l.pos.copy(l.foot).addScaledVector(l.dir, .5 * l.k); continue; } l.pos.x *= .95; l.pos.z *= .95; l.pos.y -= .025; } return true; });
 }

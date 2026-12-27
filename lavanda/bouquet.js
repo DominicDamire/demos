@@ -1,10 +1,11 @@
 // One bouquet in 3D, and how it is gathered. making(p) has no memory: the same p gives the same picture, forwards and backwards.
+import { LITE } from './flora.js'; // phones: the worker must build the same lighter flowers as the page
 import * as THREE from './vendor/three.module.min.js';
 import { adopt, known, crease, WHITE, SHOP as WINDOW, HEADS, MANY, scan, scanned, KINDS, flower, flesh, room, points, stalk, bent, swell, bakedKind, bloom, sheetOf, STEM, HANG, FALL, KEY, BACK, rng, clamp, mix, smooth } from './flora.js';
 import { gather, FIRST, READY, SHOP } from './data.mjs';
 import { setting, around } from './setting.js';
 import { nest, born, scales, stemsOf, carry, tagAt } from './nest.js';
-import { SHEETS, usual, sheets, sill, lid, lay, hug } from './paper.js';
+import { SHEETS, usual, sheets, sill, lid, lay, lift, hug } from './paper.js';
 import { Garden, GROUND, picked, lain, bare, stroll, wayAt, turnAt, inTrug, plan as picks, choose } from './garden.js';
 
 const WAYS = ['position', 'normal', 'aP'], { sin, cos, PI, abs, sqrt, max, min, floor } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), GOLD = PI * (3 - sqrt(5));
@@ -342,7 +343,7 @@ export class Bouquet {
     return this.#shapes(names);
   }
   #shapes(names) {
-    const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module' }); return Promise.all([...new Set(names)].filter(n => !known(n)).map(n => new Promise(ok => { const end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); }, got = ({ data }) => { if (data.name !== n) return; if (!known(n)) adopt(data); end(); }; w.addEventListener('message', got); w.addEventListener('error', end); w.postMessage(n); })));
+    const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module', name: LITE ? 'lite' : '' }); return Promise.all([...new Set(names)].filter(n => !known(n)).map(n => new Promise(ok => { const end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); }, got = ({ data }) => { if (data.name !== n) return; if (!known(n)) adopt(data); end(); }; w.addEventListener('message', got); w.addEventListener('error', end); w.postMessage(n); })));
   }
   // How large a bouquet stands in its frame (9 wide, 10 high): all of it, however it is turned, and the stand always on the same line
   #frame(list) { let r = STAND.r, top = 0; for (const [x, y, z, k] of this.#mass(6, list)) { r = max(r, Math.hypot(x, z) + k * .8); top = max(top, y + k); } this.tall = max((top + STAND.h) * 1.12, r * 2 / .97 / WIDE); }
@@ -410,7 +411,7 @@ export class Bouquet {
     if (this.plans.has(seed)) return; const keep = plan => { const A = unpack(seed, plan); A.list.forEach((f, i) => { const n = KINDS[f.kind].builds; if (n) f.variant = i % n; }); this.plans.set(seed, A); }; // planned with two builds, shown with all: they take the same room
     if (READY.includes(seed)) try { const r = await fetch(new URL(`plans/${seed}.json`, import.meta.url)); if (r.ok) { keep(await r.json()); return; } } catch { /* the worker does it */ }
     return new Promise(ok => {
-      const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module' }), end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); };
+      const w = this.worker ??= new Worker(new URL('./plan.js', import.meta.url), { type: 'module', name: LITE ? 'lite' : '' }), end = () => { w.removeEventListener('message', got); w.removeEventListener('error', end); ok(); };
       const got = ({ data }) => { if (data.seed !== seed) return; keep(data.plan); end(); };
       w.addEventListener('message', got); w.addEventListener('error', end); w.postMessage(seed);
     }).catch(() => {});
@@ -490,13 +491,17 @@ export class Bouquet {
     const r = STAND.r * max(.84, this.mine.k), S = max(this.tall, r * 1.9 / this.shape), c = this.#eye(up, .17, S, r, this.shape, room); this.piece.rotation.y = yaw; this.gl.shadowMap.needsUpdate = true; this.gl.render(this.scene, c); return S;
   }
   // The sheets between what is under them and what lies on them, one upon the other
-  #lie(K, v, heads, greens, open = 1, stems) { const list = K.parts.paper; if (!list.length) return; if (v.tie) { list[0].geometry.userData.form.open = open; const C = lid(heads, greens, list[0].geometry); return list.reduceRight((o, { geometry: g }) => (hug(g, C, open, o), g), null); } const C = lid(heads, greens, null, stems); let F = K.sill; list.forEach((m, i) => { F = lay(m.geometry, v.deep ? 0 : i * .5, F, C, i, list.length); }); }
+  #lie(K, v, heads, greens, open = 1, stems) { const list = K.parts.paper; if (!list.length) return; if (v.tie) { list[0].geometry.userData.form.open = open; const C = lid(heads, greens, list[0].geometry); return list.reduceRight((o, { geometry: g }) => (hug(g, C, open, o), g), null); } const C = lid(heads, greens, null, stems); let F = K.sill; list.forEach((m, i) => { F = lay(m.geometry, v.deep ? 0 : i * .5, F, C, i, list.length); }); lift(F, greens, v.rim * .9, v.deep ? .72 : 1); }
   #fill(A) { // between the heads there are leaves, not stems
     const M = T.M; A.list.filter(f => !f.green && f.kind !== 'bauble').slice(0, 48).forEach((f, i, all) => { const [h, r] = room(f.kind, f.variant)[0]; HEADS.value[i].set(f.pos.x + f.dir.x * h * f.size, f.pos.y + f.dir.y * h * f.size, f.pos.z + f.dir.z * h * f.size, r * f.size); MANY.value = all.length; }); leavesOf(A).forEach((l, i) => { M.compose(l.pos, T.q.setFromUnitVectors(UP, l.dir).multiply(T.qa.setFromAxisAngle(UP, l.roll)), T.one.setScalar(l.size)); this.low.setMatrixAt(i, M); this.low.count = i + 1; }); this.low.visible = true; this.low.instanceMatrix.needsUpdate = true;
   }
   matOf(kind) { const K = KINDS[kind]; return K.green ? this.mat.green : K.metal ? this.mat.metal : K.shine ? this.mat.shine : this.mat[kind] ??= flesh('PETAL', { core: this.core, ...K }); }
   #skin(kind, variant) { const baked = this.alone && sheetOf(kind, variant); return baked ? baked.mat ??= flesh('PETAL', { core: this.core, ...KINDS[kind], baked }) : this.matOf(kind); }
-  #bed(kind, variant) { const g = flower(kind, variant); let m = this.beds.get(g); if (!m) { m = bed(g, this.#skin(kind, variant), BED); m.visible = false; this.beds.set(g, m); this.hand.add(m); } return m; }
+  #bed(kind, variant) { const g = flower(kind, variant); let m = this.beds.get(g); if (!m) { m = bed(g, this.#skin(kind, variant), BED); m.visible = false; this.beds.set(g, m); this.hand.add(m);
+    if (kind === 'ranunculus' /* on phones too: without it 1.5 ms slower than its baked one was */ || !LITE && (kind === 'mum' || kind === 'pom' || kind === 'tulip')) { // their many petals lie over each other and each was painted in full: 0.7 ms of 2.5 in a bouquet of nine. So the depth is drawn first, a hair further away, and only the petal in front gets painted
+      const mat = m.material.clone(); mat.uniforms = m.material.uniforms; mat.defines = { ...m.material.defines, FIRST: 1 }; mat.colorWrite = false; mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 2;
+      const p = new THREE.InstancedMesh(g, mat, BED); p.instanceMatrix = m.instanceMatrix; p.instanceColor = m.instanceColor; p.frustumCulled = false; p.renderOrder = -1; p.onBeforeRender = () => { p.count = m.count; }; m.add(p);
+    } } return m; }
   #kit(spec, A) { // vessel, tissue and ribbons that belong together
     const key = [spec.container, spec.tint, spec.small].join(), had = this.kits.get(key); if (had) return had; for (const _ of this.#slices(spec, A)); return this.kits.get(key);
   }

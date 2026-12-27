@@ -70,19 +70,20 @@ class Build {
 const bez = (p, t) => { const s = 1 - t, a = s * s * s, b = 3 * s * s * t, c = 3 * s * t * t, d = t * t * t; return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]]; };
 
 // One petal. path: four points (distance from the axis, height) of its middle line. wide: half width at v. round: how much of the top is an arc with full shoulders (0 straight, 1 all of it). notch, point: a dip or a tip in the middle.
-// lip: the rim folds back, so a petal has an edge and not a cut; roll: the whole top leans back in a soft arc. Both die away towards the sides: a side that turned outward would stand up as a spike.
+// arc: how full the shoulders of that arc are (2 is a half circle), edge: how far down the sides it comes (1: to the foot, no corner left). lip: the rim folds back, so a petal has an edge and not a cut; roll: the whole top leans back in a soft arc. Both die away towards the sides: a side that turned outward would stand up as a spike.
 // hug: radius it is bent around (default: the axis, so it wraps the flower; snug below 1 tucks the sides under the neighbours).
 // wave: [size, how many, start], a ruffle that dies away towards the foot. spiral: one edge lies under the next petal. skew: one shoulder stands higher. saw: teeth, each a little different
 function petal(b, o) {
-  const { th, path, wide, round = .2, notch = 0, point = 0, hug, roll = 0, lip = 0, snug = 1, wave, spiral = 0, tuck = .02, span, skew = 0, layer = 1, rnd = 0, nu = 6, nv = 7, saw, shade = 1, twist = 0, thick = 0, rim } = o;
+  const { th, path, wide, round = .2, notch = 0, point = 0, hug, high, roll = 0, lip = 0, snug = 1, wave, spiral = 0, tuck = .02, span, skew = 0, layer = 1, rnd = 0, nu = 6, nv = 7, saw, shade = 1, twist = 0, thick = 0, rim, arc = 2.6, edge = .985, keel = 0 } = o;
   b.grid(nu, nv, (u0, v0) => {
     const v = 1 - pow(1 - v0, 1.4), u = saw ? u0 : mix(u0, sin(u0 * PI / 2), .85), a = abs(u); // more points towards the rim
-    let e = v * (1 - round * (1 - pow(1 - .985 * pow(a, 2.6), 1 / 2.6)) - notch * exp(-u * u / .1) + point * exp(-u * u / .03) * v);
+    let e = v * (1 - round * (1 - pow(1 - edge * pow(a, arc), 1 / arc)) - notch * exp(-u * u / .1) + point * exp(-u * u / .03) * v);
     if (saw) { const i = Math.round((u0 + 1) * nu / 2); e += saw * ((i % 2 ? .5 : -.5) * (.15 + 1.7 * pow(sin(i * 12.9 + rnd * 78), 2)) + .7 * sin(u * 4 + rnd * 9)) * pow(v, 4); }
     let [r, y] = bez(path, e); const [r2, y2] = bez(path, e + .02), l = Math.hypot(r2 - r, y2 - y) || 1, nr = (y2 - y) / l, ny = -(r2 - r) / l; // the outer side of the middle line
-    const w = wide(v) * u, h = Math.max(hug ? hug(v) : r * snug + (1 - snug) * .1, .025), f = span ? u * span * mix(1, .8, v) : clamp(w / h, -2.6, 2.6); // span: a petal that wraps the same angle all the way up
+    const w = wide(v) * u, at = high ? min(e, 1) : v /* high: a point is as far round as its height says, not its row. The rim row then keeps the width of the belly and the petal is an oval, widest in the middle; without it the top is a narrow wedge */, h = Math.max(hug ? hug(at) : r * snug + (1 - snug) * .1, .025), f = span ? u * span * mix(1, .8, at) : clamp(w / h, -2.6, 2.6); // span: a petal that wraps the same angle all the way up
     const in_ = 1 - pow(a, 4); let out = (roll * pow(v, 4) + lip * pow(v, 5)) * in_ + spiral * u - tuck * pow(a, 6) * v;
     if (wave) out += wave[0] * pow(v, 2.2) * (1 - .6 * pow(a, 3)) * (sin(u * wave[1] + wave[2]) + .55 * sin(u * wave[1] * 2.3 + wave[2] * 3 + v * 4) + .3 * a * sin(u * wave[1] * 4.1 + wave[2] * 7)) * .7;
+    if (keel) out += keel * exp(-u * u / .05) * smooth(0, .25, v) * (1 - .6 * v * v); // the ridge down the middle of a tulip petal
     if (v0 === 1 && !saw) out += thick * in_; // the last row folds over: the rim is as thick as a petal is
     r += nr * out; y += ny * out + skew * u * v - .9 * roll * pow(v, 9); // a rolled rim turns down again
     const rr = r - h + h * cos(f), s = h * sin(f), t = th + twist * v;
@@ -131,16 +132,20 @@ function rose(R, k = 1) {
   }
   b.warp(R, .8).fit([.86, .97, .99][k]).soak(); calyx(b, -.08, .12); return b.done();
 }
-// Ranunculus: thin round petals that lie over each other like the skins of an onion, the middle still shut. Open flat with loose outer petals; a tight ball; one that has opened to one side
-function ranunculus(R, k = 0, bare) {
-  const b = new Build(), N = [72, 64, 60][k], j = () => R() - .5, flat = [1, .25, .7][k], shut = [.3, .42, .24][k];
+// Ranunculus: sixty-four wide round cups on a spiral, each a third to half of the way round the flower, laid like roof tiles half a petal apart. In the side view (r, y) every petal is its own line: the bud leans in over a small eye,
+// the middle rows stand up and curl in a little at the rim, the last two rows open out softly. The rims lie on a flat top with round shoulders, the outer petals are the bowl under it. Only the upper part of an inner petal is built. No baked light: soak() on the page
+function ranunculus(R, k = 0, bare, lite = LITE) {
+  const b = new Build(), N = lite ? 48 : 64, j = () => R() - .5, open = [1, .55, 1.3][k], H = [1.1, 1.16, 1.04][k], top = r => -.1 + H * (1 - .5 * pow(r, 3.5)), m = (p, q, t) => [mix(p[0], q[0], t), mix(p[1], q[1], t)];
   for (let i = 0; i < N; i++) {
-    const f = i / (N - 1), late = smooth(.62, 1, f), s = .06 + .84 * pow(f, .78) + j() * .05 * (1 - abs(2 * f - 1)), top = .98 + .06 * sin(f * 3) - mix(.32, .5, flat) * pow(f, 2) * (1 + .35 * j()) + j() * .05, lean = mix(shut, .93, pow(f, 1 - .3 * flat)) + j() * .08 + .2 * late * flat * R();
-    petal(b, { th: i * GOLD + j() * .7, layer: f, rnd: R(), nu: f < .3 ? 12 : 18, nv: 8, thick: .008, snug: .97, tuck: .03, spiral: .02, skew: j() * .1, round: .55 + .25 * R(), notch: R() < .3 ? .06 * R() : 0,
-      path: [[.04, -.02], [s * 1.1 + .06, -.12], [s * 1.12 + .05, top * mix(.9, .8, f)], [max(.012, s * lean), top]],
-      wide: v => mix(.28, .7, pow(f, .6)) * mix(.45, 1, smooth(0, .5, v)), lip: .004 + .05 * late * R(), roll: .12 * late * flat * R(), wave: [.004 + .03 * f * R(), 1.6 + R() * 2.4, R() * 6] });
+    const q = i / (N - 1), f = clamp(q + j() * .02), bud = 1 - smooth(.06, .2, f), last = smooth(.7, 1, f), odd = f > .3 && R() < .09 ? 1 : 0; // one petal in eleven is bent or nicked
+    const rho = .05 + .95 * pow(f, 1.1) + j() * (.02 + .03 * last) * (1 - bud), yt = top(rho) - .04 * bud + j() * (.05 + .07 * last) * (1 - bud) + odd * .03, /* neighbours in the bowl differ a little in size: even scales read as an artichoke */ tilt = (-55 * bud - 14 * smooth(.1, .3, f) - 6 * smooth(.5, .8, f) + (20 + 22 * open) * smooth(.84, 1, f) + odd * 24 * j()) * PI / 180, L2 = .32 * min(yt + .1, 1.2 * rho + .1);
+    const C = [[.04 + .05 * f, -.1], [rho * (1.02 + .1 * (1 - last)), -.1 - .12 * f], [rho - L2 * sin(tilt), yt - L2 * cos(tilt)], [rho, yt]];
+    const t0 = mix(.45, 0, smooth(.3, .55, q)), ab = m(C[0], C[1], t0), bc = m(C[1], C[2], t0), cd = m(C[2], C[3], t0), bcd = m(bc, cd, t0), half = mix(mix(74, 58, smooth(.15, .5, f)) + 9 * smooth(.75, 1, f), 125, bud) * PI / 180;
+    petal(b, { th: i * GOLD + j() * .2, layer: q, rnd: R(), nu: lite ? (f < .4 ? 8 : 12) : f < .4 ? 14 : 20, nv: lite ? 5 : 7, rim: true, arc: 2.1, edge: .999, path: [m(m(ab, bc, t0), bcd, t0), bcd, cd, C[3]], wide: () => 1, span: half * (.88 + .24 * R()), round: .93 + .07 * R(),
+      notch: odd ? .06 + .1 * R() : R() < .25 ? .04 * R() : 0, lip: .006 + (.05 * last + .05 * odd) * R() + .035 * last, spiral: .012, skew: j() * (.05 + .1 * odd + .06 * last), wave: [.004 + .04 * last * (.4 + R()) + .01 * odd, 1.4 + 2.2 * R(), R() * 6] });
   }
-  b.warp(R, k === 2 ? 1.5 : .8).fit([1.03, .9, 1][k]); if (!bare) b.soak(.055, 44, .6); calyx(b, -.07, .12); return b;
+  b.warp(R, k === 2 ? 1 : .6).fit([1.03, .9, 1][k]); b.grid(12, 6, (u, v) => { const r = .8 * v; return [r * cos(u * PI), top(r) - .22 - .1 * v, -r * sin(u * PI), 1, .3]; }, 2.5); b.grid(8, 4, (u, v) => [.05 * sin(v * PI) * cos(u * PI), top(0) - .13 + .04 * cos(v * PI), -.05 * sin(v * PI) * sin(u * PI), 1, .15], 2); /* the eye */
+  if (!bare) b.soak(.2, 44, 1.25); /* thin petals: depth takes little light */ calyx(b, -.07, .12); return b;
 }
 // Carnation: a full ball of ruffled fans with a toothed edge
 function carnationPlan(R) {
@@ -156,7 +161,7 @@ function carnationPlan(R) {
 const tube = b => b.grid(15, 14, (u, v) => { const r = .05 + .075 * smooth(0, .55, v) + .02 * v + .05 * pow(v, 6), y = -.62 + .9 * v + (v === 1 ? .07 * cos(u * PI * 5) : 0); return [cos(u * PI) * r, y, sin(-u * PI) * r, 1, .95]; }, 2.1); // the long green calyx: tube() in flower.py is the same one
 const carnation = (R, k, bare) => bare ? carnationPlan(R) : carnationPlan(R).soak(.12, 44, .66);
 // Chrysanthemum: rings of narrow petals, the inner ones still curled over the heart
-function mum(R) {
+function mumPlan(R) { // the chrysanthemum the ready bouquets were planned with: only its outline is still used
   const b = new Build(), N = 170;
   for (let i = 0; i < N; i++) {
     const f = i / (N - 1), j = () => R() - .5, a = mix(.05, 1.85, pow(f, .62)) + j() * .1, L = mix(.66, 1, pow(f, .7)) * (1 + j() * .16), s = sin(a), c = cos(a), k = mix(-.75, -.15, f), s2 = sin(a + k), c2 = cos(a + k);
@@ -164,10 +169,53 @@ function mum(R) {
       path: [[.03, .05], [s * L * .45, .1 + c * L * .5], [s * L * .85, .16 + c * L * .92], [s * L * .8 + s2 * L * .24, .16 + c * L * .86 + c2 * L * .28]],
       wide: v => .1 * sqrt(clamp(sin(pow(v, .8) * PI * .86) + .12)) * mix(.7, 1, f), round: .07 + .05 * R(), notch: .025 * R(), skew: j() * .1 });
   }
-  b.soak(); calyx(b, .02, .12, 7); return b.done();
+  calyx(b, .02, .12, 7); return b.pos;
 }
-// Tulip: six petals in a closed egg
-function tulip(R) {
+// One petal of a chrysanthemum: a strip rolled along its length. It leaves the flower at r, y; lean(v) is its angle from the axis (0 up, PI/2 flat out), so it bends as lean changes.
+// half: half its width, measured round the roll. roll(v): how far each side is rolled in (PI a closed tube, .5 a shallow channel). foot: width at the foot. belly: where it is widest. point: .5 a round end, .9 a pointed one.
+// scoop: 1 cuts the tube off along a slant (it unrolls as it gets narrower, so the radius stays and the mouth is one smooth loop), 0 is the end of a flat petal. close: 1 shuts the end of a tube to a round dome, 0 leaves a slanting mouth. knee: how many of the rows lie below the widest place, the rest draw the tip. groove: two furrows along it. sway: bends to one side. turn: twists. curl: one side rolls in more than the other
+function strap(b, o) {
+  const { th, r, y, L, lean, half, roll, foot = .5, belly = .6, point = .6, groove = 0, sway = 0, turn = 0, curl = 0, wave = 0, close = 0, scoop = 0, layer = 1, rnd = 0, nu = 6, nv = 8, knee = .5 } = o, K = 30, C = [[r, y]];
+  for (let i = 0; i < K; i++) { const a = lean((i + .5) / K), [p, q] = C[i]; C.push([p + sin(a) * L / K, q + cos(a) * L / K]); }
+  b.grid(nu, nv, (u, v0) => {
+    const e = max(0, (v0 - knee) / (1 - knee)) * .985, x = mix(sin(e * PI / 2), (1 - cos(e * PI)) / 2, scoop), v = v0 < knee ? belly * v0 / knee : belly + (1 - belly) * x, i = min(K - 1, floor(v * K)), k = v * K - i, [p, q] = [mix(C[i][0], C[i + 1][0], k), mix(C[i][1], C[i + 1][1], k)], a = lean(v);
+    const w = half * (v < belly ? mix(foot, 1, sin(v / belly * PI / 2)) : mix(pow(max(0, 1 - pow(x, 2.1)), point), 1 - e, scoop)), f = clamp(roll(v) * (v < belly ? 1 : mix(1, w / half, scoop)) * (1 + curl * u * v), .02, 3.13), R = w / f, dome = close * smooth(belly, belly + .02, v) * max(0, half / f - R);
+    let s = R * sin(u * f), n = R * (1 - cos(u * f)) + dome + groove * w * (cos(u * PI * 2.6) - 1) * .5 * smooth(0, .3, v) + wave * w * u * sin(v * 5 + rnd * 40) * v;
+    const q2 = turn * v * v, S = s * cos(q2) - n * sin(q2) + sway * v * v * L; n = s * sin(q2) + n * cos(q2);
+    const rr = p - cos(a) * n, h = q + sin(a) * n; return [cos(th) * rr - sin(th) * S, h, sin(th) * rr + cos(th) * S, layer, 1, v];
+  }, rnd * .98); b.n++;
+}
+// Open decorative chrysanthemum: long channelled petals outside, a wide ring that is still half rolled, and a dish of small closed ones in spirals that lie over each other towards the middle
+function mumOpen(R, k = 0, bare, lite) {
+  const b = new Build(), disc = 236, N = 380, j = () => R() - .5, side = R() * 6.3;
+  for (let i = 0; i < N; i++) {
+    const q = sqrt((i + .5) / disc), g = clamp((i - disc) / (N - disc)), o = smooth(disc - 40, disc + 84, i), out = smooth(.34, .86, o), th = i * GOLD + j() * mix(.07, .13, o), wild = o > .9 && R() < .22 ? 1 : 0, rnd = R(), slim = R() ** 1.6;
+    const L = mix(.115 + .06 * q + .125 * q * q, mix(.29, .78, pow(g, .95)), o) * (1 + j() * mix(.16, .24, o)), up = mix(.1 + .25 * q, mix(.35, 1.5, pow(g, .85)), o) + j() * mix(.14, .22, o), tip = mix(-.95 - 1.1 * q, mix(-1.1, .3, pow(g, .6)), o) + j() * mix(.3, .6, o) + wild * j() * 1.4;
+    strap(b, { th, r: mix(.40 * q + .06 * q ** 3, mix(.42, .3, g), o), y: mix(-.02 - .02 * q, mix(-.03, -.2, g), o) + .02 * cos(th - side), L, lean: v => up + tip * pow(v, mix(1.5, 1.8, o)), layer: i / (N - 1), rnd,
+      half: mix(mix(.04, .052, q), mix(.064, .12, pow(g, .6)), o) * (1 + j() * .22), close: .3 * (1 - smooth(0, .3, o)), roll: v => mix(2.9 - .9 * smooth(.6, 1, v) * smooth(.45, 1, q), mix(1.9, .5 + 1.0 * slim, smooth(.05, .6, v)), out), foot: mix(.8, .42, o), belly: mix(.62, .6, o), point: mix(.5, .56 + .24 * R(), o),
+      groove: .17 * out, sway: j() * mix(.12, .24, o) + wild * j() * .3, turn: j() * mix(.4, .7, o) + wild * j() * 1.8, curl: j() * .7 * smooth(.6, 1, o), wave: .2 * R() * smooth(.6, 1, o), nu: lite ? (o > .5 ? 6 : 4) : o > .5 ? 10 : o > .1 ? 8 : 6, nv: lite ? (o > .5 ? 6 : 4) : o > .5 ? 9 : o > .1 ? 7 : 6, knee: .45 });
+  }
+  return b;
+}
+// Ball chrysanthemum (pompon): short spoons that stand out all round, each a tube with a slanting mouth; towards the middle the mouths close, the last ones are green buds
+function mumBall(R, k = 0, bare, lite) {
+  const b = new Build(), N = 500, j = () => R() - .5, side = R() * 6.3; let a = .03;
+  for (let i = 0; i < N; i++) {
+    const gap = mix(.07, .127, smooth(.12, .7, a)) * (1 + .75 * smooth(1.15, 1.9, a)); a += gap * gap * .9 / (2 * PI * sin(max(a, .06)));
+    const th = i * GOLD + j() * .12, open = smooth(.32, .66, a + j() * .14), size = smooth(.08, .7, a), rnd = R(), ab = a + j() * .06, wild = open > .9 && R() < .08 ? 1 : 0, top = (.985 - .17 * exp(-pow(a / .3, 2)) - .1 * smooth(1.5, 2.2, a)) * (1 + .02 * cos(2 * th + side)) * (1 + j() * .06), r0 = top - mix(.2, .42, size), L = (top - r0) * 1.05;
+    strap(b, { th, r: sin(ab) * r0, y: cos(ab) * r0 + .1, L, layer: i / (N - 1), rnd, lean: v => ab + .16 * open - mix(.15, .95 + .5 * (rnd - .5), open) * pow(v, 2.6) + wild * .6 * v,
+      close: 1 - open, scoop: open * mix(.65, .3, smooth(.5, 1.1, a)), half: mix(.086, .142, size) * (1 + j() * .16), roll: v => mix(3.13, mix(2.95, 2.3 + .45 * rnd, smooth(.4, 1, v)), open), foot: mix(.6, .5, open), belly: mix(.7, .6 + .08 * rnd, open), point: mix(.5, .38 + .12 * R(), open),
+      sway: j() * .2, turn: j() * .7 + wild * j() * 1.4, curl: j() * .4 * open, wave: .1 * R() * open, nu: lite ? (a < 1.1 ? 8 : 4) : a < 1.1 ? 12 : 8, nv: lite ? 4 : open > .1 ? 6 : 5, knee: lite ? .25 : open > .1 ? 1 / 6 : .4 });
+  }
+  return b;
+}
+// What the two makers leave out (look.py has the same): a dark core, or one sees through the flower, and the green cup on the stem. Both are set on the stem and sized to the room of the old one
+const lift = (b, up, k = 1) => { const P = b.pos; for (let i = 0; i < P.length; i += 3) { P[i] *= k; P[i + 1] = (P[i + 1] + up) * k; P[i + 2] *= k; } return b; };
+const mum = (R, k, bare, lite = LITE) => { const b = lift(mumOpen(R, k, bare, lite).fit(1.08), .34); b.grid(12, 6, (u, v) => [.4 * sin(v * PI) * cos(u * PI), .22 + .128 * cos(v * PI), -.4 * sin(v * PI) * sin(u * PI), 1, .3], 2.5); if (!bare) b.soak(); calyx(b, .1, .13, 7); return b; };
+const pom = (R, k, bare, lite = LITE) => { const b = lift(mumBall(R, k, bare, lite), .15); b.grid(14, 8, (u, v) => { const c = cos(v * PI); return [.6 * sin(v * PI) * cos(u * PI), .25 + .6 * c * (c < 0 ? .4 : 1), -.6 * sin(v * PI) * sin(u * PI), 1, .3]; }, 2.5); if (!bare) b.soak(); calyx(b, .03, .14, 7); return b; };
+export const LITE = (globalThis.matchMedia ? matchMedia('(max-width: 700px)').matches : globalThis.name === 'lite') ? 1 : 0; // ponytail: phones get the lighter chrysanthemums, by screen width. The worker has no screen: its page names it 'lite'
+// The closed egg the ready bouquets were planned with: only its outline is still used
+function tulipWas(R) {
   const b = new Build();
   for (let i = 0; i < 6; i++) {
     const o = i % 2, j = () => R() - .5, q = (o * 3 + (i >> 1)) / 5; // every petal has its own radius: they overlap, and on one surface they would flicker through each other
@@ -175,13 +223,26 @@ function tulip(R) {
       path: [[.03 + .1 * q, -.05 * q], [.76 + .22 * q, -.06 - .05 * q], [.86 + .22 * q, 1.3 + .1 * q], [.2 + .16 * q, 1.5 + .13 * q]],
       wide: () => 1 });
   }
-  return b.soak(.4).done();
+  return b.done();
+}
+// Tulip: six petals in two rings of three, the outer three a little shorter and wider. Each is a tall cup with a ridge down the middle and a soft blunt point; the rims stand apart at the top and one petal is looser than the rest.
+// Three of them: nearly shut, half open, open. Phones get fewer points
+function tulip(R, k = 0, bare, lite = LITE) {
+  const b = new Build(), j = () => R() - .5, open = [.05, .3, .55][k] + j() * .08, loose = floor(R() * 6), nu = lite ? 20 : 30, nv = lite ? 11 : 16;
+  for (let i = 0; i < 6; i++) {
+    const o = i % 2, g = clamp(open + (i === loose ? .25 : 0) + j() * .14), tall = (o ? 1.46 : 1.6) * (1 + j() * .07), gap = o * .07 + (i >> 1) * .012; // every petal has its own radius: on one surface they would flicker through each other
+    const path = [[.03 + gap, 0], [.62 + gap + .06 * g, -.1], [.62 + gap + .26 * g, tall * .8], [.13 + gap + .62 * g, tall]]; // shut, the tips come together over the cup
+    petal(b, { th: i * PI / 3 + j() * .14, layer: .8 + .2 * o, rnd: R(), nu, nv, thick: .012, round: .5 + .05 * o + .08 * j(), point: .05 * (1 - g), arc: 2.2 + .5 * g, high: 1, edge: .999, tuck: .05 * (1 - g) - .03 * j(), lip: .1 * g + .04 * j(), keel: .03, twist: j() * .1, skew: j() * .08, span: (o ? 1.2 : 1.06) * (1 - .05 * g) * (1 + .08 * j()), wave: [.012, 2.4, R() * 6],
+      path, hug: v => max(.06, bez(path, v)[0] * mix(.92, .8 + .1 * o, v)), wide: () => 1 });
+  }
+  ball(b, 0, .3, 0, .06, 2, 4.5, 6); if (!lite) for (let i = 0; i < 6; i++) ball(b, cos(i * PI / 3 + .5) * .13, .4, sin(i * PI / 3 + .5) * .13, .035, 2.5, 4, 6); // the pistil and six dark anthers: what one sees looking into the cup
+  return bare ? b : b.soak(.4);
 }
 // Small flowers on their own: four round petals for hydrangea, five for delphinium
 const floret = (R, n, r, cup = .16, rim) => {
   const b = new Build(), k = R(); b.k = k;
   const big = r; for (let i = 0; i < n; i++) { r = big * (.84 + .3 * R()); petal(b, { th: i / n * 2 * PI + (R() - .5) * .3, shade: .82 + .18 * R(),  layer: k, rnd: k * .7 + R() * .3, nu: 8, nv: 4, hug: () => r * 1.5, path: [[.01, 0], [r * .4, r * cup * .5], [r * .8, r * cup * (1.2 + R() * .6)], [r * 1.12, r * cup * (.3 + R())]], wide: v => r * (n === 4 ? .74 : .6) * mix(.12, 1, smooth(0, .55, v)), round: .75, wave: [r * .03, 3, R() * 6], lip: r * .08, spiral: r * .07, tuck: 0, rim }); } r = big; // each petal lies with one side over its neighbour
-  ball(b, 0, r * .1, 0, r * .12, n === 4 ? 0 : 3.1, 1, 5); return b;
+  ball(b, 0, r * .1, 0, r * .12, n === 4 ? 0 : 3.1, 1, rim ? 10 : 5); return b; // the outline for planning keeps its five sides, what is drawn is round
 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), D = new THREE.Vector3();
 const place = (x, y, z, dx, dy, dz, s, roll) => { D.set(dx, dy, dz).normalize(); Q.setFromUnitVectors(UP, D).multiply(new THREE.Quaternion().setFromAxisAngle(UP, roll)); return M.compose(P.set(x, y, z), Q, S.setScalar(s)); };
@@ -215,7 +276,16 @@ function eucalyptus(R) { // round silver leaves in pairs
     for (const k of [0, PI]) { const g = new Build(); petal(g, { th: 0, path: [[0, 0], [s * .5, s * .1], [s * 1.3, s * .4], [s * 1.9, s * .3]], wide: v => s * .95 * pow(sin(clamp(v * .84 + .08) * PI), .62), hug: () => s * 2.4, nu: 6, nv: 6, layer: 0, wave: [s * .05, 3, R() * 6], rnd: R() }); b.add(g, place(p.x, p.y, p.z, (R() - .5) * .5, 1, (R() - .5) * .5, 1, a + k)); } }
   return b.done();
 }
-function foliage(R) { // a rose leaf: three leaflets
+// A leaf of a sprig: nearly flat, a soft fold along the midrib, a slight droop and twist, a pointed tip (the fine teeth are cut in the leaf shader), the first row is its stalk. Its layer is 2 + how young it is: the leaf shader knows a sprig leaf by that
+const blade = (b, m, L, w, bend, k, young, nv) => { const g = new Build(); petal(g, { th: 0, path: [[0, 0], [L * .03, L * .36], [L * .03 + bend * .3, L * .74], [L * .03 + bend * 1.3, L * .98]], wide: v => { return w * max(.035, pow(sin(pow(max(v - .08, 0) / .92, .7) * PI), .8)); }, hug: () => w * 2.4, wave: [w * .1, 2.6, k * 40], twist: (k - .5) * .7, round: 0, nu: 4, tuck: 0, nv, layer: 2 + young, rnd: k }); b.add(g, m); };
+// A sprig of greenery: a thin stem, leaves set alternately left and right, the youngest at the tip smaller. As many triangles as the three leaflets before it; phones get five leaves
+function foliage(R, k, bare, lite = LITE) {
+  const b = new Build(), n = lite ? 4 : 6, nv = lite ? 10 : 12, c = twig(b, [[0, -.5, 0], [.02, 0, 0], [.07, .42, .01], [.13, .76, 0]], .015, 2.1);
+  for (let i = 0; i <= n; i++) { const f = i / n, tip = i === n, at = tip ? 1 : min(.97, .36 + .58 * f + (R() - .5) * .07), p = c.getPointAt(at), d = c.getTangentAt(at), a = (i % 2 ? 1 : -1) * (1.57 + (R() - .5) * .9), out = tip ? .2 : .75 + R() * .55, L = (tip ? .36 : mix(.62, .4, f)) * (.85 + .3 * R());
+    blade(b, place(p.x, p.y, p.z, d.x + cos(a) * out, d.y, d.z + sin(a) * out, 1, -a + (R() - .5) * 1.1), L, L * mix(.31, .27, f), L * (.05 + .16 * R()), R(), tip ? 1 : f * .8, nv); }
+  return b.done();
+}
+function foliageWas(R) { // the rose leaf of three leaflets the ready bouquets were planned with: only its outline is still used
   const b = new Build(); twig(b, [[0, -.5, 0], [.02, 0, 0], [.05, .4, 0]], .02, 2.1);
   leaf(b, place(.05, .35, 0, .3, 1, 0, 1, 0), .75, .27, .22, R()); leaf(b, place(.02, .1, 0, .1, .7, 1, 1, 1.5), .55, .2, .16, R()); leaf(b, place(.02, .1, 0, .1, .7, -1, 1, -1.5), .55, .2, .16, R()); return b.done();
 }
@@ -277,24 +347,26 @@ function ranunculusPlan(R) {
 // builds: how many different ones there are (else two). room: height, radius and flatness the bouquets were planned with, so a new shape moves nobody. twin: they were planned with two outlines, not one
 // size: usual radius of the head in the bouquet (1 is 10 cm). two: built twice, so neighbours differ. deep: how far the head sits in the dome
 export const KINDS = {
-  garden: { make: garden, builds: 3, plan: gardenPlan, room: [0.44181397184729576, 0.9922405544150809, 0.509100750851483, 0.4418330304324627, 1.0146115440944512, 0.49793079753184805], size: .46, skin: [1, .5, 0, .9], gloss: .07, sharp: 11 }, spray: { make: (R, k) => garden(R, k, .84), builds: 3, plan: R => gardenPlan(R, .84), loose: 1, room: [0.44127633795142174, 0.9593578478876305, 0.5254568274198647, 0.44156530126929283, 0.9614016411733988, 0.5250619349865268], size: .29, skin: [1, .45, 0, .8], gloss: .07, sharp: 11 }, rose: { make: rose, builds: 3, plan: rosePlan, room: [0.465808242559433, 0.9945924898007269, 0.5351186424940211, 0.46760669723153114, 0.9905827012907119, 0.5387980583269738], size: .4, skin: [1.25, .35, 0, .5], gloss: .03, sharp: 8, dim: .68, curl: 1 }, ranunculus: { make: (R, k) => ranunculus(R, k).done(), bare: ranunculus, builds: 3, plan: ranunculusPlan, room: [0.4684709217399359, 1.0679694242793778, 0.4689107280517981, 0.46792496368288994, 1.0708208218114939, 0.46724250199775], white: [.925, .955, .76], pits: [.78, .65, .55], cleft: .08, rich: 1.12, size: .32, skin: [.45, .5, 0, .35], gloss: .1, sharp: 16, gap: 2.7 }, carnation: { make: (R, k) => carnation(R, k).done(), bare: carnation, builds: 3, plan: R => carnationPlan(R).pos, twin: 1, room: [0.4523513372987509, 1.0300772909325122, 0.48768315005667046, 0.4518996234983206, 1.0262103400835911, 0.48908065397440437], white: [1.3, 1.29, 1.22], pits: [1.2, 1.1, 1.02], rich: 1.12, size: .36, through: .4, skin: [.5, .5, 0, .2], gloss: .01, sharp: 8, loose: .85, curl: 0, dim: .84, lush: 1 },
-  mum: { make: mum, tips: 1, size: .42, skin: [.35, .4, .1, .8], gloss: .05, sharp: 12, gap: 5 }, tulip: { make: tulip, size: .23, tall: 1, skin: [.12, .7, .5, 2.4], gloss: .26, sharp: 20, gap: 2.4 }, hydrangea: { make: (R, k) => hydrangea(R, k).done(), bare: hydrangea, plan: () => hydrangea(rng(8831), 0, 1, 0).pos /* the second one: the ready bouquets were planned with it */, room: [0.2954147756099701, 1.0307348334577564, 0.5365214311490653, 0.2954147756099701, 1.0307348334577564, 0.5365214311490653], white: [.95, .95, .86], pits: [1.2, 1.13, 1.03], rich: .94, size: .7, once: 1, skin: [.25, .4, .06, .8], gloss: 0, sharp: 8, gap: 1.45 }, delphinium: { make: delphinium, size: .4, tall: 1, skin: [.4, .2, .3, 1], gloss: .02, sharp: 8 },
-  eucalyptus: { make: eucalyptus, size: .8, green: 1 }, foliage: { make: foliage, size: .75, green: 1 }, fir: { make: fir, size: .72, green: 1 }, mandarin: { make: fruit, size: .33, peel: 1, gloss: .34, sharp: 26, through: .35, skin: [.1, 0, 0, 0] }, bauble: { make: bauble, size: .27, metal: 1, once: 1 }, cone: { make: cone, size: .3, shine: 1, once: 1 },
+  garden: { make: garden, tune: [1, 1, 1, 1.15], tuneW: [1, .99, 1.06, 1], builds: 3, plan: gardenPlan, room: [0.44181397184729576, 0.9922405544150809, 0.509100750851483, 0.4418330304324627, 1.0146115440944512, 0.49793079753184805], size: .46, skin: [1, .5, 0, .9], gloss: .07, sharp: 11 }, spray: { make: (R, k) => garden(R, k, .84), tune: [1.12, .88, 1, 1.22], tuneW: [1.1, 1.085, 1.24, 1.1], fill: .1, builds: 3, plan: R => gardenPlan(R, .84), loose: 1, room: [0.44127633795142174, 0.9593578478876305, 0.5254568274198647, 0.44156530126929283, 0.9614016411733988, 0.5250619349865268], size: .29, skin: [1, .45, 0, .8], gloss: .07, sharp: 11 }, rose: { make: rose, tune: [1.12, .9, 1, 1.3], tuneW: [1.3, 1.28, 1.47, 1.3], builds: 3, plan: rosePlan, room: [0.465808242559433, 0.9945924898007269, 0.5351186424940211, 0.46760669723153114, 0.9905827012907119, 0.5387980583269738], size: .4, skin: [1.25, .35, 0, .5], gloss: .03, sharp: 8, dim: .68, curl: 1 }, ranunculus: { make: (R, k) => ranunculus(R, k).done(), tune: [1.42, 1.38, 1.2, 1.4], tuneW: [1.85, 1.83, 2.05, 3.3], fill: .55, tips: 4, bare: ranunculus, builds: 3, plan: ranunculusPlan, room: [0.4684709217399359, 1.0679694242793778, 0.4689107280517981, 0.46792496368288994, 1.0708208218114939, 0.46724250199775], white: [.925, .955, .76], pits: [.78, .65, .55], cleft: .08, rich: 1.12, size: .32, skin: [.14, .5, 0, .05], gloss: .1, sharp: 16, gap: 2.7 }, carnation: { make: (R, k) => carnation(R, k).done(), tune: [1.7, 1, .92, 1.42], tuneW: [1.14, 1.125, 1.28, 1.2], fill: .1, bare: carnation, builds: 3, plan: R => carnationPlan(R).pos, twin: 1, room: [0.4523513372987509, 1.0300772909325122, 0.48768315005667046, 0.4518996234983206, 1.0262103400835911, 0.48908065397440437], white: [1.3, 1.29, 1.22], pits: [1.2, 1.1, 1.02], rich: 1.12, size: .36, through: .4, skin: [.5, .5, 0, .2], gloss: .01, sharp: 8, loose: .85, curl: 0, dim: .84, lush: 1 },
+  mum: { make: (R, k) => mum(R, k).done(), bare: mum, plan: mumPlan, twin: 1, room: [0.4188151601701975, 1.0498256446158283, 0.45326014185994645, 0.4321380164474249, 1.0585328647452514, 0.45627705121174245], tips: 2, tune: [1.42, 1.3, 1.2, 1.3], tuneW: [1.9, 1.9, 2.2, 1.2], fill: .35, size: .42, skin: [.35, .4, .1, .8], gloss: .05, sharp: 12, gap: 5 }, pom: { make: (R, k) => pom(R, k).done(), bare: pom, plan: mumPlan, twin: 1, room: [0.4188151601701975, 1.0498256446158283, 0.45326014185994645, 0.4321380164474249, 1.0585328647452514, 0.45627705121174245], tips: 3, tune: [1.34, 1.3, 1.2, 1.42], tuneW: [1.9, 1.9, 2.18, 1.2], fill: .45, size: .42, skin: [.35, .4, .1, .8], gloss: .05, sharp: 12, gap: 5 }, tulip: { make: (R, k) => tulip(R, k).done(), builds: 3, was: tulipWas, plan: R => tulipWas(R).attributes.position.array, twin: 1, silk: 1, tune: [1.29, 1, 1, 1.17], tuneW: [1.55, 1.65, 2.12, 1.4], fill: .25, size: .23, tall: 1, skin: [.12, .7, .5, 2.4], gloss: .26, sharp: 20, gap: 2.4 }, hydrangea: { make: (R, k) => hydrangea(R, k).done(), bare: hydrangea, plan: () => hydrangea(rng(8831), 0, 1, 0).pos /* the second one: the ready bouquets were planned with it */, room: [0.2954147756099701, 1.0307348334577564, 0.5365214311490653, 0.2954147756099701, 1.0307348334577564, 0.5365214311490653], white: [.95, .95, .86], pits: [1.2, 1.13, 1.03], rich: .94, size: .7, once: 1, skin: [.25, .4, .06, .8], gloss: 0, sharp: 8, gap: 1.45 }, delphinium: { make: delphinium, tune: [1.0, .6, 1.15, 1.12], tuneW: [1.12, 1.1, 1.26, 1.3], size: .4, tall: 1, skin: [.4, .2, .3, 1], gloss: .02, sharp: 8 },
+  eucalyptus: { make: eucalyptus, size: .8, green: 1 }, foliage: { make: foliage, was: foliageWas, plan: R => foliageWas(R).attributes.position.array, twin: 1, size: .75, green: 1 }, fir: { make: fir, size: .72, green: 1 }, mandarin: { make: fruit, size: .33, peel: 1, gloss: .34, sharp: 26, through: .35, skin: [.1, 0, 0, 0] }, bauble: { make: bauble, size: .27, metal: 1, once: 1 }, cone: { make: cone, size: .3, shine: 1, once: 1 },
 };
 const made = new Map(), keyOf = (kind, variant) => kind + (KINDS[kind].once ? 0 : variant % (KINDS[kind].builds ?? 2));
 export const flower = (kind, variant = 0) => { const k = KINDS[kind], key = keyOf(kind, variant); if (!made.has(key)) made.set(key, k.make(rng(kind.length * 977 + variant % (k.builds ?? 2) * 31 + 7), k.peel ? variant % 2 : k.builds ? variant % k.builds : undefined)); return made.get(key); };
 
 // The room a flower takes: balls [height, radius] along its axis, measured on its petals. And a few of the points of a leaf, to see where it would touch
-const rooms = new Map();
-export const room = (kind, variant = 0) => { const h = KINDS[kind].room; if (h) { const i = variant % 2 * 3, o = [[h[i], h[i + 1]]]; o.flat = h[i + 2]; return o; } const g = flower(kind, variant); if (rooms.has(g)) return rooms.get(g); const p = g.attributes.position.array, k = g.attributes.aP.array, L = []; for (let i = 0; i < p.length / 3; i++) if (k[i * 4 + 3] < 2 || kind === 'mandarin') L.push([p[i * 3 + 1], Math.hypot(p[i * 3], p[i * 3 + 2])]);
+const rooms = new Map(), wasMade = new Map(), was = (kind, variant) => { const i = variant % 2, key = kind + i; if (!wasMade.has(key)) wasMade.set(key, KINDS[kind].was(rng(kind.length * 977 + i * 31 + 7))); return wasMade.get(key); }; // a kind whose shape changed keeps the room of the shape it was planned with
+export const room = (kind, variant = 0) => { const h = KINDS[kind].room; if (h) { const i = variant % 2 * 3, o = [[h[i], h[i + 1]]]; o.flat = h[i + 2]; return o; } const g = KINDS[kind].was ? was(kind, variant) : flower(kind, variant); if (rooms.has(g)) return rooms.get(g); const p = g.attributes.position.array, k = g.attributes.aP.array, L = []; for (let i = 0; i < p.length / 3; i++) if (k[i * 4 + 3] < 2 || kind === 'mandarin') L.push([p[i * 3 + 1], Math.hypot(p[i * 3], p[i * 3 + 2])]);
   const at = (l, q) => l.sort((a, b) => a - b)[floor((l.length - 1) * q)], y0 = at(L.map(q => q[0]), .02), y1 = at(L.map(q => q[0]), .985), wide = at(L.map(q => q[1]), .998), n = max(1, Math.round((y1 - y0) / wide / 1.1)), out = [];
   for (let i = 0; i < n; i++) { const lo = mix(y0, y1, i / n), hi = mix(y0, y1, (i + 1) / n), l = L.filter(q => q[0] >= lo && q[0] <= hi).map(q => q[1]); out.push([(lo + hi) / 2, n === 1 ? wide : at(l, .97)]); }
   out.flat = n === 1 ? min(1, (y1 - y0) / 2 / wide) : 1; rooms.set(g, out); return out; };
 const dots = new Map();
+// What is really drawn, not what a bouquet was planned with (points): the paper and the leaves at the rim go by this, or a sprig longer than the old leaf hangs through the paper
+const lines = new Map(); export const outline = (kind, variant = 0) => { const g = flower(kind, variant); if (!lines.has(g)) { const p = g.attributes.position.array, l = []; for (let q = 0; q < p.length; q += 6) l.push([p[q], p[q + 1], p[q + 2]]); lines.set(g, l); } return lines.get(g); };
 export const points = (kind, variant = 0, n = 90) => { const { plan, twin } = KINDS[kind], i = twin ? variant % 2 : 0, g = plan ? kind + i : flower(kind, variant), fine = n > 200 ? n : 0; if (!dots.has(g)) dots.set(g, {}); /* up to 200 points: whoever asks first says how many, and the ready bouquets are planned on that */ return dots.get(g)[fine] ??= (() => { const p = plan ? new Float32Array(plan(rng(kind.length * 977 + i * 31 + 7))) : g.attributes.position.array, l = [], step = max(1, p.length / 3 / n); for (let i = 0; i < p.length / 3; i += step) { const q = floor(i) * 3; l.push([p[q], p[q + 1], p[q + 2]]); } return l; })(); };
 
 // ---- stems. One unit long, from 0 down to -1; drawn 3.5 long, so a length along the stem is written / 3.5. A thicker foot, joints where leaves sat, a slanted cut
-export const STEM = { garden: 'rose', spray: 'rose', rose: 'rose', carnation: 'joint', ranunculus: 'soft', mum: 'soft', tulip: 'blade', hydrangea: 'soft', delphinium: 'soft', eucalyptus: 'soft', foliage: 'soft', fir: 'soft', mandarin: 'soft', cone: 'soft' };
+export const STEM = { garden: 'rose', spray: 'rose', rose: 'rose', carnation: 'joint', ranunculus: 'soft', mum: 'soft', pom: 'soft', tulip: 'blade', hydrangea: 'soft', delphinium: 'soft', eucalyptus: 'soft', foliage: 'soft', fir: 'soft', mandarin: 'soft', cone: 'soft' };
 const thick = (type, v) => { const n = type === 'joint' ? 7 : type === 'rose' ? 8 : 0, d = n ? abs(((v * n + .5) % 1) - .5) / n * 3.5 : 1; return mix(.019, .03, smooth(0, .75, v)) * (1 + (type === 'joint' ? .36 : .16) * exp(-pow(d / (type === 'joint' ? .028 : .04), 2))) * (1 + .35 * exp(-v * 3.5 / .06)); };
 const stalks = new Map(); // from the worker, see adopt()
 export const stalk = type => {
@@ -336,17 +408,17 @@ export const adopt = ({ name, tile: d, at, index, user, balls, flat }) => { cons
   const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(at[k], at[k].length / at.position.length * 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.setDrawRange(0, user.full); g.userData = user; if (key) { made.set(key, g); balls.flat = flat; rooms.set(g, balls); } else stalks.set(kind, g); };
 export const known = name => { const [what, kind, variant] = name.split('/'); return what === 'tile' ? kind in tiles : what === 'stalk' ? stalks.has(kind) : made.has(keyOf(kind, +variant)); };
 // ---- blooms made in Blender (tools/blender/bake.py): a light mesh, and for each petal, front and back, a layer with the light that reaches it, one with where that light comes from, one with the pattern of its colour. The sun is not in it, so a bloom can lean and turn
-const PETALS = { garden: 3, spray: 3, rose: 3, carnation: 3, ranunculus: 3, hydrangea: 1 }, sheets = new Map(), bakes = new Map(), pats = {}; // kind: how many builds
+const PETALS = { garden: 3, spray: 3, rose: 3, carnation: 3, hydrangea: 1 }, sheets = new Map(), bakes = new Map(), pats = {}; // kind: how many builds
 const layered = async (file, tall, n = 3) => { const b = await createImageBitmap(await (await got(`img/bloom/${file}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close();
   const w = c.width / n, h = c.height, from = g.getImageData(0, 0, c.width, h).data, to = new Uint8Array(w * h * 4); for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) for (let k = 0; k < n; k++) to[o + k] = from[(y * c.width + x + k * w) * 4]; // the channels lie side by side in grey
   const t = new THREE.DataArrayTexture(to, w, w * tall, h / w / tall); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; // the picture is on the graphics card then: no second copy
 const got = async f => { const u = new URL(f, import.meta.url), r = await fetch(u).catch(() => fetch(u)); if (!r.ok) throw new Error(`${r.status} ${f}`); return r; }; // a dropped connection gets a second try: without it one lost picture left the flower drawn by hand among those from Blender
 // A flower that keeps its shape from this file and has only its light from Blender (bare in KINDS): the mesh as the shop shows it, with the wave of every edge in it. bake.py gets it from shapes.mjs and bakes on exactly these points, so no mesh is sent, only which triangles can be seen at all
-export const drawn = (kind, n) => { const b = KINDS[kind].bare(rng(kind.length * 977 + n * 31 + 7), n, 1), { pos: P, uv, ap, of } = b, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(b.idx); g.computeVertexNormals(); const N = g.attributes.normal.array; b.petals = 0;
+export const drawn = (kind, n) => { const b = KINDS[kind].bare(rng(kind.length * 977 + n * 31 + 7), n, 1), { pos: P, uv, ap, of } = b, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(b.idx); g.computeVertexNormals(); const N = g.attributes.normal.array, W = kind === 'hydrangea' && b.widths(); b.petals = 0;
   for (let i = 0; i < of.length; i++) { const q = i * 4, w = ap[q + 3]; if (w >= 1.5) { if (kind === 'hydrangea' || (kind === 'carnation' && P[i * 3 + 1] > -.05)) ap[q + 2] *= kind === 'hydrangea' ? .3 : .12; continue; } // the stalks in a hydrangea stand in the dark, and so does the green tube at the bottom of the heart of a carnation
-    if (!w) { of[i]--; uv[i * 2] = .5; uv[i * 2 + 1] = .12; } // the bead in the middle of a small flower has the light of the foot of its last petal
-    else { const u = uv[i * 2], t = ap[q], k = smooth(.45, 1, max(t, abs(u - .5) * 1.7)) * .026 * (sin(u * 11 + w * 41) * .6 + sin(u * 23 - w * 67 + t * 5) * .4); for (let j = 0; j < 3; j++) P[i * 3 + j] += N[i * 3 + j] * k; } // as vWave in flesh()
-    ap[q + 1] = of[i]; ap[q + 2] = .5; ap[q + 3] = w ? 0 : 1; b.petals = max(b.petals, of[i] + 1); }
+    if (!w) { of[i]--; uv[i * 2] = .5; uv[i * 2 + 1] = W ? .4 : .12; } // the bead in the middle of a small flower has the light of its last petal
+    else { const u = uv[i * 2], t = ap[q], k = smooth(.45, 1, max(t, abs(u - .5) * 1.7)) * (W ? .0065 * W[i] : .026) * (sin(u * 11 + w * 41) * .6 + sin(u * 23 - w * 67 + t * 5) * .4); for (let j = 0; j < 3; j++) P[i * 3 + j] += N[i * 3 + j] * k; } // as vWave in flesh(). The petal of a hydrangea is small: .003 on the usual one, by its width, or its rims fold over
+    ap[q + 1] = of[i]; ap[q + 2] = W ? W[i] : .5; ap[q + 3] = w ? 0 : 1; b.petals = max(b.petals, of[i] + 1); }
   return b; };
 export const bakedKind = kind => kind in PETALS;
 export const sheetOf = (kind, variant) => bakes.get(keyOf(kind, variant)); // its pictures, if it is a baked one and has come
@@ -379,8 +451,8 @@ export const SHOP = { value: 0 }, HEADS = { value: Array.from({ length: 48 }, ()
 export const KEY = new THREE.Vector3(-7.6, 4.6, 2.4), BACK = new THREE.Vector3(-1.6, 3.2, -6); // KEY: the low sun. BACK: the bright sky over the horizon behind the bouquet
 // dim: how bright the lightest petals of a baked one may get, its broad ones lie open to the window. curl: how dark it gets between the curls of the heart. loose: 1 for an open flower with few petals, whose heart is hardly deeper than the rest. kind: PETAL, LEAF or SHEET. core: middle and size of the bouquet, near which it is dark. gloss: how much it shines, sharp: how small the light on it is. through: light let through
 export const crease = () => tile(tiles.crumple ?? crumple()); // the folds of a squeezed sheet, as a picture of its own
-export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color = '#fff', skin = [.4, .4, 0, .5], loose = 0, peel, baked, dim = 1, curl = loose, lush = 0, gap = 1.9, white = [1, 1, 1], pits = [1, 1, 1], rich = 1, cleft = 0, tips = 0 } = {}) => new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, lights: true, defines: { [kind]: 1, ...(peel && { PEEL: 1 }), ...(tips && { TIPS: 1 }), ...(baked && { BAKED: baked.petals.toFixed(1), LOOSE: loose.toFixed(2), DIM: dim.toFixed(2), CURL: curl.toFixed(2), LUSH: lush.toFixed(2), ...(baked.ours && { WHITES: `vec3(${white.map(x => x.toFixed(3))})`, FOLDS: `vec3(${pits.map(x => x.toFixed(3))})`, RICH: rich.toFixed(2), CLEFT: cleft.toFixed(2), PATS: min(baked.petals, 72).toFixed(1), ...(baked.petals > 128 && { PACK: 1 }) }) }), GAP: gap.toFixed(2), GLOSS: kind === 'PETAL' ? '.55' : '1.' },
+export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color = '#fff', skin = [.4, .4, 0, .5], loose = 0, peel, baked, dim = 1, curl = loose, lush = 0, gap = 1.9, white = [1, 1, 1], pits = [1, 1, 1], rich = 1, cleft = 0, tips = 0, silk = 0, tune, tuneW = [1, 1, 1, 1], fill = 0 } = {}) => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, lights: true, defines: { [kind]: 1, ...(peel && { PEEL: 1 }), ...(tips && { TIPS: tips }), ...(silk && { SILK: 1 }), ...(tune && { TUNE: `vec4(${tune.map(x => x.toFixed(3))})`, TUNEW: `vec4(${tuneW.map(x => x.toFixed(3))})`, FILL: fill.toFixed(3) }), ...(baked && { BAKED: baked.petals.toFixed(1), LOOSE: loose.toFixed(2), DIM: dim.toFixed(2), CURL: curl.toFixed(2), LUSH: lush.toFixed(2), ...(baked.ours && { WHITES: `vec3(${white.map(x => x.toFixed(3))})`, FOLDS: `vec3(${pits.map(x => x.toFixed(3))})`, RICH: rich.toFixed(2), CLEFT: cleft.toFixed(2), PATS: min(baked.petals, 72).toFixed(1), ...(baked.petals > 128 && { PACK: 1 }) }) }), GAP: gap.toFixed(2), GLOSS: kind === 'PETAL' ? '.55' : '1.' },
   uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), uTex: { value: kind === 'SHEET' ? tile(tiles.crumple ?? crumple()) : tex ??= tile(tiles.grain ?? grain()) }, uScan: { value: kind === 'SHEET' ? scan('kraft', true) : scan('skin') }, uCore: core, uKey: { value: KEY.clone().normalize() }, uBack: { value: BACK.clone().normalize() }, uGloss: { value: new THREE.Vector3(gloss, sharp, through) }, uColor: { value: new THREE.Color(color) }, uWhite: WHITE, uShop: SHOP, uHeads: HEADS, uMany: MANY, uSkin: { value: new THREE.Vector4(...skin) }, ...(baked && { uLit: { value: baked.lit }, uOne: { value: baked.one }, uTwo: { value: baked.two }, uPat: { value: baked.pat }, uVein: { value: baked.vein }, uLut: { value: baked.lut }, uLo: { value: baked.lo }, uHi: { value: baked.hi } }) },
   vertexShader: `
     #define RIPPLE 1.1 // full size from a petal of .9 on, as in a tulip: 3% of the width
@@ -514,7 +586,13 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     float most(vec3 c) { return max(c.r, max(c.g, c.b)); }
     #ifdef PACK
     #define AT vec3((clamp(vLeaf, .03, .97) + vec2(mod(k, 2.), mod(floor(k * .5), 2.))) * .5, floor(k * .25) + (gl_FrontFacing ? 0. : BAKED * .25)) // four small petals share a layer, two by two
-    #define LATE (.6 + .4 * fract(floor(k * .25) * .618)) // many small flowers have no heart in common
+    #define LATE (.6 + .4 * lot(floor(k * .25), 0.)) // many small flowers have no heart in common
+    float lot(float n, float s) { return fract(sin(n * 12.9898 + s) * 43758.5453); } // steps of .618 give neighbours on the spiral nearly the same number
+    #define SPREAD .95 // the small flowers of one head differ in hue: this is from the one end to the other, in radians. Most are near the middle, a pink one leans to rose and not to orange, a green one to blue and not to brown
+    #define DEEPER .8 // how much stronger the colour is in the shade
+    #define FILL .45 // the sun left in the shadow of another flower: petals this thin pass it on. With less a pink one turns to mud there
+    #undef BLOT
+    #define BLOT .5
     #else
     #define AT vec3(vLeaf, k + (gl_FrontFacing ? 0. : BAKED))
     #define LATE (k / (BAKED - 1.))
@@ -541,6 +619,17 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     #define CAST .50
     #define CLEAN .93
     #endif
+    #define CORE (mix(deepc, pale, .3) * vec3(.86, .78, .70)) // what one sees between the petals of a chrysanthemum: its own colour, deep
+    #define MIDC vec3(.70, .68, .535) // the middle of a white one
+    #define MIDST .6 // how far out from the middle a white one is still deeper and yellow
+    #ifdef TIPS
+    #if TIPS > 1
+    #undef MIDST
+    #define MIDST .3
+    #undef MIDC
+    #define MIDC vec3(.88, .87, .66)
+    #endif
+    #endif
     #define TURNS .14 // TIPS, a chrysanthemum: deep in the heart and at the foot, pale at the tips, and no two petals of one hue. This is how far apart
     #define WINE .50 // what is left of a pink or a wine red, which on a swatch are the colour of sweets
     vec3 shaded(vec3 c, float sun) {
@@ -560,11 +649,30 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     vec3 folded(float open, vec3 c) { float m = max(c.r, max(c.g, c.b)), deep = 1. - open, own = mix(.3, 1., smoothstep(.2, 1., 1. - min(c.r, min(c.g, c.b)) / m)); return m * pow(c / m, 1. + own * (1.3 * deep + 1.9 * deep * deep) * vec3(1., 1., 1.12)) * mix(mix(.36, .3, own), 1., open * (1.6 - .6 * open)) * mix(mix(vec3(1.), vec3(1.14, .98, .78), deep), vec3(1.), own); }
     // A camera's shoulder that keeps the colour: only what is brighter than paper is pressed together
     vec3 film(vec3 c) { float p = max(c.r, max(c.g, c.b)); if (p < .72) return c; float q = 1. - .0784 / (p + .28 - .72), g = 1. - 1. / (.12 * (p - q) + 1.); return mix(c * q / p, vec3(q), g); }
+    #ifdef TUNE
+    // The last word on the colour of a kind (tune, tuneW, fill in KINDS), set tone by tone against Blender's picture of the same flower from the same eye and against real photos, December 27, 2026: the page had become too dark, pinks leaned to orange, lilacs to red, whites to yellow.
+    // TUNE: how light; the same for yellow and green; how deep the colour; how much blue it gets back. TUNEW: white and cream, and (w) an icy blue, which the white line had made grey. FILL: light in the shade, where only the lit petals were right. The folds keep their depth: all of it goes by ratio
+    #ifdef TIPS
+    #define ICY (TIPS == 4 ? .8 : 1.5) /* an ice ranunculus is as pale as its dot */
+    #else
+    #define ICY 1.5
+    #endif
+    vec3 tuned(vec3 c, vec3 own) {
+      float top = max(own.r, max(own.g, own.b)), least = min(own.r, min(own.g, own.b)), fair = smoothstep(.55, .8, least / top) * smoothstep(.3, .6, least), keep = max(smoothstep(.55, .85, 1. - own.b / max(min(own.r, own.g), 1e-3)), smoothstep(.92, .98, own.g / max(own.r, own.b))), icy = smoothstep(0., .06, own.b - own.r);
+      float m = max(max(c.r, max(c.g, c.b)), 1e-4); vec3 q = c / m; q.b *= mix(TUNE.w, 1., keep); q = pow(q / max(q.r, max(q.g, q.b)), vec3(TUNE.z));
+      return mix(m * q * mix(TUNE.x, TUNE.y, keep), c * mix(TUNEW.rgb, TUNEW.w * pow(own / top, vec3(ICY)), icy), fair) * pow(clamp(m / .6, .04, 1.), -FILL);
+    }
+    #else
+    #define tuned(c, own) (c)
+    #endif
     #ifdef PEEL
     vec3 hash3(vec3 p) { p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
     float pores(vec3 p) { vec3 i = floor(p - .5), f = p - i; float d = 9.; for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) { vec3 o = vec3(float(x), float(y), float(z)); d = min(d, length(o + .3 + .4 * hash3(i + o) - f)); } return smoothstep(.42, .08, d); }
     #endif
     void main() {
+      #ifdef FIRST
+      gl_FragColor = vec4(0.); return; // depth only, see bed() in bouquet.js
+      #endif
       #ifdef BAKED
       if (vP.w < 1.5) { // a petal of a flower modelled in Blender: its light comes out of the bake, its colour from the variety
         float k = floor(vP.y + .5), late = LATE, r1 = fract(k * .618 + vHeart.w), r2 = fract(k * .7549 + vHeart.w * 5.3), r3 = fract(k * .5698 + vHeart.w * 9.7), away = max(vLeaf.y, abs(vLeaf.x * 2. - 1.) * smoothstep(.3, .7, vLeaf.y));
@@ -592,12 +700,29 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         #ifndef PATS
         c *= mix(vec3(1.), mix(vec3(1.05, 1., .64), CREAMY, smoothstep(.65, .85, even)) /* a cream one is warm already, but brown */, smoothstep(.70, .82, vOwn.g / vOwn.r) * smoothstep(1.04, 1., vOwn.g / vOwn.r) * smoothstep(.3, .5, least) * max(1. - smoothstep(.0, .44, l.g), .4 * (1. - smoothstep(.1, .5, late)))); // a white rose is cream yellow where it is deep, not grey: light that has gone through many petals has lost its blue. By depth and before the light comes in, so the lit parts stay. White and cream only: no pink, no lime
         #endif
+        #ifdef PACK
+        { vec4 kin = mix(vOwn.b > max(vOwn.r, vOwn.g) ? vec4(.02, .6, .85, mix(1.42, 1., smoothstep(.45, .6, even))) : vOwn.r > vOwn.g ? vec4(-.08, .5, .62, .94) : vec4(.24, .8, 1.2, mix(1.36, .95, smoothstep(.54, .64, even))), vec4(.10, .75, .75, 1.), fair); // blue, pink, green, white: which way its hues lean, how far apart they are, how strong the colour is, how light. Matched to Blender's picture of each: the deep ones were too dark
+          float f = floor(k * .25), q1 = fract(lot(f, 1.) + vHeart.w), q2 = fract(lot(f, 2.) + vHeart.w), q3 = fract(lot(f, 3.) + vHeart.w), a = SPREAD * dot(kin.xy, vec2(1., (q1 + lot(f, 4.)) * .5 - .5)), y = dot(c, vec3(.3, .6, .1)), young = smoothstep(.36, .27, vP.z), deep = 1. - smoothstep(.0, .5, l.g);
+          vec3 g = vec3(.57735), w = max(c * cos(a) + cross(g, c) * sin(a) + g * dot(g, c) * (1. - cos(a)), 1e-3); w = mix(w, dot(w, vec3(.3, .6, .1)) * vec3(1.02, 1.12, .52), young * mix(.55, .4, fair)); w *= y / dot(w, vec3(.3, .6, .1)); // each small flower has its own hue, a young one is still green
+          float m = most(w); c = m * pow(w / m, vec3(mix(.8, 1.25, q2) * kin.z + DEEPER * mix(.6, 1., fair) * deep)) * mix(.86, 1.04, q3) * kin.w * mix(vec3(1.), vec3(1.02, 1., .70), deep * fair); // and where it is deep the colour is stronger: the light there has gone through many petals
+          c = mix(c, mix(o, vec3(.74, .76, .50), mix(.5, .8, fair)) * mix(.8, 1.05, q3), vP.w); } // the bead in the middle is paler than its petals
+        #endif
         vec3 root = sqrt(c); // the rim is thin: light goes straight through it
         vec3 N0 = normalize(vN) * (gl_FrontFacing ? 1. : -1.), E = normalize(cameraPosition - vW), dx = dFdx(vW), dy = dFdy(vW), g1 = cross(dy, N0), g2 = cross(N0, dx); float det = dot(dx, g1), bump = vein.g - line * .5;
+        #ifdef TIPS
+        if (TIPS == 4) bump *= .12;
+        #endif
+        #ifdef SILK
+        bump = 0.; /* smooth to the touch: carved lines made it crepe paper */
+        #endif
         vec3 N = normalize(abs(det) * N0 - sign(det) * RELIEF * (dFdx(bump) * g1 + dFdy(bump) * g2));
         // the window and the sky, each times what this point gives back of them in its colour
         vec3 e = among(l, min(c, vec3(.88))); e = mix(e, vec3(e.g), .6 * fair); vec3 day = vec3(1., .98, .95), air = vec3(1., .985, .97); float crowd = mix(CROWD, 1., vNear * mix(.3, 1., vDeep) * mix(.62, 1., vSide)), k2 = dot(N0, uKey), sun = getShadowMask(), hid = mix(1., sun, .85), sky = max(dot(vE, w1) + dot(vF, w2), 0.);
         vec3 key = max(mix(vec3(dot(vA, w1) + dot(vB, w2)), vec3(dot(vC, w1) + dot(vD, w2)), clamp((c - .08) / .82, 0., 1.)), 0.); key *= mix(vec3(1.), sqrt(max(key, vec3(.02))), CRISP * 2.); key *= clamp(1. + 1.3 * (dot(N, uKey) - k2), .5, 1.6); key = max(key, most(key) * mix(.2, .85, fair)); // eight weights are not exact: no colour may drop out, or a white petal gets red spots
+        #ifdef PACK
+        sun = mix(FILL, 1., sun); hid = mix(1., sun, .85);
+        key *= mix(1., clamp(.45 + .8 * k2, .3, 1.25), vP.w); // a bead is round, but the light it has is that of a flat petal
+        #endif
         vec3 light = mix(TINT * (1. + .14 * soft), FAIR, fair) * e * (day * SUN * key * hid + air * SKY * sky) * crowd; light = min(light, vec3(dot(light, lead))) * mix(mix(mix(HEART, OPEN, LOOSE), .86, fair), 1., smoothstep(0., .5, late)); float shade = 1. - smoothstep(0., mix(.8, 1.15, fair), light.r), mid = (1. - smoothstep(0., mix(.5, .8, fair), late)) * HUE; // a rose sends back most of its own colour, mostly red: other light than that can only lose, or a fold turns grey
          { float up = max(most(light), 1e-3); light *= mix(1., inversesqrt(up), mix(LIFT, .48, fair) * (1. - smoothstep(0., 1., up))) * mix(1., pow(min(up * 1.4, 1.), DROP), CURL * (1. - smoothstep(.12, .5, late))); } // all three alike, or a fold turns grey // petals are thin: a fold is never as dark as one bounce of light makes it
         light *= mix(1., LOUD, CURL); vec3 lit = c * light; float m = max(most(lit), 1e-4), through = smoothstep(.1, -.5, k2) * min(key.g, 1.) * hid, dark = max(max(shade, .8 * through), mid);
@@ -607,7 +732,7 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         #endif
         float ne = max(dot(N, E), 0.), graze = (1. - ne) * (1. - ne) * (1. - ne), glint = max(dot(N, normalize(uKey + E)), 0.), g8 = glint * glint; g8 *= g8; g8 *= g8; glint *= g8;
         lit += (day * .055 * glint * min(light.r, 1.2) * hid + air * .1 * graze * min(light.r, 1.) * mix(root, vec3(1.), .25) * (1. - .8 * shade)) * crowd * (.6 + .8 * slow);
-        gl_FragColor = vec4(film(shaded(lit, sun)), 1.);
+        gl_FragColor = vec4(film(shaded(tuned(lit, vOwn), sun)), 1.);
         #include <colorspace_fragment>
         return;
       }
@@ -635,14 +760,19 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
       #endif
       #ifdef LEAF
         vec4 g = texture2D(uTex, vec2(vLeaf.x, vLeaf.y * .98 + .01)), q = texture2D(uTex, vLeaf * .6 + vP.w * 3.1 + vHeart.w);
-        float rib = smoothstep(.075, .02, x) * step(vP.w, 3.5) * smoothstep(1., .7, t), dusty = 1. - vP.y;
-        c = mix(vHeart.rgb, vOwn, smoothstep(.1, .9, q.g + (t - .5) * .5)) * (.82 + .36 * fract(vP.w * 5.1)); float cell = texture2D(uScan, vec2(vLeaf.x, vLeaf.y * .96 + .02)).b * 2. - .92; c *= max(.3, 1. + .75 * cell); // the net of veins of a real leaf
+        float sprig = step(1.5, vP.y), young = clamp(vP.y - 2., 0., 1.), lay = min(vP.y, 1.), rib = smoothstep(mix(.075, .06, sprig), mix(.02, .012, sprig), x) * step(vP.w, 3.5) * smoothstep(1., .7, t), dusty = 1. - lay, nerve = 0.;
+        c = mix(vHeart.rgb, vOwn, smoothstep(.1, .9, q.g + (t - .5) * .5)) * (.82 + .36 * fract(vP.w * 5.1)); float cell = texture2D(uScan, vec2(vLeaf.x, vLeaf.y * .96 + .02)).b * 2. - .92; c *= max(.3, 1. + .75 * cell * (1. - .8 * sprig)); // the net of veins of a real leaf; on a sprig only a hint of it
         
-        c = mix(c, c * vec3(1.5, .85, .7), smoothstep(.8, 1., x) * .5 * vP.y);                    // the edge of a young leaf is a little red
+        c = mix(c, c * vec3(1.5, .85, .7), smoothstep(.8, 1., x) * .5 * lay * (1. - sprig));                    // the edge of a young leaf is a little red
         if (!gl_FrontFacing) c = mix(c, vec3(dot(c, vec3(.3, .6, .1))) * vec3(1.15, 1.45, .95) + .025, .65); // the underside: paler and greyer
+        if (sprig > .5) { // a sprig leaf: side veins as fine pale lines that curve to the edge, every leaf its own green, the young ones lighter and yellower, here and there a yellow edge or a brown spot
+          float h1 = fract(vP.w * 7.3), h2 = fract(vP.w * 13.7), s = (t - .08) * 7.5 - 1.9 * pow(x, .8) + (vLeaf.x > .5 ? .5 : 0.) + h1, wv = fwidth(s), tw = fwidth(t) * 26.; if (x > 1. - .075 * (1. - fract(t * 26. + h1)) * smoothstep(.9, .4, tw) * smoothstep(.12, .22, t) * smoothstep(1., .92, t) || (h2 > .7 && length(vec2((1. - x) * .35, t - .4 - .3 * h1)) < .035)) discard; /* fine teeth that point to the tip, and on some leaves a nick */ nerve = smoothstep(.06 + wv, wv * .5, abs(fract(s) - .5)) * smoothstep(.6, .25, wv) * smoothstep(1., .7, x) * smoothstep(.08, .16, t);
+          c *= 1.25 * mix(vec3(.88, .96, 1.08), vec3(1.16, 1.07, .78), h1); c = mix(c, c * vec3(1.3, 1.36, .92) + vec3(.01, .03, 0.), young * .5);
+          c = mix(c, vec3(.5, .46, .12) * (.7 + .6 * q.g), smoothstep(.55, 1., x + (q.g - .5) * .6) * step(.62, h2) * .5); c = mix(c, vec3(.12, .09, .04), smoothstep(.82, .88, texture2D(uTex, vLeaf * 1.7 + h1 * 5.).g) * step(h2, .4) * .6);
+          c = mix(c, c * 1.3 + vec3(.05, .07, .02), nerve * .45); }
         c = mix(c, c * 1.5 + vec3(.07, .09, .03), rib * mix(.8, .5, dusty));
         bloom = dusty * smoothstep(.1, .75, q.g + q.a * .2); c = mix(c, vec3(.47, .58, .54), bloom * .55); // the white dust of eucalyptus, rubbed off here and there
-        c = mix(c, vec3(.16, .1, .035), step(3.5, vP.w)); bump = (g.b * .3 - cell * 1.1) * mix(1., .35, bloom) - rib * .8; thin = .7 - .4 * rib;
+        c = mix(c, vec3(.16, .1, .035), step(3.5, vP.w)); bump = (g.b * .3 - cell * 1.1) * mix(1., .35, bloom) * (1. - .85 * sprig) - rib * mix(.8, .5, sprig) - nerve * .25; thin = .7 - .4 * rib + .25 * sprig;
       #endif
       #ifdef STEM
         // young and dark near the flower, with a breath of red on a rose (vHeart.w); pale and yellow towards the foot. Fine streaks run along it, joints and scars are paler
@@ -669,8 +799,8 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
       if (uShop > .5) { // waxy on top, paler below, and yellow where the light comes through
         float crowd = vNear * mix(.34, 1., vDeep) * mix(.6, 1., vSide), in_ = clamp(ao * crowd, 0., 1.), k2 = dot(N, uKey); vec3 wax = reflect(-E, N), lit2;
         c = pow(c, vec3(.9)) * mix(vec3(1.), mix(vec3(1.2, 1.05, .85), vec3(1.48, 1.12, .75), fract(vP.w * 9.7 + vHeart.w * 3.)), smoothstep(.4, .62, 1. - min(c.r, c.b) / c.g)); // grey-blue leaves stay grey-blue
-        lit2 = c * vec3(1., .96, .9) * 1.35 * smoothstep(-.25, 1., k2) * mix(.12, 1., sun) * (.4 + .6 * in_) + folded(.35 + .65 * in_, c) * mix(.35, 1., in_) * vec3(.96, .99, 1.02) * .8 + pow(c, vec3(1.35)) * vec3(1.5, 1.35, .5) * thin * smoothstep(-.1, 1., -k2) * in_;
-        lit2 += (1. - .8 * bloom) * in_ * (gl_FrontFacing ? 1. : .35) * (vec3(.95, .98, 1.) * .1 * smoothstep(.1, .95, wax.y) * (.35 + .65 * pow(1. - max(dot(N, E), 0.), 3.)) + vec3(1., .97, .9) * .22 * pow(max(dot(wax, uKey), 0.), 9.) * mix(.3, 1., sun));
+        lit2 = c * vec3(1., .96, .9) * 1.35 * smoothstep(-.25, 1., k2) * mix(.12, 1., sun) * (.4 + .6 * in_) + folded(.35 + .65 * in_, c) * mix(.35, 1., in_) * vec3(.96, .99, 1.02) * .8 + pow(c, vec3(1.35)) * mix(vec3(1.5, 1.35, .5), vec3(2.6, 2.5, .45), sprig) * thin * smoothstep(-.1, mix(1., .55, sprig), -k2) * in_; /* light through a leaf: a sprig leaf with the sun behind it glows yellow green */
+        lit2 += (1. - .8 * bloom) * mix(1., 2.2, sprig) * in_ * (gl_FrontFacing ? 1. : .35) * (vec3(.95, .98, 1.) * .1 * smoothstep(.1, .95, wax.y) * (.35 + .65 * pow(1. - max(dot(N, E), 0.), 3.)) + vec3(1., .97, .9) * .22 * pow(max(dot(wax, uKey), 0.), 9.) * mix(.3, 1., sun));
         gl_FragColor = vec4(film(shaded(lit2, sun)), 1.);
         #include <colorspace_fragment>
         return;
@@ -683,30 +813,71 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         vec2 fine = texture2D(uScan, vec2((h1 > .5 ? vLeaf.x : 1. - vLeaf.x) * vWide + h2 * (1. - vWide), t * .97 + .015)).rg;
         vec3 deepc = max(vHeart.rgb, vec3(1e-3)), pale = max(vOwn, vec3(1e-3)); float where = smoothstep(.0, 1., vP.y * .34 + t * 1.15 - .1 + (slow - .5) * .55 + (h1 - .5) * .3 + (vHeart.w - .5) * .12);
         vec4 net = texture2D(uTex, vec2((vLeaf.x - .5) * vWide * (1.7 - .7 * t) + vP.w * 1.7, t * .3 + vP.w * 2.9)); float lines = (fine.r * .6 + net.r * .55) * close;
+        #ifdef TIPS
+        if (TIPS == 4) { lines *= .3 * smoothstep(.9, .15, t); fine *= .3; away *= away * away; float drift = .8 * (1. - smoothstep(.6, .85, min(pale.r, min(pale.g, pale.b)))); h1 = mix(h1, .5 + .3 * sin(vP.y * 4. + vHeart.w * 6.28), drift); h2 = mix(h2, .5 + .3 * cos(vP.y * 3. + vHeart.w * 9.), drift); where = mix(where, smoothstep(0., 1., vP.y * .34 + t * 1.15 - .1 + (slow - .5) * .3), drift); /* a coloured one: the hue drifts slowly over the flower and does not jump from petal to petal */ } /* a ranunculus petal is smooth and a little waxy: very faint veins from the foot, no paper grain; only the last of a petal is thin and pale, the cups keep their colour */
+        #endif
+        #ifdef SILK
+        lines *= .07 * (1. - .6 * smoothstep(.6, .85, min(pale.r, min(pale.g, pale.b)))); fine *= .25; where = mix(where, 1., .8); /* silk: the lines are a breath of colour and nothing one could feel, and no dark heart: a tulip is the same colour down to its pale foot */
+        #endif
         c = mix(deepc, pale, where); c = mix(c, pow(c, vec3(mix(.64, .5, smoothstep(.03, .3, min(c.r, min(c.g, c.b)))))), .62 * smoothstep(.5, 1.02, away) * smoothstep(-.1, .6, vP.y + .2 * h1) * (.5 + slow)); // the thin upper part of a petal has the least colour in it
         c = pow(c, vec3(1. + .3 * (h2 - .5) + .22 * lines)) * (.9 + .16 * h1) * (.86 + .26 * slow) * (1.05 - .17 * lines) * mix(vec3(1.02, .985, .97), vec3(.985, 1.01, 1.02), h2);
-        if (vP.w > 1.5) c = vec3(.13, .24, .045) * (.75 + .6 * slow); else c = mix(c, vec3(.86, .87, .6), .3 * uSkin.z + .22 * smoothstep(.3, .0, t) * smoothstep(.5, .9, vP.y)); // the foot of an outer petal is paler and a little green
+        if (vP.w > 2.4 && vP.w < 2.6) c = CORE; else if (vP.w > 1.5) c = vec3(.13, .24, .045) * (.75 + .6 * slow); else c = mix(c, vec3(.86, .87, .6), .3 * uSkin.z + .22 * smoothstep(.3, .0, t) * smoothstep(.5, .9, vP.y)); // the foot of an outer petal is paler and a little green
         float white = 0.;
         if (vP.w < 1.5) { // dusty, deeper, each in its own way: the same line as in the blooms from Blender, above
           float least = min(vOwn.r, min(vOwn.g, vOwn.b)), top = max(vOwn.r, max(vOwn.g, vOwn.b)), even = least / top, fair = smoothstep(.55, .8, even) * smoothstep(.3, .6, least), cool = COOL(vOwn) * (1. - fair), full = max(smoothstep(.55, .85, 1. - vOwn.b / max(min(vOwn.r, vOwn.g), 1e-3)), smoothstep(.34, .2, dot(vOwn, vec3(.3, .6, .1)))), big = texture2D(uTex, vec2(vLeaf.x * .33 + h1 * 5., t * .27 + h2 * 9.)).g - .5, lot = fract(vHeart.w * 31.7) - .5, warm = fract(vHeart.w * 17.3) - .5;
           c = mix(mix(c, vec3(dot(c, vec3(.3, .6, .1))), DUST + .3 * cool + .16 * full) * mix(DULL, MUTE, full) * (1. - .1 * cool), c * mix(vec3(.80, .785, .74), IVOR, smoothstep(.8, .9, even)) * CHALK, fair) * vec3(1.02 + .05 * warm, 1., .95 - .12 * warm * (1. - .5 * fair));
           c = pow(max(c, vec3(1e-3)), vec3(1. + (.7 * clamp((h1 - .4) * (t - .45) + BLOT * big, -.6, .7) + LOT * lot) * (1. - .5 * fair) * (1. - .8 * full))); white = fair;
-          c *= mix(vec3(1.), mix(vec3(.70, .68, .535), vec3(1.), smoothstep(.0, .6, vP.y + .25 * (slow - .5))) * mix(vec3(1.), vec3(.86, .74, .50), smoothstep(.55, .8, big + h1 * .35) * smoothstep(.8, 1., away)), fair);
+          c *= mix(vec3(1.), mix(MIDC, vec3(1.), smoothstep(.0, MIDST, vP.y + .25 * (slow - .5))) * mix(vec3(1.), vec3(.86, .74, .50), smoothstep(.55, .8, big + h1 * .35) * smoothstep(.8, 1., away)), fair);
           #ifdef TIPS
-          float h3 = fract(vP.w * 29.3), pale2 = smoothstep(.45, .75, even), young = 1. - smoothstep(.05, .6, vP.y), end_ = smoothstep(.5, 1.02, t + .22 * (slow - .5)) * (.6 + .4 * h3);
-          c = pow(max(c, vec3(1e-3)), vec3(1. + TURNS * .3 * (h3 - .5), 1. + TURNS * .5 * (h2 - .5), 1. + TURNS * mix(1.6, .9, pale2) * (h1 - .5)) * (1. + (.5 * young + .3 * smoothstep(.55, .1, t)) * (1. - .5 * end_) * mix(1., .4, pale2))) * mix(vec3(1.), vec3(1., .97, .60), pale2 * max(young, smoothstep(.5, .1, t)) * (1. - .6 * end_));
-          vec3 thin2 = pow(c, vec3(.52)); c = mix(c, thin2 * mix(vec3(.95), vec3(.99, .95, .60), pale2), mix(.74, .8, pale2) * end_ * (1. - .15 * young));
+          float h3 = fract(vP.w * 29.3), pale2 = smoothstep(.45, .75, even), young = 1. - smoothstep(.05, MIDST, vP.y), end_ = smoothstep(.5, 1.02, t + .22 * (slow - .5)) * (.6 + .4 * h3);
+          c = pow(max(c, vec3(1e-3)), vec3(1. + TURNS * .3 * (h3 - .5), 1. + TURNS * .5 * (h2 - .5), 1. + TURNS * mix(1.6, .9, pale2) * (h1 - .5)) * (1. + ((TIPS > 1 ? .12 : .5) * young + (TIPS > 1 ? .18 : .3) * smoothstep(.55, .1, t)) * (1. - .5 * end_) * mix(1., .4, pale2))) * mix(vec3(1.), TIPS > 1 ? vec3(1., .985, .80) : vec3(1., .97, .60), pale2 * max(young, smoothstep(.5, .1, t)) * (1. - .6 * end_));
+          vec3 thin2 = pow(c, vec3(.52)); c = mix(c, thin2 * mix(vec3(.95), TIPS > 1 ? vec3(.99, .98, .93) : vec3(.99, .95, .60), pale2), mix(.74, .8, pale2) * (TIPS == 4 ? mix(.12, .45, pale2) : 1.) * end_ * (1. - .15 * young) * (1. - .62 * full * (1. - pale2)));
+          #if TIPS == 2 // the open one: thin rims and the backs of the long petals are pale (look.py)
+          { float outer = smoothstep(.45, .8, vP.y), rim2 = smoothstep(.6, 1., x) * outer; vec3 tipc = pow(max(c, vec3(1e-3)), vec3(.42)) * .97; c = mix(c, tipc, .55 * rim2 + (gl_FrontFacing ? 0. : .6 * outer)); c = mix(c, tipc, .3 * smoothstep(.55, 1., h3) * outer + .7 * smoothstep(.78, .97, t) * (1. - outer) * smoothstep(.06, .3, vP.y)); c = mix(c, pow(c, vec3(.72)), .45 * (1. - outer) * (1. - pale2)); c = mix(c, mix(vec3(.60, .62, .10), c * vec3(.95, 1., .45), .5), .8 * (1. - smoothstep(.012, .06, vP.y))); } // the dish is the petals' own colour, only a little deeper, round a small yellow-green heart
+          #elif TIPS == 3 // the ball: yellow-green buds in the middle, the green goes on into the next rings and into the foot of every spoon
+          { float bud = 1. - smoothstep(.02, .24, vP.y + .05 * (h2 - .5)), ring = (1. - smoothstep(.12, .6, vP.y + .1 * (h3 - .5))) * mix(.12, 1., pale2); bud *= mix(.5, 1., pale2); /* only a white one is yellow-green far out; a coloured one keeps a small heart */ c = mix(c, c * vec3(.95, 1., .45), .7 * ring + .3 * smoothstep(.6, .15, t) * (1. - ring) * mix(.15, 1., pale2)); c = mix(c, mix(vec3(.52, .62, .03), c * vec3(.8, .95, .2), .4), .9 * bud * (1. - .35 * end_)); float mouth = smoothstep(.3, .6, vP.y); c = mix(c, pow(max(c, vec3(1e-3)), vec3(.5)) * .98, .5 * smoothstep(.84, .99, t) * mouth); if (gl_FrontFacing) c = mix(c, pow(c, vec3(1.25)) * .9, mouth * smoothstep(.95, .5, t)); } // a pale rim round each mouth, deeper inside the spoon
+          #elif TIPS == 4 /* ranunculus: a green heart, greener cups round it, paper-thin pale rims */
+          { float bud = 1. - smoothstep(.02, mix(.04, .13, pale2), vP.y + .03 * (h2 - .5)), rim2 = smoothstep(.9, 1., t) * smoothstep(.1, .3, vP.y); c = mix(c, pow(max(c, vec3(1e-3)), vec3(.55)) * .98, mix(.4, .6, pale2) * rim2); /* a coloured one keeps its colour to the rim and has a small dark eye */ c = mix(c, c * vec3(.93, 1., .62), mix(.25, .7, pale2) * (1. - smoothstep(.1, .3, vP.y)) * (1. - bud)); c = mix(c, mix(mix(vec3(.12, .16, .035), vec3(.42, .56, .08), pale2), c * vec3(.8, .95, .3), .35), .92 * bud);
+            float gold = smoothstep(.45, .75, 1. - vOwn.b / max(min(vOwn.r, vOwn.g), 1e-3)) * (1. - fair), vn = texture2D(uTex, vec2(vLeaf.x * 5. * (1. - .4 * t) + vP.w * 7.3, t * .08 + h2)).r - .5; c = mix(c, pow(max(c, vec3(1e-3)), vec3(1.32)) * vec3(1.15, .97, .72), .65 * gold * (1. - bud)); /* an orange one is a deep warm marigold, not a peach */ c = pow(max(c, vec3(1e-3)), vec3(1. + .3 * vn * smoothstep(.9, .15, t) * close * (1. - .7 * fair))); /* faint veins fan out from the foot */ }
+          #endif
+          #endif
+          #ifdef SILK
+          { /* a tulip petal is silk: the colour is strongest along its middle and goes pale to the edges and the rim, long fine lines run from the foot to the rim, the foot is cream green and never dark */
+            float mid = 1. - smoothstep(0., .85, x), rimw = max(smoothstep(.3, 1., x), smoothstep(.55, 1., t)), foot = smoothstep(.3, .03, t + .06 * (slow - .5)), pale3 = smoothstep(.45, .75, even), streak = texture2D(uTex, vec2(vLeaf.x * 6. * (1. - .35 * t) + vP.w * 7.3, t * .09 + h2)).r - .5;
+            { float lw = dot(pale, vec3(.3, .6, .1)), lc = dot(c, vec3(.3, .6, .1)); c = mix(c, pale * clamp(lc / lw, .6, 1.15), .7 * (1. - pale3)) * (1. + .22 * smoothstep(0., .1, pale.b - pale.r) * (1. - pale3)); } /* the dust of the shop's other flowers is not on a tulip: it is the colour of its dot */
+            c = pow(max(c, vec3(1e-3)), vec3(1. + (.13 * mid * smoothstep(.1, .5, t) + .03 * streak * close) * (1. - .6 * pale3)));
+            c = mix(c, pow(c, vec3(.5)) * .985, .72 * rimw * (1. - .5 * pale3) * mix(1., .65, smoothstep(.4, .75, 1. - even))); c = mix(c, pow(c, vec3(.78)), .12 * (1. - pale3)); c *= mix(vec3(1.), vec3(1.03, 1., .9), smoothstep(.0, .2, pale.r - pale.b) * smoothstep(.0, .18, pale.b - pale.g)); /* the dot is the lit middle: the whole flower is softer, edges and rim clearly paler, a pink one a little warm */
+            c = mix(c, vec3(.80, .82, .56), .8 * foot); c = mix(c, c * vec3(.82, 1., .62), .3 * smoothstep(.55, .12, t) * (1. - foot)); }
           #endif
           } // white: deeper and greener in the heart (in a hydrangea: from one small flower to the next), here and there an old edge
         float a = gl_FrontFacing ? vP.z : vBack, z = gl_FrontFacing ? vBack : vP.z, crowd = vNear * mix(.3, 1., vDeep) * mix(.62, 1., vSide), in_ = pow(clamp(a * 2.5 - .12, 0., 1.), .9) * mix(.8, 1., crowd), out2 = clamp(z * 1.6, 0., 1.) * crowd; crowd = mix(.45, 1., crowd);
-        float k2 = dot(N, uKey), leak = .5 + .7 * smoothstep(.2, 1., away) - .3 * fine.r * close; vec3 shade = folded(in_, c), through = pow(c, vec3(1.15)) * uGloss.z * leak, daylight = vec3(1., .96, .9), air = vec3(.96, .98, 1.03);
-        vec3 soft = smoothstep(vec3(-.34) - .3 * c, vec3(1.), vec3(k2)); float pit = smoothstep(.04, .96, a * GAP) * mix(1., .8 + .3 * h1, white); shade = mix(shade, c * mix(PITS, vec3(1.), pit), white);                    // the light goes in at one place and comes out beside it, red the furthest
+        float k2 = dot(N, uKey), leak = .5 + .7 * smoothstep(.2, 1., away) - .3 * fine.r * close; 
+        #ifdef TIPS
+        if (TIPS > 1) in_ = mix(in_, 1., .38);
+        #endif
+        #ifdef SILK
+        in_ = mix(in_, 1., .5); leak *= 2.2; /* where tulip petals lie on each other the shade is soft and coloured, and a thin petal glows */
+        #endif
+        vec3 shade = folded(in_, c), through = pow(c, vec3(1.15)) * uGloss.z * leak, daylight = vec3(1., .96, .9), air = vec3(.96, .98, 1.03);
+        vec3 soft = smoothstep(vec3(-.34) - .3 * c, vec3(1.), vec3(k2)); float pit = smoothstep(.04, .96, a * GAP) * mix(1., .8 + .3 * h1, white); 
+        #ifdef TIPS
+        if (TIPS == 2) pit = mix(pit, 1., .55 * (1. - smoothstep(.45, .8, vP.y))); // the dish of a white one is not a grey ring
+        #endif
+        shade = mix(shade, c * mix(PITS, vec3(1.), pit), white);                    // the light goes in at one place and comes out beside it, red the furthest
         vec3 lit2 = mix(shade, c, .35 + .65 * in_) * daylight * 1.02 * soft * mix(.1 * c, vec3(1.), sun);
         lit2 *= mix(.6, 1., crowd); lit2 += shade * air * 1.42 * crowd;
         lit2 += through * (daylight * 1.15 * smoothstep(-.1, .9, -k2) * out2 + air * .5 * out2); // what shines through from the other side
         float graze = pow(1. - max(dot(N, E), 0.), 4.), glint = pow(max(dot(N, normalize(uKey + E)), 0.), 14.);
         lit2 += (daylight * (.075 * max(k2, 0.) + .1 * glint) * sun + air * (.02 + .2 * graze) * in_ * in_) * (.35 + 1.3 * slow) * crowd * (1. - .5 * fine.r * close); // the skin of a petal sends a little white light back before the colour, most of it seen along the petal
+        #ifdef SILK
+        lit2 += daylight * .3 * pow(max(dot(N, normalize(uKey + E)), 0.), 3.) * smoothstep(.8, .15, x) * smoothstep(.02, .3, t) * (.85 + .3 * slow) * sun * crowd * (1. - .6 * white); /* satin: one soft band of shine down the middle of a petal, not a dot */
+        lit2 += pow(c, vec3(.85)) * daylight * .4 * smoothstep(0., .8, -k2) * smoothstep(.15, .7, t) * crowd; /* a petal that stands against the light glows */
+        #endif
         lit2 *= mix(1., HUSH * mix(.55, 1., pit), white); // light runs from petal to petal until white has no shade left; an eye wants to see the petals
+        if (vP.w < 1.5) lit2 = tuned(lit2, vOwn);
+        #ifdef TIPS
+        if (TIPS > 1 && vP.w < 1.5) lit2.g = mix(lit2.g, max(lit2.g, lit2.r * .9), .75 * smoothstep(.75, .88, vOwn.g / vOwn.r) * smoothstep(.5, .3, vOwn.b / vOwn.r)); // a lemon one stays yellow in its shade, not amber
+        #endif
         gl_FragColor = vec4(film(shaded(lit2, sun)), 1.);
         #include <colorspace_fragment>
         return;
