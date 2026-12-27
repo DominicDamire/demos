@@ -74,18 +74,22 @@ export class Kit {
     for (let i = 0; i < k; i++) { const p = m + i * 2, q = m + ((i + 1) % k) * 2; this.i.push(p, q, p + 1, q, q + 1, p + 1); }
     return this;
   }
-  leaf(p, n, size, turn) {
-    const l = hypot(...n) || 1, m = n.map(x => x / l), up = abs(m[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0], u = [m[1] * up[2] - m[2] * up[1], m[2] * up[0] - m[0] * up[2], m[0] * up[1] - m[1] * up[0]], w = [m[1] * u[2] - m[2] * u[1], m[2] * u[0] - m[0] * u[2], m[0] * u[1] - m[1] * u[0]], q = this.n;
-    for (const [a, s] of [[0, 1], [1.4, 0.55], [PI, 1], [PI + 1.4, 0.55]]) { const c = cos(a + turn) * size * s, d = sin(a + turn) * size * s; this.v(p[0] + u[0] * c + w[0] * d, p[1] + u[1] * c + w[1] * d, p[2] + u[2] * c + w[2] * d, m[0] * 0.6, m[1] * 0.6 + 0.55, m[2] * 0.6); }
-    this.i.push(q, q + 1, q + 2, q, q + 2, q + 3); return this;
+  // a twig out of LEAVES laid along a path: side to side it is w wide, lit as if it were part of the round of the bush (n), dark at its foot. aSurf is its place in the picture
+  twig(path, side, w, tile, n, c, foot = 0.3) {
+    const k = path.length - 1, u = tile % 2 / 2 + 0.004, v = floor(tile / 2) / 2 + 0.496;
+    path.forEach((p, j) => { const t = j / k, g = mix(foot, 1.1, Math.sqrt(t)); this.c = c.map(x => x * g); for (const e of [-1, 1]) { this.s = [u + (e + 1) * 0.246, v - t * 0.492]; this.v(p[0] + side[0] * e * w / 2, p[1] + side[1] * e * w / 2, p[2] + side[2] * e * w / 2, ...n); } });
+    for (let j = 0, q = this.n - 2 * k - 2; j < k; j++, q += 2) this.i.push(q, q + 1, q + 3, q, q + 3, q + 2); return this;
   }
   geometry() { const g = new THREE.BufferGeometry(), size = { aIn: 4, aBase: 1, aDir: 2, aSurf: 2 }; for (const [k, v] of Object.entries(this.a)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, size[k] || 3)); g.setIndex(this.i); this.a = null; return g; }
 }
 
 // ---------------------------------------------------------------- the pieces
-const PALE = '#c9cdca', CONC = '#a9aca8', ALU = '#a67c50', BAND = '#d3c5ab', STONE_C = '#cdbfa6', WOOD_C = '#a8683a', DARK = '#2b3336'; // ALU: bronze-anodised fins and rails. BAND: pale champagne metal at every floor
+const PALE = '#c9cdca', CONC = '#a9aca8', ALU = '#a67c50', BAND = '#d3c5ab', STONE_C = '#cdbfa6', WOOD_C = '#a8683a', DARK = '#2b3336', TROUGH = '#b3ab9c', SOIL = '#2a2018'; // ALU: bronze-anodised fins and rails. BAND: pale champagne metal at every floor
 const STONE = 0.777, WOOD = 0.666, RAW = 0.888;                                                    // these two roughnesses also tell the shader to draw stone blocks, timber boards or concrete as it comes out of its shutters
 function build() {
+  // a planter: four walls with a rim, soil a hand below it, and two rows of plants leaning out over the long sides (seed 0: only the soil)
+  const box = (x, z, w, d, y, h, t, seed) => { solid.at(t, 0.05, 99, GROW, y).look(STONE_C, STONE); for (const e of [-1, 1]) solid.box(x + e * (w / 2 - 0.035), y + h / 2, z, 0.07, h, d).box(x, y + h / 2, z + e * (d / 2 - 0.035), w - 0.14, h, 0.07); solid.look(SOIL, 1).box(x, y + h / 2 - 0.04, z, w - 0.14, h - 0.08, d - 0.14); if (!seed) return;
+    const long = w > d, L = max(w, d) - 0.5, W = min(w, d), n = max(2, round(L / 0.45)), pts = []; for (const e of W > 0.9 ? [-1, 1] : [1]) for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * L, c = W > 0.9 ? e * W * 0.24 : 0; pts.push(long ? [x + a, z + c, 0, e] : [x + c, z + a, e, 0]); } planting(leaf, pts, y + h - 0.08, t + 0.03, y, seed); };
   const solid = new Kit(), leaf = new Kit(), g = { position: [], normal: [], aTan: [], aCell: [], aUv: [], aIn: [], aBase: [], aDir: [] }, gi = [], c = { position: [], normal: [], aIn: [], aBase: [], aDir: [], aUp: [] }, ci = [];
   // one unit of curtain wall between outline points p and q. cell: panel, storey, kind (0 a flat, 1 the lobby, 2 the link, 3 a garden floor), seed. Both sides know the width
   const unit = (p, q, y0, h, cell, t) => {
@@ -124,9 +128,14 @@ function build() {
       if (!belt) { solid.dir = [0, 0]; solid.at(glassAt(l) + 0.12, 0.03, 99, GROW, level(l) - 0.36).look(BAND, 0.3, 0.55).band(ring(b, -0.1), level(l) - 0.36, level(l) + 0.04); }
       solid.dir = [0, 0];
     }
-    // the planted belt: an open storey-high terrace all the way round, two floors tall
-    const y = level(b.belt), t = glassAt(b.belt) + 0.3; solid.at(t - 0.2, 0.05).look(BAND, 0.35, 0.4); solid.under(ring(b, -0.12), y - 0.36).look(WOOD_C, WOOD).under(ring(b, -0.1), y + 2 * FH - 0.37).look(BAND, 0.35, 0.4).band(ring(b, -0.12), y - 0.36, y + 0.06).band(ring(b, -0.12), y + 2 * FH - 0.36, y + 2 * FH + 0.02);
-    for (let i = 0; i < n; i++) clear(face[i], face[(i + 1) % n], y, y + 1.15, y + 1.15, t); const bed = ring(b, 0.75, RAD - 0.75, 1.1); bed.forEach((p, i) => shrub(leaf, [p[0], y + 0.75, p[1]], 0.62 + 0.25 * sin(i * 2.3), 26, t + 0.02, y)); ring(b, 1.1, RAD - 1.1, 5.6).forEach((p, i) => tree(leaf, solid, [p[0], y, p[1]], 4.7, i + 40 * b.k, t, 5));
+    // the sky garden: two open storeys, each with a trough of soil all the way round at its edge. The glass stands behind the plants, so nothing grows through it, and the trees end under the floor above
+    { const y = level(b.belt), t = glassAt(b.belt) + 0.3, off = d => face.map(([x, z, nx, nz]) => [x - nx * d, z - nz * d, nx, nz]), flat = (P, Q, y) => { for (let i = 0; i < n; i++) { const a = P[i], c = P[(i + 1) % n], d = Q[(i + 1) % n], e = Q[i]; solid.quad([[a[0], y, a[1]], [c[0], y, c[1]], [d[0], y, d[1]], [e[0], y, e[1]]], [0, 1, 0]); } };
+      const [lip, o, oi, ii, ic] = [-0.12, 0.04, 0.1, 0.74, 0.8].map(off), back = P => P.map(([x, z, nx, nz]) => [x, z, -nx, -nz]).reverse(), rail = off(0.86);
+      solid.at(t - 0.2, 0.05).look(BAND, 0.35, 0.4).under(ring(b, -0.12), y - 0.36).look(WOOD_C, WOOD).under(ring(b, -0.1), y + 2 * FH - 0.37).under(ring(b, -0.1), y + FH - 0.37).look(BAND, 0.35, 0.4); for (const h of [0, FH, 2 * FH]) solid.band(lip, y + h - 0.36, y + h + 0.05); flat(lip, o, y + 0.05); flat(lip, o, y + FH + 0.05);
+      for (const f of [0, 1]) { const Y = y + f * FH, top = Y + 0.62, T = t + f * 0.03; solid.at(T - 0.15, 0.05, 99, GROW, Y).look(TROUGH, 0.85).band(o, Y, top).band(back(ic), Y, top).band(back(oi), top - 0.09, top).band(ii, top - 0.09, top); flat(o, oi, top); flat(ii, ic, top); solid.look(SOIL, 1); flat(oi, ii, top - 0.08);
+        for (let i = 0; i < n; i++) clear(rail[i], rail[(i + 1) % n], Y, Y + 1.15, Y + 1.15, T);
+        const at = (d, step) => ring(b, 0, RAD, step).map(([x, z, nx, nz]) => [x - nx * d, z - nz * d, nx, nz]); planting(leaf, at(0.5, 0.46), top - 0.08, T, Y, f + 2 * b.k); trailing(leaf, at(0, 0.42), top, T + 0.03, Y + FH, f + 2 * b.k);
+        at(0.42, 2.75).forEach((p, i) => { if (i % 2) tree(leaf, solid, [p[0], top - 0.1, p[1]], 2.05 + (i * 7 % 5) * 0.07, i + 40 * b.k + 17 * f, T, 3); }); } }
     // the lobby, set back under the blade
     const low = ring(b, 2.6, 2.4); for (let i = 0; i < low.length; i++) unit(low[i], low[(i + 1) % low.length], 0, 2 * FH - 0.3, [i, 1, 1, b.k], 5.22 + i / low.length * 0.08);
     solid.at(5.2, 0.05).look(STONE_C, STONE).band(ring(b, -0.16), 2 * FH - 1.15, 2 * FH + 0.02).look(WOOD_C, WOOD).under(ring(b, -0.1), 2 * FH - 1.1);
@@ -139,7 +148,7 @@ function build() {
   // a terrace for every three-bedroom flat: on the garden roof of the shorter blade, and one above the other over it. Its size is the one in layouts.mjs
   { const r = FLATS['three-bed'].rooms.find(q => q.out), w = r.x1 - r.x0, z1 = A.z1 - RAD, z0 = z1 - (r.z1 - r.z0), x0 = A.x1 - 0.1, x1 = A.x1 + w;
     for (const l of FLATS['three-bed'].floors) { const y = level(l) + 0.05, t = glassAt(l) + 0.09; solid.at(t, 0.05).look('#d3d1c9', 0.7).box((x0 + x1) / 2, y - 0.16, (z0 + z1) / 2, x1 - x0, 0.32, z1 - z0); const e = [[x0, z0, 0, -1], [x1, z0, 0, -1], [x1, z0, 1, 0], [x1, z1, 1, 0], [x1, z1, 0, 1], [x0, z1, 0, 1]];
-      for (let i = 0; i < 6; i += 2) { clear(e[i + 1], e[i], y, y + 1.15, y + 1.15, t + 0.03); solid.look(ALU, 0.34, 0.85).bar([e[i][0], y + 1.17, e[i][1]], [e[i + 1][0], y + 1.17, e[i + 1][1]], 0.035); } shrub(leaf, [x1 - 0.6, y + 0.45, z1 - 0.7], 0.55, 30, t + 0.03, y); shrub(leaf, [x1 - 0.6, y + 0.4, z0 + 0.8], 0.45, 24, t + 0.03, y); } }
+      for (let i = 0; i < 6; i += 2) { clear(e[i + 1], e[i], y, y + 1.15, y + 1.15, t + 0.03); solid.look(ALU, 0.34, 0.85).bar([e[i][0], y + 1.17, e[i][1]], [e[i + 1][0], y + 1.17, e[i + 1][1]], 0.035); } for (const z of [z1 - 1.2, z0 + 1.2]) box(x1 - 0.42, z, 0.55, 1.9, y, 0.5, t + 0.03, l); } }
 
   // the crown: clear glass between tall fins, rising to the south, with the plant hidden behind it
   const top = ring(A), N = top.length;
@@ -148,8 +157,8 @@ function build() {
   // the garden on the east blade
   const roof = ring(B); solid.at(5.2, 0.05, 99, GROW, DECK - 0.7).look(BAND, 0.3, 0.55).band(ring(B, -0.14), DECK - 0.7, DECK + 0.25).at(5.2, 0.05, 99, GROW, DECK).look(WOOD_C, WOOD).slab(ring(B, 0.3), DECK, DECK + 0.08);
   roof.forEach((p, i) => clear(p, roof[(i + 1) % roof.length], DECK, DECK + 1.5, DECK + 1.5, 5.3)); solid.at(5.28, 0.05, 99, GROW, DECK).look('#8d8f8a', 0.9);
-  for (const [x, z, w, d] of [[9.5, 11.2, 9, 1.3], [15, 3, 1.3, 9], [9, -5.8, 8, 1.3]]) { solid.box(x, DECK + 0.4, z, w, 0.7, d); const n = round(max(w, d) / 0.8); for (let i = 0; i < n; i++) shrub(leaf, [x + (w > d ? (i / (n - 1) - 0.5) * w : 0), DECK + 1, z + (d > w ? (i / (n - 1) - 0.5) * d : 0)], 0.6, 40, 5.36, DECK); }
-  [[6.5, 11], [12, 11], [15, 0], [15, 6], [8, -5.8]].forEach(([x, z], i) => tree(leaf, solid, [x, DECK + 0.5, z], 5.6, 70 + i, 5.38, 9));
+  for (const [x, z, w, d] of [[9.5, 11.2, 9, 1.3], [15, 3, 1.3, 9], [9, -5.8, 8, 1.3]]) box(x, z, w, d, DECK + 0.08, 0.7, 5.3, 50 + x);
+  [[6.5, 11], [12, 11], [15, 0], [15, 6], [8, -5.8]].forEach(([x, z], i) => tree(leaf, solid, [x, DECK + 0.6, z], 5.2, 70 + i, 5.38, 5));
   solid.at(5.3, 0.05, 99, GROW, DECK).look(ALU, 0.4, 0.7); for (let i = 0; i < 9; i++) solid.box(9, DECK + 3, -1.5 + i * 0.75, 6, 0.18, 0.09); for (const [x, z] of [[6.2, -1.5], [11.8, -1.5], [6.2, 4.5], [11.8, 4.5]]) solid.box(x, DECK + 1.5, z, 0.12, 3, 0.12);
 
   // street level: canopy, trees, benches of pale stone
@@ -158,21 +167,47 @@ function build() {
   solid.at(5.2, 0.05).look(STONE_C, STONE); for (const s of [1, -1]) solid.box(0, 6.05, s * 5.1, 7.4, 1.15, 0.5);
   solid.at(5.3, 0.05, 99, GROW, 0).look(ALU, 0.34, 0.85).box(-1.75, 1.6, 5.35, 0.18, 3.2, 0.5).box(1.75, 1.6, 5.35, 0.18, 3.2, 0.5).box(0, 3.28, 5.35, 3.68, 0.2, 0.5); for (const x of [-1.6, -0.82, -0.04, 0.04, 0.82, 1.6]) solid.box(x, 1.55, 5.3, 0.07, 3.1, 0.08); solid.box(0, 0.12, 5.3, 3.4, 0.2, 0.08); for (const x of [-0.95, -0.17, 0.17, 0.95]) solid.bar([x, 0.8, 5.42], [x, 1.9, 5.42], 0.03);
   solid.at(5.1, 0.05).look(STONE_C, STONE).box(0, 0.03, 12.4, 13, 0.1, 13.6).look(DARK, 0.8).box(0, 0.09, 6.6, 3.2, 0.03, 1.5);
-  for (const x of [-3, 3]) { solid.at(5.33, 0.05, 99, GROW, 0).look(STONE_C, STONE).box(x, 0.45, 6.4, 0.95, 0.9, 0.95); shrub(leaf, [x, 1.75, 6.4], 0.75, 90, 5.4, 0); solid.look('#5a5044', 0.95).bar([x, 0.8, 6.4], [x, 1.5, 6.4], 0.05); }
+  for (const x of [-3, 3]) { box(x, 6.4, 0.95, 0.95, 0, 0.9, 5.33, 0); solid.at(5.35, 0.05, 99, GROW, 0).look('#5a5044', 0.95).bar([x, 0.8, 6.4], [x, 1.5, 6.4], 0.035, 0.03, 6); ball(leaf, [x, 1.75, 6.4], 0.5, 70, 5.4); }
   for (const x of [-4.3, 4.3]) { solid.at(5.34, 0.05, 99, GROW, 0).look(STONE_C, STONE).box(x, 0.24, 14.6, 0.9, 0.48, 4.6).look(WOOD_C, WOOD).box(x, 0.52, 14.6, 0.84, 0.08, 4.4); }
-  [[-12, 14.5], [-20, 13], [-6, 17.5], [22, 16.5], [-24, 2], [-24, -8], [-23, -18], [22.5, -14], [12, -17.5], [2, -18.5], [-9, -24], [6, -28], [-18, -32], [18, -30], [26, -24]].forEach(([x, z], i) => tree(leaf, solid, [x, 0, z], 8 + (i * 7 % 5), i + 9, 5.42 + i * 0.008, 9));
-  for (const [x, z, w, d] of [[-9, 18.6, 7, 1.6], [13, 18.8, 8, 1.6], [-26, 8, 1.6, 7]]) { solid.at(5.4, 0.05, 99, GROW, 0).look(STONE_C, STONE).box(x, 0.3, z, w, 0.6, d); for (let i = 0; i < 6; i++) shrub(leaf, [x + (w > d ? (i / 5 - 0.5) * (w - 1) : 0), 0.95, z + (d > w ? (i / 5 - 0.5) * (d - 1) : 0)], 0.7, 34, 5.44, 0); }
+  [[-12, 14.5], [-20, 13], [-6, 17.5], [22, 16.5], [-24, 2], [-24, -8], [-23, -18], [22.5, -14], [12, -17.5], [2, -18.5], [-9, -24], [6, -28], [-18, -32], [18, -30], [26, -24]].forEach(([x, z], i) => tree(leaf, solid, [x, 0, z], 8 + (i * 7 % 5), i + 9, 5.42 + i * 0.008, 6));
+  for (const [x, z, w, d] of [[-9, 18.6, 7, 1.6], [13, 18.8, 8, 1.6], [-26, 8, 1.6, 7]]) box(x, z, w, d, 0, 0.6, 5.4, 80 + x);
 
   const geo = (o, idx, sizes) => { const q = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(o)) q.setAttribute(k, new THREE.Float32BufferAttribute(v, sizes[k] || 3)); q.setIndex(idx); return q; };
   return { solid: solid.geometry(), leaf: leaf.geometry(), glass: geo(g, gi, { aTan: 3, aCell: 4, aUv: 2, aIn: 4, aBase: 1, aDir: 2 }), clear: geo(c, ci, { aIn: 4, aBase: 1, aDir: 2, aUp: 1 }) };
 }
-function shrub(k, p, r, n, t, base) { const R = dice(floor(p[0] * 97 + p[2] * 31 + p[1] * 7)); k.at(t, 0.07, 99, GROW, base); for (let i = 0; i < n; i++) { const a = R() * PI * 2, z = R() * 2 - 1, q = Math.sqrt(1 - z * z), d = [cos(a) * q, z, sin(a) * q], s = r * (0.55 + 0.45 * R()), g = 0.55 + R() * 0.9 + d[1] * 0.35, c = R() > 0.93 ? [0.5, 0.36, 0.3] : [[0.075, 0.16, 0.045], [0.12, 0.19, 0.04], [0.06, 0.13, 0.075]][floor(abs(p[0] * 1.7 + p[2])) % 3]; k.look(c.map(x => x * g)); k.leaf([p[0] + d[0] * s, p[1] + d[1] * s * 0.8, p[2] + d[2] * s], d, r * 0.36 * (0.7 + R() * 0.6), R() * 6); } }
-function tree(k, bark, at, h, seed, t, thick) {
+// four twigs drawn on one square: big leaves, small leaves, grass, and one that hangs. Greys, the plant gives the green. The root is at the bottom of each
+function LEAVES() {
+  const S = 512, H = S / 2, cv = Object.assign(document.createElement('canvas'), { width: S, height: S }), x = cv.getContext('2d', { willReadFrequently: true }), R = dice(11), tone = v => `rgb(${v * 0.98},${v},${v * 0.86})`;
+  const leaf = (a, b, turn, l, w, v) => { x.save(); x.translate(a, b); x.rotate(turn); for (const [side, k] of [[1, 1], [-1, 0.78]]) { x.fillStyle = tone(v * k); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(w * side, -l * 0.42, 0, -l); x.fill(); } x.strokeStyle = tone(min(255, v * 1.16)); x.lineWidth = l > 24 ? 1.1 : 0.6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -l * 0.9); x.stroke(); x.restore(); };
+  const stem = (turn, len, bend, gap, l, w, lo, hi, open) => { let a = 0, b = -2, t = turn; const pts = []; for (let d = 0; d < len; d += gap) { pts.push([a, b, t, d / len]); a += sin(t) * gap; b -= cos(t) * gap; t += bend * gap / len + (R() - 0.5) * 0.08; } x.strokeStyle = '#77705c'; x.lineWidth = 1.8; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); pts.forEach(([a, b, t, q], i) => { if (q > 0.1) leaf(a, b, t + (i % 2 ? 1 : -1) * (open + R() * 0.4) * (1 - q * 0.5), l * (0.75 + R() * 0.45) * (1.05 - q * 0.35), w * (0.85 + R() * 0.3), mix(lo, hi, R())); }); };
+  [() => { for (const [n, lo, hi] of [[8, 70, 115], [8, 120, 185], [6, 165, 235]]) for (let i = 0; i < n; i++) stem((i / (n - 1) - 0.5) * 1.15 + (R() - 0.5) * 0.15, 160 + R() * 55, (R() - 0.5) * 0.5, 15, 34, 12, lo, hi, 0.75); },
+    () => { for (const [n, lo, hi] of [[12, 75, 120], [12, 125, 190], [9, 165, 235]]) for (let i = 0; i < n; i++) stem((i / (n - 1) - 0.5) * 1.2 + (R() - 0.5) * 0.12, 165 + R() * 60, (R() - 0.5) * 0.4, 7, 15, 6, lo, hi, 0.8); },
+    () => { for (let i = 0; i < 120; i++) { const f = (R() - 0.5) * 24, e = (R() + R() - 1) * 120, h = 130 + R() * 105 - abs(e) * 0.35, v = 85 + i + R() * 40; x.fillStyle = tone(min(240, v)); x.beginPath(); x.moveTo(f - 1.7, 0); x.quadraticCurveTo(f + e * 0.15, -h * 0.75, f + e, -h); x.quadraticCurveTo(f + e * 0.15 + 3, -h * 0.72, f + 1.7, 0); x.fill(); } },
+    () => { for (const [n, lo, hi] of [[5, 80, 130], [5, 135, 225]]) for (let i = 0; i < n; i++) { x.save(); x.translate((i / (n - 1) - 0.5) * 130 + (R() - 0.5) * 20, 0); stem((R() - 0.5) * 0.2, i % 2 ? 235 : 150 + R() * 60, (R() - 0.5) * 0.3, 10, 21, 10, lo, hi, 1.7); x.restore(); } }
+  ].forEach((draw, i) => { x.save(); x.beginPath(); x.rect(i % 2 * H + 1, floor(i / 2) * H + 1, H - 2, H - 2); x.clip(); x.translate((i % 2 + 0.5) * H, (floor(i / 2) + 1) * H); draw(); x.restore(); });
+  const d = x.getImageData(0, 0, S, S).data; for (let i = 0; i < d.length; i += 4) if (!d[i + 3]) d[i] = d[i + 1] = d[i + 2] = 130; // no dark rim round a leaf when it is drawn small
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), S, S); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+// what grows here: which twig, how high and wide (m), how many twigs, how far they lean out (radians), the green. Never one green: some olive, some grey, a little dark red
+const PLANTS = [[0, 0.66, 0.62, 9, 0.95, [0.2, 0.29, 0.1]], [1, 0.52, 0.55, 10, 1.05, [0.16, 0.25, 0.1]], [0, 0.98, 0.72, 10, 0.6, [0.14, 0.22, 0.09]], [2, 0.8, 0.8, 7, 0.6, [0.25, 0.28, 0.13]], [1, 0.62, 0.55, 9, 0.95, [0.28, 0.33, 0.22]], [0, 0.8, 0.66, 10, 0.75, [0.23, 0.32, 0.11]], [1, 0.72, 0.6, 10, 0.8, [0.22, 0.3, 0.09]], [2, 0.6, 0.7, 7, 0.8, [0.24, 0.31, 0.13]], [0, 0.56, 0.55, 8, 1, [0.21, 0.1, 0.085]]];
+const unitOf = v => { const l = hypot(...v) || 1; return v.map(x => x / l); };
+// a bush: every twig starts in the soil at p. One in three stands up, the rest lean out all round, so that it is full from the street and from above
+function bush(k, p, [tile, h, w, n, lean, c], R) { const a0 = R() * 6, big = 0.85 + R() * 0.35; for (let i = 0; i < n; i++) { const a = a0 + i * 2.4 + R() * 0.5, l = i % 3 ? lean * (0.55 + R() * 0.55) : lean * 0.25 * R(), L = h * big * (i % 3 ? 0.8 + R() * 0.3 : 0.85 + R() * 0.25), x = cos(a), z = sin(a), s = sin(l), u = cos(l), at = (q, drop) => [p[0] + x * (0.05 + s * L * q), p[1] - 0.02 + u * L * q - drop, p[2] + z * (0.05 + s * L * q)], g = 0.75 + R() * 0.5; k.twig([at(0, 0), at(0.55, 0), at(1, s * L * 0.16)], unitOf([-z, (R() - 0.5) * 0.4, x]), w * big * (0.85 + R() * 0.3), tile, unitOf([x * (0.35 + s), 0.75, z * (0.35 + s)]), c.map(v => v * g)); } }
+// plants along a bed, in drifts of three to six of a kind
+function planting(k, pts, y, t, base, seed) { const R = dice(seed * 131 + 7); k.at(t, 0.07, 99, GROW, base); let kind, left = 0; for (const p of pts) { if (!left--) { const was = kind; do kind = PLANTS[floor(R() * PLANTS.length)]; while (kind === was); left = 2 + floor(R() * 4); } const j = (R() - 0.5) * 0.22; bush(k, [p[0] + p[2] * j, y, p[1] + p[3] * j], kind, R); } }
+// what hangs: it starts in the soil behind the rim, lies over it and falls down the front of the trough. It comes from the top, so base is over it
+function trailing(k, pts, y, t, base, seed) { const R = dice(seed * 57 + 3); k.at(t, 0.08, 99, GROW, base); let left = 0, long = 0, g = 1; for (const [x, z, nx, nz] of pts) { if (!left--) { long = long ? 0 : 0.35 + R() ** 1.6 * 1.05; left = long ? 1 + floor(R() * 7) : 2 + floor(R() * 7); g = 0.85 + R() * 0.4; } if (!long) continue; for (let i = 0; i < 2; i++) { const L = long * (0.45 + R() * 0.65) * (left ? 1 : 0.6), m = (R() - 0.5) * 0.4, out = 0.13 + i * 0.05, q = (o, d) => [x + nx * o - nz * m, y + d, z + nz * o + nx * m]; k.twig([q(-0.24, -0.08), q(-0.04, 0.05 + i * 0.05), q(out - 0.03, 0.02), q(out + 0.03, -L * 0.45), q(out, -L)], [-nz, (R() - 0.5) * 0.25, nx], 0.5 + R() * 0.2, 3, unitOf([nx, 0.6, nz]), [0.17, 0.235, 0.1].map(v => v * g * (0.8 + R() * 0.3)), 0.6); } } }
+// a clipped ball on a stem
+function ball(k, p, r, n, t) { const R = dice(n); k.at(t, 0.07, 99, GROW, 0); for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, q = Math.sqrt(1 - y * y), a = i * 2.4, d = [cos(a) * q, y, sin(a) * q], s = unitOf([-d[2] + 0.01, (R() - 0.5) * 0.8, d[0]]), g = 0.8 + R() * 0.4; k.twig([[...p], p.map((v, j) => v + d[j] * r * (0.94 + R() * 0.1))], s, r * 1.1, 1, d, [0.16, 0.26, 0.11].map(v => v * g), 0.05); } }
+function tree(k, bark, at, h, seed, t, thick) { // thick: twigs on every branch tip
   const R = dice(seed * 977 + 5), tips = []; bark.at(t, 0.12, 99, GROW, at[1]).look('#5a5044', 0.95);
   const limb = (a, dir, len, r, n) => { const b = [0, 1, 2].map(i => a[i] + dir[i] * len); bark.bar(a, b, r, r * 0.68, n > 2 ? 6 : 3); if (n < 2) tips.push(b, [0, 1, 2].map(i => mix(a[i], b[i], 0.5))); if (!n) return;
     for (let i = 0; i < 3; i++) { const s = i / 3 * PI * 2 + R() * 1.2, o = 0.42 + R() * 0.4, d = [dir[0] + cos(s) * o, dir[1] * 0.9 + 0.12 + R() * 0.12, dir[2] + sin(s) * o], l = hypot(...d); limb([0, 1, 2].map(j => mix(a[j], b[j], 0.72 + 0.28 * i / 3)), d.map(x => x / l), len * (0.62 + R() * 0.16), r * 0.6, n - 1); } };
   limb(at, [0.02, 1, 0.01], h * 0.34, h * 0.014, 3); k.at(t + 0.04, 0.12, 99, GROW, at[1] + h * 0.3);
-  const mid = [at[0], at[1] + h * 0.68, at[2]]; for (const p of tips) for (let i = 0; i < thick; i++) { const q = [0, 1, 2].map(j => p[j] + (R() + R() + R() - 1.5) * h * 0.09), n = [q[0] - mid[0], q[1] - mid[1], q[2] - mid[2]], g = 0.6 + R() * 0.6 + n[1] / h * 0.5; k.look([[0.1, 0.2, 0.05], [0.15, 0.215, 0.05], [0.075, 0.16, 0.065]][seed % 3].map(x => x * g)); k.leaf(q, [n[0] + R() - 0.5, n[1] + R() - 0.3, n[2] + R() - 0.5], h * 0.024 * (0.7 + R() * 0.7), R() * 6); }
+  // the crown: a loose clump of twigs round every branch tip, lying every way, darker towards the middle and below, and lit as one round thing
+  const mid = [at[0], at[1] + h * 0.66, at[2]], c = [[0.25, 0.36, 0.13], [0.3, 0.38, 0.13], [0.2, 0.31, 0.13]][seed % 3], some = () => (R() + R() + R() - 1.5) * h * 0.085;
+  for (const p of tips) for (let i = 0; i < thick; i++) { const q = [p[0] + some(), p[1] + some() * 0.8, p[2] + some()], o = q.map((v, j) => (v - mid[j]) / h * 3), y = R() * 2 - 1, a = R() * 6.3, e = Math.sqrt(1 - y * y), d = unitOf([cos(a) * e + o[0] * 0.5, y + 0.25, sin(a) * e + o[2] * 0.5]), L = (0.1 + h * 0.038) * (0.8 + R() * 0.45), s = unitOf([-d[2] + 0.01, (R() - 0.5) * 1.2, d[0]]), g = (0.8 + R() * 0.4) * clamp(0.6 + hypot(...o) * 0.22 + o[1] * 0.28, 0.4, 1.15);
+    k.twig([q.map((v, j) => v - d[j] * L), q.map((v, j) => v + d[j] * L)], s, L * 2, 0, unitOf([o[0] + d[0] * 0.4, o[1] + 0.55, o[2] + d[2] * 0.4]), c.map(v => v * g), 0.6); }
 }
 // ---------------------------------------------------------------- shader pieces shared by every material
 const AZ_DAY = -1.12, AZ_DUSK = -2.45;                                                // where the sun stands, in radians from south, east positive: south-west by day, north-west at midsummer dusk
@@ -400,7 +435,7 @@ const VIEWS = {
 };
 // upright windows have the words above and below the picture: there the whole building is shown, so it never runs under them
 const UPRIGHT = { ...VIEWS, core: [[0, 48, 0], 8, 2, 330, [-33, 33, 0, 96, -30, 21]], floors: [[0, 88, 0], -11, 7, 400, [-33, 33, 0, 180, -30, 21]], glass: [[0, 84, 0], 14, -2, 250, [-17.5, 26, 0, 180, -14, 14]] };
-const TALL = 0.585, REST = 8.4e6, MOVING = 2.2e6;                                       // the tower's least share of the canvas height; the most pixels drawn when still and while things move
+const TALL = 0.585, MOST = 8.4e6, LEAST = 2.2e6;                                          // the tower's least share of the canvas height; the most pixels in a frame, and what a slow machine gets at least
 const STEPS = ['hero', 'drawing', 'ground', 'core', 'floors', 'glass', 'dusk', 'pick'];
 
 // lamps bleed a little into the evening. Taken from the finished picture, so it costs the day and the anti-aliasing nothing: what is bright, a quarter the size, and its own mip levels as the blur
@@ -421,12 +456,12 @@ class Bleed {
 
 export class Tower {
   constructor(canvas) {
-    this.canvas = canvas; this.p = 0; this.box = null; this.seenNow = true; this.pick = { n: 0, k: 0 }; this.yaw = 0; this.tilt = 0; this.leap = null; this.alive = true; this.moves = new Map();
+    this.canvas = canvas; this.p = 0; this.box = null; this.seenNow = true; this.pick = { n: 0, k: 0 }; this.yaw = 0; this.tilt = 0; this.leap = null; this.alive = true; this.most = MOST; this.moves = new Map();
     const small = this.small = matchMedia('(pointer: coarse)').matches || innerWidth < 900;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.debug.checkShaderErrors = /[?&]debug/.test(location.search); /* asking stops the page until the card is through */ r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(17, 1, 20, 5000);
-    const v = value => ({ value }); this.U = { uP: v(END), uWipe: v(999), uNight: v(0), uPaper: v(0), uHalo: v(0), uPick: v(new THREE.Vector3()), uDay: v(null), uDusk: v(null), uReal: v(0), uClouds: v(null), uGrain: v(null), uAside: v(new THREE.Vector2(24, 1)) }; this.L = { uFine: v(1), uRoom: v(null), uFrame: v(null), uWalls: v(new THREE.Vector3()), uBay: v(new THREE.Vector3()), uShown: v(0), uHome: v(new THREE.Vector4()), uLit: v(0), uCubeDay: v(null), uCubeDusk: v(null) };
+    const v = value => ({ value }); this.U = { uP: v(END), uWipe: v(999), uNight: v(0), uPaper: v(0), uHalo: v(0), uPick: v(new THREE.Vector3()), uDay: v(null), uDusk: v(null), uReal: v(0), uClouds: v(null), uGrain: v(null), uAside: v(new THREE.Vector2(24, 1)) }; this.L = { uFine: v(4), uRoom: v(null), uFrame: v(null), uWalls: v(new THREE.Vector3()), uBay: v(new THREE.Vector3()), uShown: v(0), uHome: v(new THREE.Vector4()), uLit: v(0), uCubeDay: v(null), uCubeDusk: v(null) };
     this.seen = new ResizeObserver(() => this.size()); this.sight = new IntersectionObserver(e => { this.seenNow = e.at(-1).isIntersecting; if (this.seenNow) this.ask(); }); this.sight.observe(canvas); this.ready = this.make();
   }
   async make() {
@@ -464,10 +499,11 @@ export class Tower {
     r.shadowMap.needsUpdate = true; this.cubes = [shot(0, small ? 512 : 1024), shot(1, 512)]; [L.uCubeDay.value, L.uCubeDusk.value] = this.cubes.map(c => c.texture); const pm = new THREE.PMREMGenerator(r); this.env = pm.fromCubemap(this.cubes[0].texture).texture; pm.dispose();
 
     const world = this.world = new THREE.Group(), base = this.base = new THREE.Group(); base.rotation.y = city.tower.rotY; base.add(world); scene.add(base);
-    const std = patch(new THREE.MeshStandardMaterial({ vertexColors: true, envMap: this.env }), U, { surf: true, tint: MADE, glow: 'outgoingLight += diffuseColor.rgb * (vec3(1.5, .98, .5) * vWork + vec3(1.5, .86, .4) * uNight * step(138.7, vAt.y) * exp((138.7 - vAt.y) / 7.));' }), leaf = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), U, { far: false, glow: 'outgoingLight += diffuseColor.rgb * uNight * (vec3(.16, .17, .22) + vec3(.9, .55, .26) * exp(-max(0., vWorld.y) / 7.));', tint: 'if (h1(floor(vWorld * 9.)) > smoothstep(5., 15., distance(vWorld, cameraPosition))) discard;' }); this.std = std;
-    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = s => { s.uniforms.uP = U.uP; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_MOVE); };
+    const std = patch(new THREE.MeshStandardMaterial({ vertexColors: true, envMap: this.env }), U, { surf: true, tint: MADE, glow: 'outgoingLight += diffuseColor.rgb * (vec3(1.5, .98, .5) * vWork + vec3(1.5, .86, .4) * uNight * step(138.7, vAt.y) * exp((138.7 - vAt.y) / 7.));' }), twigs = LEAVES(), leaf = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: twigs, alphaTest: 0.4, alphaToCoverage: true }), U, { far: false, glow: 'outgoingLight += diffuseColor.rgb * (.36 + uNight * (vec3(.42, .37, .34) + vec3(.42, .26, .12) * exp(-max(0., vWorld.y) / 7.)));', // light through the leaves, and by dusk from the rooms behind and the lamps below; both sides are lit as the bush is round, and leaves drawn small keep their thickness
+      tint: '\n#undef DOUBLE_SIDED\n{ vec2 q = fwidth(vMapUv) * 512.; diffuseColor.a *= 1. + .3 * max(0., log2(max(q.x, q.y))); } if (h1(floor(vWorld * 40.)) > smoothstep(1.5, 4., distance(vWorld, cameraPosition))) discard;' }); this.std = std;
+    const shade = () => { const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = s => { s.uniforms.uP = U.uP; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + V_MOVE); }; return depth; }, depth = shade();
     const add = (g, m, parent = world, cast = true) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.castShadow = cast; x.receiveShadow = true; x.customDepthMaterial = depth; parent.add(x); return x; };
-    const parts = build(); add(parts.solid, std); add(parts.leaf, leaf); add(parts.glass, glassOf(U, L)); add(parts.clear, clearOf(U, L), world, false).renderOrder = 3;
+    const parts = build(); add(parts.solid, std); for (const g of [parts.leaf]) { g.setAttribute('uv', g.getAttribute('aSurf')); g.deleteAttribute('aSurf'); add(g, leaf).customDepthMaterial = shade(); } add(parts.glass, glassOf(U, L)); add(parts.clear, clearOf(U, L), world, false).renderOrder = 3;
     await new Promise(ok => setTimeout(ok)); if (!this.alive) return;
     this.add = add; this.lines = drawing(U); this.piles = piles(U); this.piles.material.uniforms.uInk.value.set('#f2f8f6'); this.earth = earth(); base.add(this.lines.g, this.earth, this.piles);
     this.lamp = new THREE.PointLight('#ffc182', 0, 70, 1.6); this.lamp.position.set(0, 3.4, 13); base.add(this.lamp);
@@ -484,10 +520,12 @@ export class Tower {
     await site.send(() => this.draw()); if (!this.alive) return site.dispose(); this.works = site; this.shade = ''; this.detail = true; this.ask();
   }
   light(night) { this.sun.intensity = mix(4.4, 0.12, night); this.sun.color.set('#ffe6c4').lerp(new THREE.Color('#ff9a66'), night); this.hemi.intensity = mix(1.1, 0.6, night); this.hemi.color.set('#a9c8ec').lerp(new THREE.Color('#5b74a8'), night); this.hemi.groundColor.set('#8b8f8c').lerp(new THREE.Color('#2a2a38'), night); }
-  // big windows are capped by pixels drawn, not by pixel ratio: fewer while something moves, all of them again when it stops
-  sharp(moving, most = moving || this.trip ? MOVING : REST) { this.L.uFine.value = most === MOVING ? this.small ? 1 : 2 : 4; const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = min(devicePixelRatio, 2, Math.sqrt(most / (w * h))); if (abs(k - this.r.getPixelRatio()) > 0.01) this.r.setPixelRatio(k); }
-  size() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; const s = this.r.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) this.r.setSize(w, h, false); this.sharp(false); if (this.frame) cancelAnimationFrame(this.frame); this.frame = 0; this.draw(); }
-  ask() { if (this.frame || !this.alive || !this.open || !this.seenNow) return; this.frame = requestAnimationFrame(() => { this.frame = 0; this.sharp(true); this.draw(); clearTimeout(this.calm); this.calm = setTimeout(() => { if (this.alive && !this.frame) { this.sharp(false); this.draw(); } }, 160); }); }
+  // one sharpness, still or moving, so it is never seen to change. Big windows are capped by pixels drawn, not by pixel ratio
+  sharp() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = min(devicePixelRatio, 2, Math.sqrt(this.most / (w * h))); if (abs(k - this.r.getPixelRatio()) > 0.01) this.r.setPixelRatio(k); }
+  // only a machine that goes on for a second or more with under 25 frames in one gets fewer pixels: once, while things move, and for good. One long frame, or other work on the machine for a moment, is no reason
+  pace(gap) { if (gap > 250 || this.slow) return; this.lag = mix(this.lag ?? 16, min(gap, 100), 0.05); if (this.lag < 40) return; this.slow = true; this.most = max(LEAST, this.canvas.width * this.canvas.height / 2); this.L.uFine.value = this.small ? 1 : 2; }
+  size() { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (!w || !h) return; const s = this.r.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) this.r.setSize(w, h, false); this.sharp(); if (this.frame) cancelAnimationFrame(this.frame); this.frame = 0; this.draw(); }
+  ask() { if (this.frame || !this.alive || !this.open || !this.seenNow) return; const asked = performance.now(); this.frame = requestAnimationFrame(now => { this.frame = 0; this.pace(now - asked); this.sharp(); this.draw(); }); } // from being asked to being drawn: a slow finger is not a slow machine
   // 0 finished by day, 1 the drawing, 2 piles and raft, 3 the core, 4 the floors, 5 the glass, 6 finished at dusk, 7 the same from where you pick a floor
   making(p, leap = null) { this.want = clamp(p, 0, 7); if (this.want !== this.p || leap !== this.leap) { this.p = this.want; this.leap = leap; this.ask(); } return this; } // leap: straight from the finished tower by day (0) to the picker (1) or back, without building it
   place(...box) { if (String(box) !== String(this.box)) { this.box = box; this.ask(); } return this; } // the free part of the canvas, left, top, right, bottom in CSS pixels: whatever the chapter is about is fitted into it. The fifth: the words are beside the picture, so go close to the work
@@ -506,25 +544,25 @@ export class Tower {
   // out: the same path the other way, from the window back to where the page has the camera
   fly(id, n, ms = 0, out = false) {
     if (out) { this.trip = null; this.p = this.want; this.floor(n, 0); this.pose(this.canvas.clientWidth, this.canvas.clientHeight); }
-    const bay = bayOf(id), p0 = this.p, v = this.view, was = { ...v, h: v.h }, gap = bay.side + this.base.rotation.y - was.az, short = gap - round(gap / 2 / PI) * 2 * PI, long = ms || 1700 + 900 * abs(short) / PI, wait = 900 * abs(short) / PI / long; clearTimeout(this.calm); cancelAnimationFrame(this.frame); this.frame = 0; if (!out) this.floor(n, 350); this.L.uHome.value.set(bay.b.k, ...bay.panels, 0);
+    const bay = bayOf(id), p0 = this.p, v = this.view, was = { ...v, h: v.h }, gap = bay.side + this.base.rotation.y - was.az, short = gap - round(gap / 2 / PI) * 2 * PI, long = ms || 1700 + 900 * abs(short) / PI, wait = 900 * abs(short) / PI / long; cancelAnimationFrame(this.frame); this.frame = 0; if (!out) this.floor(n, 350); this.L.uHome.value.set(bay.b.k, ...bay.panels, 0);
     const T = this.trip = { was, bay, round: short, wait, y: level(n) + ARRIVE.eye, k: +out, seen: 0, late: 0 }; let pics = null; this.L.uShown.value = 0; { const r = this.base.rotation.y; this.L.uBay.value.set(bay.x * cos(r) + bay.z * sin(r), bay.z * cos(r) - bay.x * sin(r), bay.side + r); } this.room(setOf(id, n)).then(p => { pics = p; T.late = p ? T.late : 1e9; if (p && this.trip === T) { if (out) T.seen = 1; [this.L.uRoom.value, this.L.uFrame.value] = p; this.L.uWalls.value.set(...roomOf(id)); } });
     return new Promise(done => { let last = 0; const step = now => {
       if (!this.alive || this.trip !== T) return done(); const dt = last ? min(100, now - last) : 0; T.k = clamp(T.k + (out ? -dt : dt) / long); if (pics) T.seen = min(1, T.seen + dt / 250); if (T.k === 1) T.late += dt; last = now; // a long frame or a hidden tab holds the flight up, it does not skip it
       if (out) { if (!T.k) { this.land(); return done(); } } else if (p0 <= 1) { this.p = p0 * (1 - smooth(0, 0.3, T.k)); this.eve = smooth(0, 0.5, T.k); } else if (p0 < 6) this.p = mix(p0, 6, smooth(0, 0.5, T.k)); this.L.uHome.value.w = smooth(0, 0.25, T.k);
-      this.sharp(true); this.draw(); out || T.k < 1 || (T.seen < 1 && T.late < 1500) ? requestAnimationFrame(step) : done(); // on a slow line it waits a moment at the glass for the picture, then goes on without
+      this.draw(); out || T.k < 1 || (T.seen < 1 && T.late < 1500) ? requestAnimationFrame(step) : done(); // on a slow line it waits a moment at the glass for the picture, then goes on without
     }; requestAnimationFrame(step); });
   }
   // or the flat comes out to you: the camera rises over that floor and looks down, and the flat, which is drawn on its own canvas over this one, slides out under it (above.js). deck: a promise of what walk.js gives to drive it. Resolves with the camera at rest; out: the same way back
   soar(id, n, deck, cut = false, back = false) {
-    const bay = bayOf(id), r = this.base.rotation.y, az = bay.side + r, o = [sin(az), cos(az)], X = [bay.x * cos(r) + bay.z * sin(r), bay.z * cos(r) - bay.x * sin(r)], flat = FLATS[id]; clearTimeout(this.calm); cancelAnimationFrame(this.frame); this.frame = 0;
+    const bay = bayOf(id), r = this.base.rotation.y, az = bay.side + r, o = [sin(az), cos(az)], X = [bay.x * cos(r) + bay.z * sin(r), bay.z * cos(r) - bay.x * sin(r)], flat = FLATS[id]; cancelAnimationFrame(this.frame); this.frame = 0;
     if (back) { this.trip = null; this.p = this.want; this.pose(this.canvas.clientWidth, this.canvas.clientHeight); } const was = { ...this.view, h: this.view.h }; this.floor(n, cut ? 0 : 350);
     const end = (w, h) => { const e = rest(id, w, h), q = e.cx - middle(flat), z = e.slide - e.cz - 0.3; return { ...e, az: az + e.a, at: [X[0] - o[1] * q + o[0] * z, level(n), X[1] + o[0] * q + o[1] * z] }; }, gap = end(9, 9).az - was.az, round1 = gap - round(gap / 2 / PI) * 2 * PI;
     const T = this.trip = { was, end, round: round1, k: +back, s: +back, bay: { b: bay, X, o } }, long = back ? 600 + 220 * abs(round1) / PI : 640 + 360 * abs(round1) / PI; this.L.uHome.value.set(bay.b.k, ...bay.panels, 0); this.L.uShown.value = 0; let api = back ? deck : null; if (!back) deck.then(d => { api = d; }, () => { if (this.trip === T) T.lost = true; }); this.recess(id, n);
     return new Promise((done, no) => { let last = 0; const step = now => {
       if (!this.alive || this.trip !== T) return done(); if (T.lost) return no(new Error('the flat did not open')); const dt = last ? min(60, now - last) : 0; last = now;
       if (T.quit && !api) { T.k = cut ? 0 : max(0, T.k - dt / long); if (!T.k) { this.recess(); this.land(); return done(0); } } else if (cut) { if (api) T.k = T.s = +!back; } else if (back) { T.s = max(0, T.s - dt / 600); if (T.s < 0.72) T.k = max(0, T.k - dt / long); } else { T.k = min(1, T.k + dt / long); if (api && T.k > 0.34) T.s = min(1, T.s + dt / 640); }
-      this.L.uHome.value.w = smooth(0, 0.25, T.k); this.sharp(true); this.draw(); if (api) api.pose(this.cam.matrixWorld.elements, this.cam.projectionMatrix.elements, T.slide * smooth(0, 1, T.s), T.turn * smooth(0.5, 1, T.s), smooth(0.35, 1, T.s), T.bay);
-      if (back ? T.k > 0 || T.s > 0 : T.k < 1 || T.s < 1) return requestAnimationFrame(step); if (back) { this.recess(); this.land(); } else { this.sharp(false); this.draw(); } done();
+      this.L.uHome.value.w = smooth(0, 0.25, T.k); this.draw(); if (api) api.pose(this.cam.matrixWorld.elements, this.cam.projectionMatrix.elements, T.slide * smooth(0, 1, T.s), T.turn * smooth(0.5, 1, T.s), smooth(0.35, 1, T.s), T.bay);
+      if (back ? T.k > 0 || T.s > 0 : T.k < 1 || T.s < 1) return requestAnimationFrame(step); if (back) { this.recess(); this.land(); } done();
     }; requestAnimationFrame(step); });
   }
   hover(w, h, T = this.trip) { // the camera on its way up there: round to that side first, then nearer, and steeper all the time
@@ -580,5 +618,5 @@ export class Tower {
     let tall = this.trip?.px; if (!tall) { const one = this.span([0, 0, 70, 70 + FH, 0, 0]); tall = one[3] - one[1]; } U.uHalo.value = clamp(1.5 - tall / 17, this.trip ? 0 : 0.12, 1); this.r.render(this.scene, this.cam); { const k = night * (1 - paper) * (1 - this.L.uShown.value) * 0.5; if (k > 0.01 && !this.small) (this.bleed ||= new Bleed(this.r)).draw(k); } this.after?.();
   }
   async still(w, h, cx = 0.5) { await this.ready; const r = this.r, was = this.box; r.setPixelRatio(1); r.setSize(w, h, false); this.box = [w * cx - h, h * 0.07, w * cx + h, h * 0.93]; this.draw(w, h); const b = await new Promise(ok => this.canvas.toBlob(ok, 'image/webp', 0.86)); this.box = was; this.size(); return b; } // cx: how far across the picture the tower stands
-  dispose() { this.alive = false; this.works?.dispose(); cancelAnimationFrame(this.frame); clearTimeout(this.calm); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.bleed?.dispose(); this.r.dispose(); }
+  dispose() { this.alive = false; this.works?.dispose(); cancelAnimationFrame(this.frame); this.seen.disconnect(); this.sight.disconnect(); this.scene.traverse(o => { o.geometry?.dispose(); if (o.material) { for (const v of Object.values(o.material)) v?.isTexture && v.dispose(); o.material.dispose(); } }); this.cubes?.forEach(c => c.dispose()); this.env?.dispose(); this.bleed?.dispose(); this.r.dispose(); }
 }

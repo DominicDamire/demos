@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { BLADES, bayOf, level } from './town.js';
 
-const { PI, hypot, sin, cos, max, min, round } = Math;
+const { PI, hypot, sin, cos, max, min, round, floor } = Math;
 const WIDE = 400;                                                                     // the shadow map covers 2 x WIDE metres
 const rnd = (n) => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const inside = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -59,7 +59,7 @@ const many = (g, list) => { const i = new THREE.InstancedBufferGeometry(); for (
 
 // art: { ground, street, tree: textures, streets: city/streets.json }. The photographed fronts follow with town.paint(picture, run): run is given the pieces of the work one by one
 export function outlook(renderer, city, art, view, sun, low) {
-  const { ground, street, tree, streets } = art;
+  const { ground, street, tree, streets } = art, N = low ? 1024 : 2048; // N: points along one side of the shadow map
   const board = (data, S, n) => Object.assign(new THREE.DataArrayTexture(data, S, S, n), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 4, needsUpdate: true });
   const U = { ...view, uGround: { value: ground }, uStreet: { value: street }, uTree: { value: tree }, uFronts: { value: board(new Uint8Array(20).fill(90), 1, 5) }, uShade: { value: null }, uSun: { value: sun.clone() }, uTurnN: { value: new THREE.Matrix3() } };
   const LIT = `uniform sampler2D uView, uShade; uniform vec3 uSun; uniform mat3 uTurnN; uniform float uGain, uTurn, uHalf;
@@ -69,6 +69,7 @@ export function outlook(renderer, city, art, view, sun, low) {
     vec3 veiled(vec3 c, vec3 w) { vec3 d = w - cameraPosition; float l = length(d), e = clamp(asin(d.y / l) * 57.3, -12., 1.), q = l / 900.; return mix(c, far(d, e, 5.) * mix(1., .8, smoothstep(-3., 1., e)), 1. - exp(-q - q * q * q * q)); } // towards what the photograph shows in that direction, so the two meet in one colour
     // the sun at a place in the town, 0 to 1: under the height in the map it is in shadow. which: 0 buildings only, 1 with trees and cars
     float sunAt(vec3 p, int which) { vec2 q = p.xz / ${WIDE * 2}. + .5, e = abs(q - .5); float h = texture2D(uShade, q)[which], k = smoothstep(.46, .5, max(e.x, e.y)); return mix(smoothstep(-.2, .4, p.y - h), smoothstep(4., 24., p.y), k); }
+    float sunEdge(vec3 p) { const float m = ${(2 * WIDE / N).toFixed(6)}; vec2 g = p.xz / m - .5, f = fract(g); g -= f - .5; vec4 s; for (int i = 0; i < 4; i++) s[i] = sunAt(vec3((g + vec2(i & 1, i >> 1)) * m, p.y).xzy, 0); return mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y); } // the same between the four nearest points of the map: on a flat roof the edge of a tall shadow would show its steps
     const vec3 SUN = vec3(3.7, 2.45, 1.38), SKY = vec3(.74, .82, .95), WARM = vec3(.5, .39, .27); // the low sun, the sky, and light thrown back by sunlit streets
     vec3 light(vec3 N, float s, float open) { return (SKY * (.68 + .16 * N.y) + WARM * (.6 - .4 * N.y)) * open + SUN * max(dot(N, uSun), 0.) * s; }
     // what a window shows: sky above the skyline, the dark town under it
@@ -81,7 +82,7 @@ export function outlook(renderer, city, art, view, sun, low) {
     void main() {
       float top = vLook.x, r = vLook.y; int kind = int(vLook.z + .5); vec3 n = normalize(vN), N = normalize(uTurnN * n), V = normalize(vW - cameraPosition), col; float D = length(vW - cameraPosition);
       if (kind >= 6) { // roofs and what stands on them
-        float s = sunAt(vP + vec3(0., 1.1, 0.) + n * .4, 0); vec3 skin = kind == 6 ? mix(vec3(.17, .165, .16), vec3(.31, .3, .28), r) : kind == 7 ? mix(vec3(.3, .31, .32), vec3(.24, .13, .09), step(.6, r)) : vec3(.42, .43, .44);
+        float s = sunEdge(vP + vec3(0., 1.1, 0.) + n * .4); vec3 skin = kind == 6 ? mix(vec3(.17, .165, .16), vec3(.31, .3, .28), r) : kind == 7 ? mix(vec3(.3, .31, .32), vec3(.24, .13, .09), step(.6, r)) : vec3(.42, .43, .44);
         if (kind == 7 && n.y < .5) skin *= .7 + .3 * smoothstep(.3, .6, fract(vP.y * 3.)); if (kind == 6) { skin *= .78 + .3 * vn(vP.xz * .35) + .14 * vn(vP.xz * 2.3); vec2 f = abs(fract(vP.xz * mat2(.88, .47, -.47, .88) / vec2(1.1, 9.)) - .5); skin *= 1. - .16 * smoothstep(.46, .49, max(f.x, f.y)) * smoothstep(160., 60., D); }
         else if (n.y < .5) { float y = fract(vP.y * 7.); skin *= kind == 8 ? .55 + .45 * smoothstep(.2, .5, y) : 1.; }
         col = skin * light(N, s, 1.);
@@ -120,8 +121,9 @@ export function outlook(renderer, city, art, view, sun, low) {
   const land = mat(`varying vec3 vP, vW; void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
     uniform sampler2D uGround, uStreet; varying vec3 vP, vW;
     void main() { float r = length(vP.xz); if (r > 880.) discard; vec3 V = vW - cameraPosition; float D = length(V); vec3 g = texture2D(uGround, clamp(vP.xz / 1800. + .5, .001, .999)).rgb; vec2 p = vP.xz, e = abs(p) / ${streets.half}.;
-      float turf = smoothstep(.42, .56, vn(p / 34.) * .75 + vn(p / 9.) * .25); vec3 c = mix(mix(vec3(.21, .195, .17), vec3(.095, .115, .04), turf), vec3(.066, .066, .07), smoothstep(.2, .7, g.g)); c *= .8 + .4 * vn(p / 5.);
-      float k = 1. - smoothstep(.9, 1., max(e.x, e.y)); if (k > 0.) c = mix(c, texture2D(uStreet, p / ${streets.half * 2}. + .5).rgb, k);
+      float k = 1. - smoothstep(.9, 1., max(e.x, e.y)); vec3 c = vec3(0.);
+      if (k < 1.) { float turf = smoothstep(.42, .56, vn(p / 34.) * .75 + vn(p / 9.) * .25); c = mix(vec3(.118, .115, .058), vec3(.078, .1, .034), turf); c = mix(c, vec3(.05, .066, .026), .7 * smoothstep(.55, .8, vn(p / 21. + 7.))); c = mix(c, vec3(.13, .124, .112), smoothstep(.95, .78, g.r) * (.35 + .65 * smoothstep(.35, .6, vn(p / 13. + 3.)))); c = mix(c, vec3(.066, .066, .07), smoothstep(.2, .7, g.g)); c *= .8 + .4 * vn(p / 5.); } // beyond the picture of the streets: dry and fresh grass, rough patches, yards beside the houses, streets
+      if (k > 0.) c = mix(c, texture2D(uStreet, p / ${streets.half * 2}. + .5).rgb, k);
       float fine = smoothstep(90., 15., D) * (c.g > c.r * 1.08 ? 1. : .3); c *= 1. + fine * (.34 * (vn(p * 9.) - .5) + .3 * (vn(p * 27.) - .5));
       float s = 0.; for (int i = 0; i < 4; i++) s += sunAt(vec3(p.x + (i < 2 ? -.3 : .3), .5, p.y + (i % 2 == 0 ? -.3 : .3)), 1) * .25; float open = mix(.38, 1., g.r); vec3 col = c * light(vec3(0., 1., 0.), s, open);
       float water = smoothstep(.45, .6, g.b); if (water > 0.) { vec3 R = normalize(vec3(V.x, -V.y, V.z)) + vec3(vn(p * .9) - .5, 0., vn(p * .9 + 40.) - .5) * .06; float fr = .06 + .94 * pow(1. - max(-V.y / D, 0.), 4.); col = mix(col, mix(vec3(.022, .028, .024), mirror(normalize(R), 4.), fr), water); }
@@ -134,22 +136,29 @@ export function outlook(renderer, city, art, view, sun, low) {
       if (vPart > .5) { col = vec3(.02) * light(N, s, .8); if (length(vec2(abs(x) - 1.3, y - .33)) < .2) col = vec3(.25) * light(N, s, .7); shine = 0.; } else { if (glass > .5) { col = vec3(.015); shine = .14 + .8 * pow(1. - max(-dot(V, N), 0.), 4.); } if (y < .42) { col *= .35; shine *= .3; } if (y > .6 && y < .8 && abs(vL.z) > .42 && (x > 1.88 || x < -2.)) col = x > 0. ? vec3(.3, .31, .32) : vec3(.3, .015, .012); if (side < .5 && x > 2. && y < .56) col = vec3(.02); if (side > .5 && length(vec2(abs(x) - 1.3, y - .33)) < .4) { col = vec3(.01); shine = 0.; } }
       col += mirror(reflect(V, N), 5.) * shine; gl_FragColor = vec4(veiled(col, vW), 1.); OUT; }`);
   const lamps = mat(PUT, `varying vec3 vL, vO, vN, vW; varying float vPart, vR; void main() { vec3 N = normalize(vN); vec3 col = vec3(.07, .072, .075) * light(N, sunAt(vO + vec3(0., .5, 0.), 0), 1.); if (vPart > 1.5 && N.y < -.5) col = vec3(1.3, 1., .65); gl_FragColor = vec4(veiled(col, vW), 1.); OUT; }`);
-  // trees: a picture that turns to you, one taken level and one from above. Lit as a ball of leaves, with the sun shining through
-  const TREE = { size: 7.682, high: 6.382 }, green = mat(`attribute vec4 aAt; varying vec2 vUv, vQ; varying vec3 vC, vW, vR, vU, vF; varying float vK; varying vec3 vT;
-    void main() { float k = aAt.z / ${TREE.high}, seed = aAt.w; vec4 m = modelMatrix * vec4(aAt.x, aAt.z * .5, aAt.y, 1.); vec3 d = cameraPosition - m.xyz; float el = atan(d.y, length(d.xz)), row = step(.4, el), a = row * .7854; vec3 h = normalize(vec3(d.x, 0., d.z)); vR = vec3(h.z, 0., -h.x); vU = vec3(-h.x * sin(a), cos(a), -h.z * sin(a)); vF = vec3(h.x * cos(a), sin(a), h.z * cos(a));
-      vQ = position.xy; float flip = fract(seed * 13.) < .5 ? -1. : 1.; vUv = vec2((floor(seed * 4.) + position.x * flip * .5 + .5) / 4., (1. - row + position.y * .5 + .5) / 2.); vec4 w = m + vec4((vR * position.x * (.92 + .3 * fract(seed * 29.)) + vU * position.y) * .5 * ${TREE.size} * k, 0.); vW = w.xyz; vK = seed; vT = vec3(aAt.x, aAt.z * (.5 + position.y * .5), aAt.y); vC = m.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`, `
-    uniform sampler2D uTree; varying vec2 vUv, vQ; varying vec3 vC, vW, vR, vU, vF; varying float vK; varying vec3 vT;
-    void main() { vec4 t = texture2D(uTree, vUv); float a = (t.a - .42) / max(fwidth(t.a), .08) + .5; if (a < .3) discard; vec2 q = (vQ - vec2(0., .22)) / vec2(.72, .62); float z = sqrt(max(0., 1. - dot(q, q))); vec3 N = normalize(vR * q.x + vU * q.y + vF * (z + .25)); float leaf = smoothstep(-.42, -.2, vQ.y);
-      vec3 skin = t.rgb * (leaf > .5 ? mix(vec3(1.05, 1.25, .8), vec3(1.6, 1.3, .7), fract(vK * 17.) * .6) : vec3(1.2)); float s = sunAt(vT, 0), clump = clamp(dot(t.rgb, vec3(9.)), .35, 1.3); vec3 V = normalize(vW - cameraPosition); float through = pow(max(dot(V, uSun), 0.), 3.) * (1. - .75 * z) * .7 + .1;
-      vec3 col = skin * (light(N, s * .85, .55 + .45 * smoothstep(-.6, .7, vQ.y)) + SUN * s * leaf * through * vec3(.75, .85, .3) * clump); gl_FragColor = vec4(veiled(col, vW), clamp(a, 0., 1.)); OUT; }`, { alphaToCoverage: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  // trees: a picture that turns to you, taken level (row 0) and from 45 degrees up (row 1), the one passing into the other as you look down more steeply. Lengths are in half a picture, 3.841 m of the tree it was taken of.
+  // The crown hangs where it truly is, CROWN over the ground, and the trunk runs from under it to the true foot, so a tree stands on its spot from every angle. Lit as a ball of leaves, with the sun shining through
+  const TREE = { half: 3.841, high: 6.382, crown: 0.93 }, green = mat(`attribute vec4 aAt; varying vec2 vQ; varying vec3 vW, vR, vU, vF, vT; flat varying vec4 vTree; flat varying float vFoot;
+    void main() { float S = aAt.z * ${(TREE.half / TREE.high).toFixed(4)}, seed = aAt.w, H = ${TREE.crown} * S; vec4 m = modelMatrix * vec4(aAt.x, H, aAt.y, 1.); vec3 d = cameraPosition - m.xyz; float D = length(d); vF = d / D; vR = normalize(vec3(vF.z, 0., -vF.x)); vU = cross(vF, vR);
+      vFoot = -${TREE.crown} * vU.y * D / (D + H * vF.y) - .05 * vF.y; vQ = vec2(position.x * .8, position.y * .91 - .09); // where the foot is seen, under the middle of the crown
+      vec3 w = m.xyz + (vR * vQ.x * (.92 + .3 * fract(seed * 29.)) + vU * vQ.y) * S; w += (cameraPosition - w) * .3 * S * abs(vF.y) / D; // a little nearer, or a wall behind it would cut the top
+      vTree = vec4(floor(seed * 4.), fract(seed * 13.) < .5 ? -1. : 1., smoothstep(.45, .8, asin(vF.y)), fract(seed * 17.)); vW = w; vT = vec3(aAt.x, H + vQ.y * vU.y * S, aAt.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`, `
+    uniform sampler2D uTree; varying vec2 vQ; varying vec3 vW, vR, vU, vF, vT; flat varying vec4 vTree; flat varying float vFoot;
+    // one of the two pictures at this place: the crown as it is, down to its last leaves, and under it the trunk of the level picture, as long as it is seen
+    vec4 seen(float row, vec4 g) { const float top = -.58; float y = vQ.y + .1, k = (vQ.y - vFoot) / max(top - .1 - vFoot, .001), trunk = step(y, top); y = mix(y, mix(-.83, top, k), trunk); row *= 1. - trunk; vec4 t = textureGrad(uTree, vec2((vTree.x + vQ.x * vTree.y * .5 + .5) / 4., (1. - row + y * .5 + .5) / 2.), g.xy, g.zw); t.a *= 1. - trunk * max(step(k, 0.), step(.11, abs(vQ.x))); return t; }
+    // only the picture that shows is read, both while they pass over
+    void main() { vec2 at = vQ * vec2(vTree.y / 8., .25); vec4 g = vec4(dFdx(at), dFdy(at)), none = vec4(0.); float k = vTree.z; vec4 t0 = k < 1. ? seen(0., g) : none, t = k > 0. ? seen(1., g) : none; float e = mix(t0.a, t.a, k); t = vec4(mix(t0.rgb, t.rgb, k * t.a / max(e, .001)), e); float a = (t.a - .42) / max(fwidth(t.a), .08) + .5; if (a < .3) discard;
+      vec2 p = vec2(vQ.x, vQ.y + .1), q = (p - vec2(0., .22)) / vec2(.72, .62); float z = sqrt(max(0., 1. - dot(q, q))); vec3 N = normalize(vR * q.x + vU * q.y + vF * (z + .25)); float leaf = smoothstep(-.6, -.55, p.y);
+      vec3 skin = t.rgb * mix(vec3(1.2), mix(vec3(1.05, 1.25, .8), vec3(1.6, 1.3, .7), vTree.w * .6), leaf); float s = sunAt(vT, 0), clump = clamp(dot(t.rgb, vec3(9.)), .35, 1.3); vec3 V = normalize(vW - cameraPosition); float through = pow(max(dot(V, uSun), 0.), 3.) * (1. - .75 * z) * .7 + .1;
+      vec3 col = skin * (light(N, s * .85, .55 + .45 * smoothstep(-.6, .7, p.y)) + SUN * s * leaf * through * vec3(.75, .85, .3) * clump); gl_FragColor = vec4(veiled(col, vW), clamp(a, 0., 1.)); OUT; }`, { alphaToCoverage: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 
-  const flat4 = new THREE.PlaneGeometry(2, 2), put = (l) => l.map(([x, z, a], i) => [x, z, a, rnd(i + 3)]), plane = new THREE.PlaneGeometry(1800, 1800).rotateX(-PI / 2), body = bodies(city.buildings);
+  const flat4 = new THREE.PlaneGeometry(2, 2), put = (l) => l.map(([x, z, a], i) => [x, z, a, rnd(i + 3)]), further = Array.from({ length: floor((streets.far?.length || 0) / 3 * (low ? 0.4 : 1)) }, (_, i) => [streets.far[i * 3], streets.far[i * 3 + 1], streets.far[i * 3 + 2] / 10]), plane = new THREE.PlaneGeometry(1800, 1800).rotateX(-PI / 2), body = bodies(city.buildings);
   const town = new THREE.Group(), add = (g, m, o) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.renderOrder = o; x.matrixAutoUpdate = false; town.add(x); return x; }; // after the rooms, so that only what shows through the glass is worked out
-  const near = (c) => hypot(c[0] - city.tower.x, c[1] - city.tower.z) < 60, all = put(streets.cars); for (const fine of [true, false]) add(many(carShape(fine), all.filter((c) => near(c) === fine)), cars, 1); /* the full shape only where it can be told apart */ add(many(post(), put(streets.lamps)), lamps, 1); const wood = many(flat4, streets.trees); add(body, walls, 2); add(wood, green, 3); add(plane, land, -9); town.matrixAutoUpdate = false; town.small = town.children.filter((o) => o.renderOrder === 1);
+  const near = (c) => hypot(c[0] - city.tower.x, c[1] - city.tower.z) < 60, all = put(streets.cars); for (const fine of [true, false]) add(many(carShape(fine), all.filter((c) => near(c) === fine)), cars, 1); /* the full shape only where it can be told apart */ add(many(post(), put(streets.lamps)), lamps, 1); const wood = many(flat4, [...streets.trees, ...put(further)]); add(body, walls, 2); add(wood, green, 3); add(plane, land, -9); town.matrixAutoUpdate = false; town.small = town.children.filter((o) => o.renderOrder === 1);
 
   // once, after the first stand(): a flat always faces the same way. The height under which the sun does not reach, over the whole town: every step looks twice as far towards the sun as the one before
   town.shade = async (run) => {
-    let s, cam, a, b, d, l, tan, full, m; const N = low ? 1024 : 2048; await run(() => {
+    let s, cam, a, b, d, l, tan, full, m; await run(() => {
     const rt = () => new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }); a = rt(); b = rt(); s = new THREE.Scene(); cam = new THREE.Camera(); d = sun.clone().applyMatrix3(U.uTurnN.value.clone().transpose()); l = hypot(d.x, d.z); tan = d.y / l; const blend = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.DoubleSide };
     const over = (g, at, h) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...blend, vertexShader: `attribute vec3 aLook; attribute vec4 aAt; varying vec2 vQ; varying float vH; void main() { vQ = position.xy; ${at} }`, fragmentShader: `varying vec2 vQ; varying float vH; void main() { ${h} }` })); m.frustumCulled = false; s.add(m); };
     const self = BLADES.map((t) => { const r = city.tower.rotY; return { h: level(t.top + 1), pts: [[t.x0, t.z0], [t.x1, t.z0], [t.x1, t.z1], [t.x0, t.z1]].map(([x, z]) => [x * cos(r) + z * sin(r), z * cos(r) - x * sin(r)]) }; }), roof = 'vH = aLook.x; gl_Position = vec4(position.xz / ' + WIDE + '., 0., 1.);';

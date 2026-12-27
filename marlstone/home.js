@@ -1,7 +1,8 @@
 // The home page: the tower goes up by itself, like a film, and can be turned while it does; then the same tower is where a floor is picked.
 // The time in the film is the only state of the story; the floor is the only state of the picker, and says which kind of flat it is; `off` and `tilt` are where you stand.
 import { Tower, level } from './tower.js';
-import { SITE, FLOORS, GARDENS, FLATS, SPEC, flatOn, setOf, nearest, floorsOf, priceOf, walkLink, gbp } from './data.mjs';
+import { BLADES } from './town.js';
+import { SITE, FLOORS, GARDENS, SKY, FLATS, SPEC, flatOn, setOf, nearest, floorsOf, priceOf, walkLink, gbp } from './data.mjs';
 import { loading, stops } from './loading.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -83,51 +84,57 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (
 lift.addEventListener('click', e => { const a = e.target.closest('a'); if (open()) return; e.preventDefault(); if (!lift.dataset.moved) seek(a ? chapter($$('a', lift).indexOf(a)) : along(e)); }); lift.addEventListener('dragstart', e => e.preventDefault());
 
 // ---- the picker
-const light = (ms = 350) => { const n = open() ? pick.floor : 0; if (n !== shown) { shown = n; house?.floor(n, calm.matches ? 0 : ms); tell(); } if (n) house?.room(pick.id); };
+const light = (ms = 350) => { const n = open() ? pick.floor : 0; if (n !== shown) { shown = n; house?.floor(n, calm.matches ? 0 : ms); tell(); } if (n && pick.id) house?.room(pick.id); };
 const plan = ({ plan: f }) => { // the plan of the walk-through itself, the same way up as in its corner: the main windows at the top
   const box = (x0, y0, x1, y1, c) => `<rect class="${c}" x="${x0}" y="${y0}" width="${+(x1 - x0).toFixed(2)}" height="${+(y1 - y0).toFixed(2)}"/>`, out = f.rooms.find(r => r.out), left = out ? out.x0 : 0;
   const line = f.rooms.map(r => box(r.x0, r.z0, r.x1, r.z1, r.out ? 'deck' : 'inner')).join(''), gaps = f.openings.map(o => { const a = o.c - o.w / 2, b = o.c + o.w / 2, [p, q] = o.at, c = o.glaze ? 'pane' : 'gap', e = o.glaze ? 0.1 : 0; return o.entry ? '' : o.axis === 'z' ? box(a, p + e, b, q - e, c) : box(p + e, a, q - e, b, c); }).join('');
   return `<svg viewBox="${left - 0.35} -.35 ${Math.max(f.w - left, 13) + 0.7} 8.7" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${box(-0.3, -0.3, f.w + 0.3, f.d + 0.3, 'wall')}${line}${gaps}</svg>`;
 };
 const fits = () => { const n = $('form [name=floor]'); n.setCustomValidity(flatOn(+n.value) ? '' : 'not there'); }; // the floor says which flat it is, so only a floor without flats is wrong
-$('.kinds').innerHTML = Object.entries(FLATS).map(([id, f]) => `<button type="button" data-id="${id}" aria-label="${f.name}, floors ${floorsOf(id)}">${f.short}</button>`).join('');
-const step = by => FLOORS[FLOORS.indexOf(pick.floor) + by]; // the next floor with flats: it steps over the gardens
+$('.kinds').innerHTML = Object.entries(FLATS).map(([id, f]) => `<button type="button" data-id="${id}" data-to="${f.floors[0]}" aria-label="${f.name}, floors ${floorsOf(id)}">${f.short}</button>`).join('');
+const LOW = FLOORS[0], TOP = FLOORS.at(-1), GARDEN = { name: 'Sky garden', short: 'Sky garden' }; // on a garden floor there is no flat: pick.id is empty, and with it go the price, the plan and the way in
+const views = {}, view = a => views[a] ||= Object.assign(new Image(1040, 520), { decoding: 'sync', alt: `The planted terrace on floors ${a} and ${a + 1}`, src: `img/garden-${a}.webp` }); // each garden from outside, taken by assets/tools/gardens.mjs. One picture kept for good, so it never blinks
+const roomy = matchMedia('(min-width: 701px) and (min-height: 471px), (max-aspect-ratio: 3/5) and (min-width: 380px) and (min-height: 761px)'); roomy.onchange = () => say(); // where the finder has a drawing it has room for that picture. The same rule is in home.css
+const step = by => { const n = pick.floor + by; return n < LOW || n > TOP ? 0 : n; };
 // once a floor is picked and nothing moves its flat is opened behind the page: then it slides out at once when you ask for it
-let early = 0; const rested = () => { clearTimeout(early); early = setTimeout(() => { if (house && open() && !flying && !frame && !held && !document.hidden && !navigator.connection?.saveData) open1(pick.id, pick.floor); }, 300); };
+let early = 0; const rested = () => { clearTimeout(early); early = setTimeout(() => { if (pick.id && house && open() && !flying && !frame && !held && !document.hidden && !navigator.connection?.saveData) open1(pick.id, pick.floor); }, 300); };
 // walk.js asks before every piece of work whether it has to wait: while you turn the tower or run through the floors
 window.hush = () => !flying && !!(held || frame || house?.frame || house?.moves.size);
 const say = () => {
-  const id = flatOn(pick.floor), f = FLATS[id], r = $('#floor'); r.value = pick.floor; r.setAttribute('aria-valuetext', `Floor ${pick.floor}, ${f.name}`); $$('[data-by]').forEach(b => { b.disabled = !step(+b.dataset.by); });
-  if (id !== pick.id) { pick.id = id; $('.drawing').innerHTML = plan(f); $('[data-name]').textContent = f.name; $$('.kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); $$('.zone').forEach(z => z.classList.toggle('on', z.dataset.id === id)); }
-  $('.floors output').textContent = `Floor ${pick.floor}`; $('.facts').innerHTML = `<b>${f.area} m²</b> ${f.aspect}. ${Math.round(level(pick.floor))} metres up.`;
-  $('[data-more]').textContent = `Floor ${pick.floor}`; $('[data-price]').textContent = gbp(priceOf(id, pick.floor)); $('[data-walk]').href = walkLink(id, pick.floor);
-  $('form [name=flat]').value = id; $('form [name=floor]').value = pick.floor; fits(); $$('.board li').forEach(li => { $('a', li).href = walkLink(li.dataset.id, nearest(pick.floor, FLATS[li.dataset.id].floors)); });
+  const n = pick.floor, id = flatOn(n) || '', f = FLATS[id] || GARDEN, r = $('#floor'); r.value = n; r.setAttribute('aria-valuetext', `Floor ${n}, ${f.name}${id ? '' : ', shared by all residents'}`); $$('[data-by]').forEach(b => { b.disabled = !step(+b.dataset.by); });
+  if (id !== pick.id) { pick.id = id; $('.finder').classList.toggle('garden', !id); $('.drawing').innerHTML = id && plan(f); $('[data-name]').textContent = f.name; $$('.kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); }
+  $$('.zone, .lift .band').forEach(z => z.classList.toggle('on', n >= z.dataset.to && n <= z.dataset.top));
+  const [a, b] = SKY.find(([a, b]) => n >= a && n <= b) || []; $('.floors output').textContent = `Floor ${n}`; $('.facts').innerHTML = id ? `<b>${f.area} m²</b> ${f.aspect}. ${Math.round(level(n))} metres up.` : `<b>${f.name}</b> <span>${BLADES[0].belt === a ? 'West' : 'East'} side, floors ${a}-${b}, ${Math.round(level(a))} metres up.</span> <span>Shared by all residents.</span>`; if (a && roomy.matches) $('.facts').prepend(view(a));
+  $('[data-more]').textContent = `Floor ${n}`; $('[data-price]').textContent = id ? gbp(priceOf(id, n)) : '\u00a0'; link($('[data-walk]'));
+  if (id) { $('form [name=flat]').value = id; $('form [name=floor]').value = n; fits(); } $$('.board li').forEach(li => { $('a', li).href = walkLink(li.dataset.id, nearest(pick.floor, FLATS[li.dataset.id].floors)); });
 };
-const choose = (n, ms) => { pick.floor = n; say(); light(ms); tell(); label(); };
-const jump = e => { const b = e.target.closest('[data-id]'); if (b) choose(FLATS[b.dataset.id].floors[0], 600); }; // up or down to where that kind of flat begins
+const link = a => { if (pick.id) a.href = walkLink(pick.id, pick.floor); else a.removeAttribute('href'); };
+const choose = (n, ms) => { pick.floor = n; if (roomy.matches) SKY.forEach(([a, b]) => { if (n > a - 4 && n < b + 4) view(a); }); say(); light(ms); tell(); label(); };
+const jump = e => { const b = e.target.closest('[data-to]'); if (b) choose(+b.dataset.to, 600); }; // up or down to where that kind of flat, or the garden, begins
 $('.kinds').addEventListener('click', jump);
-$('#floor').addEventListener('input', e => { const n = nearest(+e.target.value); if (n !== pick.floor) choose(n, 220); else say(); }); $('.floors').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) choose(step(+b.dataset.by)); });
+$('#floor').addEventListener('input', e => { const n = +e.target.value; if (n !== pick.floor) choose(n, 220); }); $('.floors').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) choose(step(+b.dataset.by)); });
 
 // ---- the tower is the control. Point at a floor and it lights; click it and you go in. With a finger: tap it, or slide up and down it to light one first
 let held = null, touch = matchMedia('(pointer: coarse)').matches, dwell = 0;
-stage.insertAdjacentHTML('beforeend', `<div class="zones" aria-hidden="true">${Object.entries(FLATS).map(([id, f]) => `<i class="zone" data-id="${id}"><span>${f.short}<small>${floorsOf(id).replace(' to ', '\u2013')}</small></span></i>`).join('')}</div><i class="lead"></i><a class="tag glass" tabindex="-1" aria-hidden="true"></a>`); // for the eye and the pointer only: the finder says the same to everyone else
+stage.insertAdjacentHTML('beforeend', `<div class="zones" aria-hidden="true">${[...Object.values(FLATS).map(f => [f.short, f.floors[0], f.floors.at(-1)]), ...SKY.map(s => ['Garden', ...s])].map(([name, a, b]) => `<i class="zone" data-to="${a}" data-top="${b}"><span>${name}<small>${a}\u2013${b}</small></span></i>`).join('')}</div><i class="lead"></i><a class="tag glass" tabindex="-1" aria-hidden="true"></a>`); // for the eye and the pointer only: the finder says the same to everyone else
+lift.insertAdjacentHTML('afterbegin', SKY.map(([a, b]) => `<i class="band" data-to="${a}" data-top="${b}" style="--lo:${a};--hi:${b}" aria-hidden="true">Garden</i>`).join(''));
 const tag = $('.tag'), lead = $('.lead'), zones = $$('.zone'); let tw = 0, th = 0; $('.zones').addEventListener('click', jump);
 const label = () => {
   rested();
-  const n = pick.floor, f = FLATS[pick.id]; tag.href = walkLink(pick.id, n);
-  tag.innerHTML = `<p><b>Floor ${n}</b> <span>${f.short}</span></p><p><span>${gbp(priceOf(pick.id, n))}</span> <em>${touch ? 'Tap to walk in' : 'Click to walk in'}</em></p>`;
+  const n = pick.floor, f = FLATS[pick.id] || GARDEN; link(tag);
+  tag.innerHTML = `<p><b>Floor ${n}</b> <span>${f.short}</span></p><p>${pick.id ? `<span>${gbp(priceOf(pick.id, n))}</span> <em>${touch ? 'Tap to walk in' : 'Click to walk in'}</em>` : '<span>Shared by all residents</span>'}</p>`;
   tw = 0; ride();
 };
 const pin = (el, k, v) => { if (el[`_${k}`] !== v) el.style[k] = el[`_${k}`] = v; }; // write only what moved
-const ride = () => { // after every frame the label rides beside the light, and the names of the four parts stand along the other side
+const ride = () => { // after every frame the label rides beside the light, and the names of its parts stand along the other side
   if (!house || !open() || flying) return; const { rest: r } = free ||= measure(), S = house.girth(), W = [S[0], house.mark(level(3), level(43) - 0.2)[1], S[1]], gap = 22; // W: the room it takes all the way round, so nothing beside it moves while it is turned
   const right = r.right - W[2] > 262; if (told.get('side') !== right) { told.set('side', right); stage.classList.toggle('leftward', !right); tw = 0; } if (!tw) { tw = tag.offsetWidth; th = tag.offsetHeight; }
   const f = house.mark(undefined, undefined, right ? 1 : -1), mid = (f[1] + f[3]) / 2, x = right ? W[2] + gap : Math.max(r.left, W[0] - gap - tw), meets = b => x < b.right + 6 && x + tw > b.left - 6, top = Math.max(r.top, meets(r.count) ? r.count.bottom + 8 : 0, meets(r.menu) ? r.menu.bottom + 8 : 0), y = clamp(mid - th / 2, top, r.bottom - th);
   const names = right ? W[0] - 12 - 74 > r.left : W[2] + 12 + 54 < Math.min(r.right, W[1] < r.menu.bottom ? r.menu.left : 1e4), tight = !right && x + tw > W[0] - 4; if (told.get('fit') !== `${names} ${tight}`) { told.set('fit', `${names} ${tight}`); stage.classList.toggle('nameless', !names); stage.classList.toggle('tight', tight); } // a very small window: no room beside the tower, the finder says it all
   pin(tag, 'transform', `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`); const x0 = right ? f[2] : f[0], dx = (right ? x : x + tw) - x0, dy = clamp(mid, y + 14, y + th - 14) - mid; pin(lead, 'transform', `translate(${x0.toFixed(1)}px,${mid.toFixed(1)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) scaleX(${Math.hypot(dx, dy).toFixed(1)})`);
-  zones.forEach((z, i) => { const on = FLATS[z.dataset.id].floors, s = house.mark(level(on[0]), level(on.at(-1) + 1), right ? -1 : 1); pin(z, 'transform', `translate(${(right ? W[0] - 12 : W[2] + 12).toFixed(1)}px,${(s[1] + 2).toFixed(1)}px)`); pin(z, 'height', `${(s[3] - s[1] - 4).toFixed(1)}px`); });
+  zones.forEach(z => { const s = house.mark(level(+z.dataset.to), level(+z.dataset.top + 1), right ? -1 : 1); pin(z, 'transform', `translate(${(right ? W[0] - 12 : W[2] + 12).toFixed(1)}px,${(s[1] + 2).toFixed(1)}px)`); pin(z, 'height', `${(s[3] - s[1] - 4).toFixed(1)}px`); });
 };
-const point = n => { if (n && (n = nearest(n)) !== pick.floor) choose(n, 220); canvas.style.cursor = n ? 'pointer' : ''; }; // a garden or the lobby gives the nearest floor with flats: label, light, number and finder never differ
+const point = n => { if (n && (n = clamp(n, LOW, TOP)) !== pick.floor) choose(n, 220); canvas.style.cursor = flatOn(n) ? 'pointer' : ''; }; // the lobby gives the first floor with flats: label, light, number and finder never differ
 // the film can end, or the tower stop turning, under a mouse that lies still: light that floor without waiting for it to move
 const under = () => { if (mouse && !held && !flying && house && document.elementFromPoint(...mouse) === canvas) aimAt(...mouse); };
 const aimAt = (x, y) => { if (p < 6.5) { canvas.style.cursor = ''; return 0; } const n = house.hit(x, y); point(n); light(); return n; };
@@ -136,7 +143,7 @@ canvas.addEventListener('touchstart', e => { if (p > 6.5 && e.touches.length ===
 // sideways turns the tower, all the time. While a floor is picked, up and down on the tower runs through the floors; everywhere else up and down is the page's, with a finger (touch-action), or tilts, with a mouse
 canvas.addEventListener('pointerdown', e => {
   if (held || e.button || !e.isPrimary || !house) return; touch = e.pointerType === 'touch'; const n = house.hit(e.clientX, e.clientY), f = house.mark(), picking = p > 6.5, caught = Math.abs(speed) > 10; speed = 0; // caught: a finger that stops it is not a tap
-  held = { x: e.clientX, y: e.clientY, t: e.timeStamp, off, tilt, n, picking, from: pick.floor, way: '', path: [], caught, lit: n > 0 && (n === pick.floor || Math.abs(e.clientY - canvas.getBoundingClientRect().top - (f[1] + f[3]) / 2) <= 12) }; canvas.setPointerCapture(e.pointerId); // lit: on the lit floor, or as near as a finger can be told to
+  held = { x: e.clientX, y: e.clientY, t: e.timeStamp, off, tilt, n, picking, from: pick.floor, way: '', path: [], caught, lit: n > 0 && (n === pick.floor || flatOn(n) && Math.abs(e.clientY - canvas.getBoundingClientRect().top - (f[1] + f[3]) / 2) <= 12) }; canvas.setPointerCapture(e.pointerId); // lit: on the lit floor, or as near as a finger can be told to; a garden is only ever itself
   if (picking && flatOn(n)) { house.room(setOn(n)); fetchAll(setOn(n)); }
 });
 canvas.addEventListener('pointermove', e => {
@@ -150,8 +157,8 @@ canvas.addEventListener('pointerup', e => {
   if (!e.isPrimary) return; const h = held; held = null; if (!h) return; stage.classList.remove('turning'); const dy = e.clientY - h.y, ms = e.timeStamp - h.t;
   if (h.way === 'turn') { const [a] = h.path, b = h.path.at(-1), t = a && b ? b[0] - a[0] : 0; if (t > 12 && e.timeStamp - b[0] < 60 && !calm.matches) speed = clamp((b[1] - a[1]) / t * 1000, -420, 420); touched = performance.now(); go(); } // it has some weight: let go of it and it runs on a little, and stays where it stops
   else if (!h.way) { if (h.caught) return;
-    if (!h.picking) { if (ms > 500) return; if (p > 5.9 && flatOn(h.n)) { choose(h.n); seek(END); } else playing(!on); } // a tap on the film stops it and starts it; on the finished tower it goes on to the picker with that floor lit
-    else if (touch && h.lit) enter(); else { point(h.n); if (flatOn(h.n)) enter(); } // near the lit floor is the lit floor
+    if (!h.picking) { if (ms > 500) return; if (p > 5.9 && h.n >= LOW) { choose(h.n); seek(END); } else playing(!on); } // a tap on the film stops it and starts it; on the finished tower it goes on to the picker with that floor lit
+    else if (touch && h.lit && pick.id) enter(); else { point(h.n); if (flatOn(h.n)) enter(); } // near the lit floor is the lit floor
   } else if (h.way === 'floors' && touch && ms < 400 && Math.abs(dy) > 50 && Math.abs(dy) / ms > 0.7) { choose(h.from); scrollBy({ top: clamp(-dy / ms * 500, -innerHeight, innerHeight) }); } // a flick is somebody on the way down the page, not choosing
 });
 canvas.addEventListener('pointercancel', () => { held = null; stage.classList.remove('turning'); go(); }); canvas.addEventListener('pointerleave', e => { clearTimeout(dwell); if (!held && e.pointerType !== 'touch') point(0); }); // a lifted finger also leaves: what it tapped stays named
@@ -175,7 +182,7 @@ for (const k of ['pointerover', 'pointerdown']) document.addEventListener(k, e =
 // ---- a floor, then the flat from above, then inside. `at` is where you are and `aim2` where you want to be: 0 the tower, 1 above, 2 inside; it goes there one step at a time. The browser's own Back and Forward are the same three steps
 // walk.html does the last two on a page of its own, laid over this one. Only a plain click, tap or Enter comes this way; every other way of following the link stays a link
 document.addEventListener('click', e => { const a = linkOf(e); if (!a || !house || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); walkIn(a.href); });
-const enter = () => { house.press(); tag.classList.add('press'); walkIn(walkLink(pick.id, pick.floor)); }; // from the tower itself, or Enter
+const enter = () => { if (!pick.id) return; house.press(); tag.classList.add('press'); walkIn(walkLink(pick.id, pick.floor)); }; // from the tower itself, or Enter
 let deck = null, at = 0, aim2 = 0, going = null, before = null;
 const open1 = (id, n) => { // the page over the tower. It stays when you go back, so the same flat comes out at once the next time
   const set = setOf(id, n); if (deck?.set === set) return deck; deck?.el.remove(); const el = Object.assign(document.createElement('iframe'), { className: 'above', title: `${FLATS[id].name}: the flat from above, and inside`, src: `walk.html?flat=${id}&floor=${n}&above=1` }), me = deck = { el, set, id };
@@ -224,7 +231,7 @@ $('#specification dl').innerHTML = SPEC.map(([a, b]) => `<div><dt>${a}</dt><dd>$
 $('#visit address').innerHTML = `${SITE.street}, ${SITE.area}<br><a href="tel:+44${SITE.phone.replace(/\s/g, '').slice(1)}">${SITE.phone}</a>`;
 $('form [name=flat]').innerHTML = Object.entries(FLATS).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('');
 $('form [name=flat]').addEventListener('change', e => { const n = $('form [name=floor]'), on = FLATS[e.target.value].floors; n.value = nearest(+n.value, on); fits(); }); $('form [name=floor]').addEventListener('input', e => { const id = flatOn(+e.target.value); if (id) $('form [name=flat]').value = id; fits(); });
-$$('a[href="#flats"]:not(.lift a)').forEach(a => a.addEventListener('click', e => { seek(END); if (!e.detail) setTimeout(() => $('.kinds [aria-pressed=true]').focus({ preventScroll: true }), 50); })); // from the keyboard: on to the picker itself
+$$('a[href="#flats"]:not(.lift a)').forEach(a => a.addEventListener('click', e => { seek(END); if (!e.detail) setTimeout(() => ($('.kinds [aria-pressed=true]') || $('#floor')).focus({ preventScroll: true }), 50); })); // from the keyboard: on to the picker itself
 
 $('form').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, fields = [...f.elements], bad = fields.filter(x => x.willValidate && !x.checkValidity()); fields.forEach(x => bad.includes(x) ? x.setAttribute('aria-invalid', 'true') : x.removeAttribute('aria-invalid'));

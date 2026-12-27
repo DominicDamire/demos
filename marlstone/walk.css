@@ -5,16 +5,14 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--paper)
 html { font-size: clamp(100%, min(.9vw, 1.7vh), 137%); }
 main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+.sight { position: absolute; inset: 0; overflow: hidden; isolation: isolate; } #view { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 #view.drag { cursor: grabbing; }
 #peek { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; transition: opacity .4s linear; } #peek.off { opacity: 0; } /* the picture you turn until the room itself is there */
-.veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.veil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: plus-lighter; }
 #view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
 :is(a, button, .plan g):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; border-radius: 3px; }
 
 /* The floor you are on, next to the lift: the same big number as outside */
-.band { position: absolute; left: 0; width: 50%; bottom: calc(var(--end) + (var(--lo) - .4) / 42 * (100% - 2 * var(--end))); height: calc((var(--hi) - var(--lo) + .8) / 42 * (100% - 2 * var(--end))); display: grid; place-items: center; writing-mode: vertical-rl; rotate: 180deg; border: 0 solid #12242b59; border-left-width: 2px; font: 600 clamp(.7rem, 2vmin, .9rem)/1 var(--font-head); white-space: nowrap; color: var(--quiet); } /* the four parts of the tower, one kind of flat in each */
-.band.on { border-color: var(--ink); border-left-width: 3px; color: var(--ink); font-weight: 800; }
 .storey { position: absolute; left: calc(var(--m) * 2 + var(--rail)); top: var(--m); display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: .8rem; }
 .storey b { grid-column: 1 / -1; min-width: 2ch; text-align: center; font: 700 clamp(3.4rem, min(15svh, 9vw), 9rem)/.84 var(--font-head); font-variant-numeric: tabular-nums lining-nums; }
 .storey button { min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 3px; background: #12242b14; font: 600 1.5rem/1 var(--font-head); cursor: pointer; } .storey button:hover:enabled { background: var(--accent); } .storey button:disabled { opacity: .35; cursor: default; }
@@ -71,8 +69,8 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { :is(.hint, .load, .bar, .where, .cut, .lift, .storey, .go, #peek, #still) { transition: none; } }
 
 /* Over the tower (above.js). `out`: the flat slides out; `up`: it hangs there and is looked at from above; `in`: you are inside */
-.over, .over body { background: transparent; } .over body { transition: background .55s; } .over body.out { background: rgb(13 24 30 / .5); } .over body.in { background: #b9c8ce; }
-.over body:not(.out) :is(#view, .bar) { visibility: hidden; } .over .cut { z-index: 5; }
+.over, .over body { background: transparent; } .over body { transition: background .55s; } .over body.out { background: rgb(13 24 30 / .5); }
+.over body:not(.out) :is(#view, .bar) { visibility: hidden; } .over .cut { z-index: 5; } .over .flying .bar { transition: none; } /* away at once, like the names of the rooms; it comes back when you have landed */
 .over body:not(.in) :is(.where, .lift, .storey, .go, .hint), body:not(.up) :is(.what, .names, .enter) { opacity: 0; visibility: hidden; pointer-events: none; }
 .over body:not(.in) .kinds { display: none; } .over body.up #view { cursor: grab; } .over body.up #view.drag { cursor: grabbing; }
 .what { position: absolute; left: var(--m); top: var(--m); padding: .7rem 1rem .75rem; max-width: min(24rem, calc(100vw - 2 * var(--m) - 4rem)); transition: opacity .35s; } .what .fact { margin: .3rem 0 0; }

@@ -25,6 +25,7 @@ export const SPEC = [
 ];
 export const floorsOf = id => `${FLATS[id].floors[0]} to ${FLATS[id].floors.at(-1)}`;
 export const priceOf = (id, floor) => { const f = FLATS[id]; return f.floors.includes(floor) ? f.from + f.step * (floor - f.floors[0]) : null; };
+export const SKY = GARDENS.filter(n => !GARDENS.includes(n - 1)).map(n => [n, n + 1]); // the gardens, two storeys each: bottom and top floor
 export const walkLink = (id, floor) => `walk.html?flat=${id}&floor=${floor}`;
 export const gbp = n => '£' + n.toLocaleString('en-GB');
 
@@ -39,5 +40,6 @@ if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('data.mjs')) {
   for (let n = 1; n <= 43; n++) { const on = Object.keys(FLATS).filter(id => FLATS[id].floors.includes(n)); ok(on.length === (n > 2 && n < 43 && !GARDENS.includes(n) ? 1 : 0) && on[0] === flatOn(n), `floor ${n} has ${on.length} kinds of flat`); }
   FLOORS.slice(1).forEach((n, i) => ok(priceOf(flatOn(n), n) > priceOf(flatOn(FLOORS[i]), FLOORS[i]), `floor ${n} is not dearer than the one below`));
   ok(priceOf('two-bed', 24) === null && priceOf('one-bed', 24) === 389200 && nearest(14) === 13 && nearest(15) === 16 && nearest(24, FLATS['three-bed'].floors) === 39, 'prices and nearest floors');
+  ok(SKY.flat().join() === GARDENS.join(), 'every garden floor belongs to a garden');
   console.log('data ok');
 }

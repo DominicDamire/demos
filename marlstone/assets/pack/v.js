@@ -1,1 +1,1 @@
-export const V = '0a3e308203'; // written by assets/tools/shrink.mjs
+export const V = '5cef211817'; // written by assets/tools/shrink.mjs
