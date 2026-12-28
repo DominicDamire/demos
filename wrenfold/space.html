@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Wrenfold in space</title>
+<meta name="description" content="Four hand-wound watches made for space, each before a world of its own. Fly round one, take it apart, and hold any part in the light.">
+<meta name="theme-color" content="#020203">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="space.css">
+<link rel="modulepreload" href="vendor/three.module.min.js" fetchpriority="low">
+<link rel="modulepreload" href="vendor/three.core.min.js" fetchpriority="low">
+<link rel="modulepreload" href="watch.js">
+<link rel="modulepreload" href="orbit.js">
+<link rel="modulepreload" href="space-line.js">
+<link rel="modulepreload" href="shapes.js">
+<link rel="modulepreload" href="cases.js">
+<link rel="modulepreload" href="rooms.js">
+<link rel="modulepreload" href="letters.js">
+<link rel="modulepreload" href="data.mjs">
+<script type="module" src="loading.js"></script>
+<script type="module" src="space.js"></script>
+</head>
+<body class="space">
+<div id="loading" role="progressbar" aria-label="Loading Wrenfold" aria-valuemin="0" aria-valuemax="100" data-most="12"><i class="dial"></i><p class="name">Wrenfold</p><p>Loading <b data-to="100">0</b>%</p></div>
+<a class="skip" href="#visit">Skip the flight</a>
+<header>
+  <a class="name" href="#top">Wrenfold</a>
+  <nav aria-label="Main"><span class="lines"><a href="./">Earth</a><a href="space.html" aria-current="page">Space</a></span><a href="#visit">Visit</a></nav>
+</header>
+<main id="top">
+  <div id="flight">
+    <div class="stage">
+      <div class="view"><canvas id="watch" role="img" aria-label="A hand-wound watch in space. Scroll to fly round it and to see it come apart."></canvas></div>
+      <div class="words">
+        <section class="step room"><div><h1>Four watches, a long way from Clerkenwell.</h1><h2 class="which">The Far Side</h2><p class="line-of" data-say="world">Over the side of the Moon that never faces us.</p><p data-say="what">Warm grey ceramic and a strap of woven cloth, 41 mm.</p></div><div class="buy"><p><a class="button" href="#visit">Try it on</a><button class="built" type="button" data-to-step="3.4">Take it apart</button></p></div></section>
+        <ul class="flown"><li><img src="img/space-far-side.webp" width="1200" height="750" loading="lazy" alt="The Far Side. Over the side of the Moon that never faces us."><h2>The Far Side</h2><p>Over the side of the Moon that never faces us.</p></li><li><img src="img/space-red-mile.webp" width="1200" height="750" loading="lazy" alt="The Red Mile. Low over the dust of Mars."><h2>The Red Mile</h2><p>Low over the dust of Mars.</p></li><li><img src="img/space-ring-road.webp" width="1200" height="750" loading="lazy" alt="The Ring Road. Round Saturn, on the lit side of the rings."><h2>The Ring Road</h2><p>Round Saturn, on the lit side of the rings.</p></li><li><img src="img/space-thin-ice.webp" width="1200" height="750" loading="lazy" alt="The Thin Ice. Over the ice of Europa, with Jupiter behind it."><h2>The Thin Ice</h2><p>Over the ice of Europa, with Jupiter behind it.</p></li></ul>
+        <section class="step"><h2>The sun comes round the case</h2><p data-say="side">The body is ceramic, fired and left matt. Only what you touch is steel: the crown, the back and the buckle.</p></section>
+        <section class="step"><h2>Down to the dial</h2><p data-say="face">The dial is a piece of the far side in relief, cut from the height maps of NASA. The small seconds turn inside the crater Tsiolkovskiy.</p></section>
+        <section class="step by-hand"><h2>You hold the light</h2><p><span class="for-mouse">It goes where your pointer goes.</span><span class="for-touch">It goes where your finger goes.</span></p></section>
+        <section class="step by-hand"><h2>Nothing hidden</h2><p><span class="for-mouse">Point at a part to see what it is. Click, and it comes to you: turn it, look closely, put it back.</span><span class="for-touch">Tap a part and it comes to you: turn it, look closely, put it back.</span></p></section>
+        <section class="step"><h2>Five beats a second</h2><p>The balance swings back and forth, and that is what keeps the time.</p><p><button class="built slow" type="button" aria-pressed="false">Hold to slow time</button></p></section>
+        <section class="step"><h2>The night side</h2><p data-say="night">The hour marks and the hands are filled with paint that keeps light. They shine where a light has just been.</p></section>
+        <section class="step choose"><h2>Choose your world</h2><ul><li><button type="button" data-watch="0" aria-pressed="true"><img src="img/world-far-side.webp" width="160" height="160" alt=""><strong>The Far Side</strong></button></li><li><button type="button" data-watch="1" aria-pressed="false"><img src="img/world-red-mile.webp" width="160" height="160" alt=""><strong>The Red Mile</strong></button></li><li><button type="button" data-watch="2" aria-pressed="false"><img src="img/world-ring-road.webp" width="160" height="160" alt=""><strong>The Ring Road</strong></button></li><li><button type="button" data-watch="3" aria-pressed="false"><img src="img/world-thin-ice.webp" width="160" height="160" alt=""><strong>The Thin Ice</strong></button></li></ul></section>
+        <section class="step room finished"><div><h2 class="which">The Far Side</h2><p data-say="end">Woven cloth with one orange thread. Made one at a time in Clerkenwell.</p></div><div class="buy"><p><a class="button" href="#visit">Try it on</a><a class="built earth" href="./">The watches of Earth</a></p></div></section>
+      </div>
+      <nav class="worlds" aria-label="The four watches"><a href="#far-side" data-watch="0" aria-current="true"><span>The Far Side</span><img src="img/world-far-side.webp" width="160" height="160" alt=""></a><a href="#red-mile" data-watch="1"><span>The Red Mile</span><img src="img/world-red-mile.webp" width="160" height="160" alt=""></a><a href="#ring-road" data-watch="2"><span>The Ring Road</span><img src="img/world-ring-road.webp" width="160" height="160" alt=""></a><a href="#thin-ice" data-watch="3"><span>The Thin Ice</span><img src="img/world-thin-ice.webp" width="160" height="160" alt=""></a></nav>
+      <div class="tags" role="group" aria-label="The parts of the watch"></div>
+      <p class="pointed" aria-hidden="true"></p>
+      <section class="part" aria-live="polite" inert><p class="count"></p><h2></h2><p class="about"></p><p class="how"><span class="for-mouse">Drag to turn it, scroll to come closer.</span><span class="for-touch">Drag to turn it, two fingers to come closer.</span></p><p class="keys"><button class="built other" type="button" data-by="-1" aria-label="The part before">←</button><button class="button put" type="button">Put it back</button><button class="built other" type="button" data-by="1" aria-label="The next part">→</button></p></section>
+    </div>
+  </div>
+
+  <section id="visit" tabindex="-1"><div><h2>Come and wind one</h2><p class="lead">The workshop is up one flight of stairs in 6 Pinwheel Yard. Ring first, so somebody has clean hands.</p><img class="tried" src="img/space-far-side.webp" width="1200" height="750" loading="lazy" alt=""><p class="pick">You were looking at <strong class="which">The Far Side</strong>.</p><p><a class="button" href="tel:+442079460417">Call 020 7946 0417</a></p></div>
+    <address><strong>Wrenfold</strong><br>6 Pinwheel Yard<br>Clerkenwell, London EC1<br><br>Wednesday to Saturday, 11am to 6pm</address></section>
+</main>
+<footer id="credits"><p>Moon, and the dial of The Far Side: NASA’s Scientific Visualization Studio. Mars: NASA/JPL/USGS. Saturn and Jupiter: NASA/JPL/Space Science Institute. Europa: NASA/JPL-Caltech/SETI Institute. Clouds: NASA, from the Space Station. Pictures cropped, turned and darkened; Jupiter and Europa are two photographs put together. NASA does not endorse Wrenfold.</p><p>Wrenfold is an invented shop. The watches and the address are not real.</p><p>Concept site by <a href="https://101solutions.dev">101 Solutions</a></p></footer>
+</body>
+</html>

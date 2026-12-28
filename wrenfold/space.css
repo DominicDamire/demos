@@ -1,0 +1,45 @@
+/* what space.html has beside home.css: the flight, the rail of worlds, the name plates and the part in the hand */
+body.space { background: #020203; --soft: #c9cbcd; } .space header { z-index: 6; } .space header.over { background: linear-gradient(#020203 62%, transparent); }
+#flight { height: 1100vh; height: 1100svh; } /* LONG in space.js, and one window */
+.space .stage { background: #020203; } .space #watch { cursor: grab; }
+.space .words::before { height: 56%; background: radial-gradient(ellipse 52% 100% at 0 100%, rgb(2 3 5 / .9), rgb(2 3 5 / .74) 45%, transparent), radial-gradient(ellipse 34% 80% at 100% 100%, rgb(2 3 5 / .7), transparent); }
+.space .step > h2, .space .step > p, .space .room > div:first-child { width: min(23em, 34vw); } .space .step p button { pointer-events: auto; } .space .room h1 { font-size: 1em; color: var(--soft); font-family: inherit; letter-spacing: 0; text-transform: none; margin-bottom: .5em; } .space .step h2 { font-size: var(--title); } .space .room:not(.finished) h2 { position: static; width: auto; height: auto; clip-path: none; }
+.earth { display: inline-flex; align-items: center; text-decoration: none; } .built { background: rgb(4 5 8 / .5); }
+.slow { touch-action: none; user-select: none; -webkit-user-select: none; } .slow[aria-pressed=true] { background: var(--straw); border-color: var(--straw); color: #14110a; }
+.for-touch { display: none; } @media (pointer: coarse) { .for-touch { display: inline; } .for-mouse { display: none; } }
+
+/* the four worlds, under the menu */
+.worlds { position: absolute; z-index: 3; right: var(--side); top: 84px; display: flex; gap: 18px; transition: opacity .4s var(--ease), visibility .4s; }
+.worlds a { position: relative; color: var(--light); text-decoration: none; text-shadow: 0 0 3px #020203, 0 0 10px #020203; } .worlds span { position: absolute; right: 50%; top: 100%; margin-top: 12px; opacity: 0; transform: translate(50%, -6px); transition: opacity .3s, transform .4s var(--ease); white-space: nowrap; pointer-events: none; } .worlds :is(a:hover, a:focus-visible, [aria-current]) span { opacity: 1; transform: translate(50%, 0); } .worlds:has(a:hover) a:not(:hover) span { opacity: 0; } .worlds a:last-child span { right: 0; transform: none; }
+.worlds img { display: block; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(236 233 226 / .35); outline: 1.5px solid transparent; outline-offset: 4px; transition: transform .4s var(--ease), outline-color .3s; } .worlds a:hover img { transform: scale(1.12); } .worlds [aria-current] img { outline-color: var(--straw); }
+.worlds.away, .out .worlds { opacity: 0; visibility: hidden; }
+.choose { align-items: center; text-align: center; } .space .choose > h2 { width: auto; } .choose ul { display: flex; justify-content: center; gap: clamp(10px, 2.2vw, 44px); margin-top: 20px; pointer-events: auto; }
+.choose button { display: flex; flex-direction: column; align-items: center; min-width: 9.5em; padding: 10px 6px; border: 0; background: none; color: var(--light); font: inherit; cursor: pointer; text-shadow: 0 0 3px #020203, 0 0 12px #020203; } .choose img { width: clamp(84px, 13svh, 132px); height: auto; margin-bottom: 12px; border-radius: 50%; border: 1px solid rgb(236 233 226 / .35); outline: 1.5px solid transparent; outline-offset: 6px; transition: transform .5s var(--ease), outline-color .3s; } .choose button:hover img { transform: scale(1.08); } .choose [aria-pressed=true] img { outline-color: var(--straw); } .choose strong { font-weight: 600; } .choose button span { color: var(--soft); }
+.space .choose::before { content: ''; position: absolute; z-index: -1; inset: -90px 0 0; background: linear-gradient(transparent, rgb(2 3 5 / .82) 60%); }
+
+/* the name plates: a thin line from the edge of the part, and its name at the end of it */
+.tags { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; visibility: hidden; }
+.tags button { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 36px; margin-top: -18px; padding: 0 12px 0 64px; border: 0; background: linear-gradient(currentColor, currentColor) 0 50% / 54px 1px no-repeat; color: var(--light); font: 500 1em/1 Ysabeau, 'Gill Sans', sans-serif; white-space: nowrap; text-shadow: 0 0 2px rgb(8 20 44 / .95), 0 0 9px rgb(8 20 44 / .9); cursor: pointer; pointer-events: auto; }
+.tags i { font-style: normal; white-space: pre; } .tags button.under { padding: 0 6px; background: none; } .tags button.west { translate: -100% 0; padding: 0 64px 0 12px; background-position: 100% 50%; } .tags :is(button:hover, .lit, :focus-visible) { color: #ffe3a6; }
+.pointed { position: fixed; z-index: 7; left: 0; top: 0; padding: 7px 12px; background: rgb(4 6 10 / .88); color: var(--light); line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; } .pointed.on { opacity: 1; }
+
+/* a part that is out: the words make room for its own */
+.words, .tags { transition: opacity .35s; } .out .words { opacity: 0 !important; visibility: hidden; } .out .words * { pointer-events: none !important; }
+.part { position: absolute; z-index: 4; left: var(--side); bottom: calc(var(--side) * .7 + 2px); width: min(22em, 30vw); opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .35s .1s, transform .5s .1s var(--ease), visibility .4s; } .out .part { opacity: 1; visibility: visible; transform: none; transition: opacity .35s .1s, transform .5s .1s var(--ease); } /* there at once, so the focus can go to it */
+.part p { margin-top: .6em; color: var(--soft); } .part .count { margin: 0 0 .4em; font-size: .92em; } .part .how { font-size: .92em; } .part .keys { display: flex; gap: 10px; margin-top: 1.2em; } .put { border: 0; font: 600 1em/1 Ysabeau, 'Gill Sans', sans-serif; cursor: pointer; } .other { width: 48px; padding: 0; font-size: 1.15em; }
+#visit:focus { outline: 0; } .space .tried { width: min(480px, 100%); } #credits p { max-width: 62em; }
+
+@media (max-aspect-ratio: 5/4), (max-width: 699px) {
+  .space .words::before { height: 52%; background: linear-gradient(transparent, rgb(2 3 5 / .5) 40%, rgb(2 3 5 / .86)); } .space .step > h2, .space .step > p, .space .room > div:first-child { width: auto; max-width: 34em; } .space .step { padding-bottom: calc(var(--low) + 62px); } .space .room h1 { margin-bottom: .2em; }
+  .worlds { inset: auto 0 calc(var(--low) - 4px); justify-content: center; gap: 22px; } .worlds span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .worlds a { padding: 4px; } .worlds img { width: 40px; height: 40px; }
+  .space .choose { padding: 0 6px calc(var(--low) + 4px); } .choose ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin-top: 8px; } .choose img { width: min(20vw, 11svh); margin-bottom: 8px; } .choose button { min-width: 0; width: 9.5em; padding: 6px 2px; }
+  .tags button { height: 30px; margin-top: -15px; padding: 0 6px 0 22px; background-size: 17px 1px; font-size: 14px; } .tags button.west { padding: 0 22px 0 6px; } .tags i { display: none; }
+  .part { left: var(--side); right: var(--side); bottom: var(--low); width: auto; } .part p { margin-top: .35em; line-height: 1.35; } .part .keys { margin-top: .8em; } .put { flex: 1; }
+}
+@media (max-height: 560px) { .space .room h1, .part .how { display: none; } .worlds { gap: 12px; } .worlds img { width: 34px; height: 34px; } .choose ul { margin-top: 6px; } .choose img { width: 54px; margin-bottom: 4px; } }
+
+/* no 3D: the four of them as pictures, and the words to read one after another */
+.flown { display: none; list-style: none; margin: 0; padding: 0; } .flown li { padding: 28px 0; text-align: center; } .flown img { display: block; width: 100%; height: auto; margin-bottom: 18px; } .still .flown { display: block; } .still :is(.choose, .by-hand, .pick, .tried, .step:first-child .which, .step:first-child .buy, .step:first-child p) { display: none; } @media (scripting: none) { .flown { display: block; } .step:is(.choose, .by-hand), .pick, .tried, .step:first-child :is(.which, .buy, p) { display: none; } }
+.still #flight { height: auto; } .still .words::before, .still :is(.worlds, .tags, .part, .pointed, .slow) { display: none; } @media (scripting: none) { #flight { height: auto; } .words::before, .worlds, .tags, .part, .pointed, .slow { display: none; } }
+/* the words of the steps in one column, all from its left edge */
+.still .step { max-width: 34em; } .still .step > * { width: auto !important; text-align: left; } .still .step .buy { margin-top: .7em; } .still .buy p + p { justify-content: flex-start; } @media (scripting: none) { .words .step { max-width: 34em; padding: 28px 0; } .words .step > * { text-align: left; } .words .step .buy { margin-top: .7em; } .words .buy p + p { justify-content: flex-start; } }

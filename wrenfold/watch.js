@@ -49,8 +49,11 @@ const DUSK = 0.3, OUTAGE = 3.1, WANE = 3.6; // the lamps of the Night Post's tun
 const BEATS = WATCH.beats / 3600, SHOWN = (10 * 60 + 8) * 60 + 36, OUT = 1; // beats a second; the time on the dial when the page opens
 
 // ---------------------------------------------------------------- finishes, written into the standard metal
-const TOOLS = `
-varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; uniform vec2 uWipe; uniform float uPat; uniform float uHoles; uniform float uGlow; uniform vec4 uHands; uniform vec2 uMid; uniform mat3 normalMatrix; uniform float uGilt; uniform vec4 uCard, uFrom; varying float vSeed; vec3 gG=vec3(0.); float gW=0., gK=0., gS=0., gQ=1., gCut=0.; // the lines of a brushed face in the soft light: their direction, how wide they spread, light or dark here; gS: how much of it is lacquer, which takes a shadow like paint does; gQ: how much a part of the gold case darkens another, whose steps are as small as a dot of the shadow
+// where the luminous paint of the Night Post is, and how much nearer a place is to its hour hand than to its minute hand. The line of space.html brings its own two
+const POST = { paint: `float paint(vec2 p){ float k=floor(atan(p.x,p.y)/.5235988+.5), a=k*.5235988, l=3.; k=mod(k+12.,12.); if(k==6.) l=2.6; else if(mod(k,3.)<.5) l=3.8; if(k<.5) p.x=abs(p.x)-.78; return min(strip(p,vec2(sin(a),cos(a)),15.2-l,14.8,.45),length(p-vec2(k<.5?-.78:0.,16.98))-.45); }
+float hands(vec2 p){ return min(strip(p,uHands.xy,2.75,8.4,.55),strip(p,uHands.zw,2.75,13.2,.38)); }`, apart: 'strip(p,uHands.xy,2.75,8.4,.55)-strip(p,uHands.zw,2.75,13.2,.38)' };
+const tools = ({ paint, apart }) => `
+varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; uniform vec2 uWipe; uniform float uPat; uniform float uHoles; uniform float uGlow; uniform float uLit[14]; uniform vec4 uHands; uniform vec2 uMid; uniform mat3 normalMatrix; uniform float uGilt; uniform vec4 uCard, uFrom; varying float vSeed; vec3 gG=vec3(0.); float gW=0., gK=0., gS=0., gQ=1., gCut=0.; // the lines of a brushed face in the soft light: their direction, how wide they spread, light or dark here; gS: how much of it is lacquer, which takes a shadow like paint does; gQ: how much a part of the gold case darkens another, whose steps are as small as a dot of the shadow
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
@@ -61,11 +64,16 @@ float hairs(float s, float t){ float w=fwidth(s); s=s*1.7+vSeed*17.3; w*=1.7; re
 // scratches along g: the reflection spreads across them. s is the coordinate over the scratches, a how strong
 vec3 cells(vec2 p){ mat2 turn=mat2(1.); float loose=.47; if(uHoles>.5){ turn=mat2(.81,.59,-.59,.81); p=turn*p*1.3; p+=1.5*vec2(n2(p*.37),n2(p.yx*.37+7.))+.45*vec2(n2(p*1.1+3.),n2(p.yx*1.1+11.)); loose=.74; } vec2 i=floor(p), A=vec2(1.), B=vec2(1.); float a=9., b=9.; for(int k=0;k<9;k++){ vec2 c=i+vec2(k%3,k/3)-1., o=c+.5+loose*(vec2(h2(c+.37),h2(c+9.7))-.5)-p; float d=dot(o,o); if(d<a){ b=a; B=A; a=d; A=o; } else if(d<b){ b=d; B=o; } } a=sqrt(a)+1e-4; b=sqrt(b); float t=clamp((b-a)/.34,0.,1.); return vec3(t*t*(3.-2.*t),(A/a-B/b)*turn*17.6*t*(1.-t)); } // small round pebbles with creases between them: how high, and the slope, so that one look is enough. It is most of what the calf costs
 // the luminous paint of the Night Post in the dark. uGlow: how strongly it shines, 0 on the other three. uHands: where the hour and the minute hand point. paint: how far a place on the dial is from the nearest of it, in millimetres
-const vec3 LUME=vec3(.17,.92,.66); float strip(vec2 p, vec2 to, float a, float b, float w){ float y=dot(p,to); return length(vec2(max(abs(dot(p,vec2(to.y,-to.x)))-w,0.),y-clamp(y,a,b))); }
-float paint(vec2 p){ float k=floor(atan(p.x,p.y)/.5235988+.5), a=k*.5235988, l=3.; k=mod(k+12.,12.); if(k==6.) l=2.6; else if(mod(k,3.)<.5) l=3.8; if(k<.5) p.x=abs(p.x)-.78; return min(strip(p,vec2(sin(a),cos(a)),15.2-l,14.8,.45),length(p-vec2(k<.5?-.78:0.,16.98))-.45); }
-float hands(vec2 p){ return min(strip(p,uHands.xy,2.75,8.4,.55),strip(p,uHands.zw,2.75,13.2,.38)); }
+
+#ifndef PAINT
+#define PAINT vec3(.17,.92,.66)
+#endif
+const vec3 LUME=PAINT; float strip(vec2 p, vec2 to, float a, float b, float w){ float y=dot(p,to); return length(vec2(max(abs(dot(p,vec2(to.y,-to.x)))-w,0.),y-clamp(y,a,b))); }
+${paint}
 // what it throws on the dial, the inner bezel and the steel beside it
-float spill(vec2 p){ float d=max(paint(p),0.), e=hands(p); return .70*exp(-d*2.4)+.20*exp(-d*.85)+.36*exp(-e*1.8)+.10*exp(-e*.7); }
+// uLit: how much light each mark, the hour and the minute hand have taken in, 1 for all of it
+float lit(vec2 p){ float a=atan(p.x,p.y)/.5235988+12., f=fract(a); int k=int(a); return mix(uLit[k%12],uLit[(k+1)%12],smoothstep(.35,.65,f)); } float held(vec2 p){ return mix(uLit[12],uLit[13],smoothstep(-.5,.5,${apart})); }
+float spill(vec2 p){ float d=max(paint(p),0.), e=hands(p); return (.70*exp(-d*2.4)+.20*exp(-d*.85))*lit(p)+(.36*exp(-e*1.8)+.10*exp(-e*.7))*held(p); }
 void brush(vec3 g, float s, float a, inout vec3 nrm){ vec3 G=normalize(normalMatrix*g), across=normalize(cross(G,nrm)); gG=G; gW=a; gK=hairs(s,dot(vP,g))*(1.+1.1*uGilt); nrm=normalize(nrm+across*gK*.05); }`;
 const WORK = {
   // under the soft light a neighbour's edge in so small a mirror is softened, or it shows steps. And no hand-polished edge is quite flat: along its length the reflection moves a little
@@ -74,7 +82,7 @@ const WORK = {
   lume: `gS=.8; { vec2 g=vP.xy; float a=n2(g*7.)*.6+n2(g*17.+3.)*.4, w=clamp(1.3-fwidth(g.x)*9.,0.,1.); normal=normalize(normal+normalMatrix*vec3(n2(g*8.)-.5,n2(g.yx*8.+5.)-.5,0.)*.22*w); diffuseColor.rgb*=.80+.16*n2(g*1.1+9.)+.22*(a-.5)*w;
     // in the dark: thickest and so brightest along the middle, thin at the edge where the brush lifted, and no two marks quite alike
     if(uGlow>0.){ bool top=length(vSoft.xy)>15.8; float x=abs(g.x), q=clamp(top?1.-min(.72-g.y,((g.y+.8)*.95-x*1.52)/1.792)/.45:x/(vP.z>.75?.4:vP.z>.3?.58:.45),0.,1.), dome=sqrt(1.-.92*q*q); vec2 h=vP.z>.3?g+3.:vSoft.xy;
-      float coat=(.74+.40*n2(h*.9+4.))*(.90+.20*n2(h*.31+8.))*(1.+.34*(a-.5)*w); totalEmissiveRadiance+=uGlow*mix(LUME*.42,vec3(.46,.98,.79),dome*dome)*mix(.42,1.,dome)*coat; } }`,
+      float coat=(.74+.40*n2(h*.9+4.))*(.90+.20*n2(h*.31+8.))*(1.+.34*(a-.5)*w); totalEmissiveRadiance+=uGlow*mix(LUME*.42,vec3(.46,.98,.79),dome*dome)*mix(.42,1.,dome)*coat*(top||vP.z<=.3?lit(vSoft.xy):held(vSoft.xy)); } }`,
   seconds: `if(uPat<.5){ vec2 d=vP.xy-uMid; float e=4.25-length(d+vec2(-.30,.36)); diffuseColor.rgb*=vec3(1.,.972,.918)*mix(.42,1.08,smoothstep(-.10,.5,e)); metalnessFactor=.7; roughnessFactor=max(roughnessFactor,.34); gS=.8; }
     if(uGilt>.5){ vec2 d=vP.xy-uMid; float e=4.25-length(d+vec2(-.36,.46)); diffuseColor.rgb*=mix(.34,1.,smoothstep(-.10,.42,e))*1.38; metalnessFactor=.55; }`,
   sunray: `if(abs(vN0.z)>.9){ vec2 d=vP.xy-uMid; brush(vec3(normalize(d+1e-4),0.),atan(d.y,d.x)*150.,.5,normal); }`,
@@ -168,7 +176,7 @@ uniform vec3 uPlane; uniform vec3 uDialC; uniform vec4 uSteel; // uSteel: the Ya
 vec3 fromDial(vec3 r, vec3 light){ // r: the mirrored direction, in the watch
   if(uPlane.z<=0.||r.z>-.02||vSoft.z<.004||vSoft.z>1.4) return light; vec2 h=vSoft.xy-r.xy*(vSoft.z/r.z);
   float e=uPlane.y>1.5?uPlane.x+min(max(abs(h.x)-13.6,abs(h.y)-12.),max(abs(h.x)-10.9,abs(h.y)-15.6)):mix(length(h),max(max(abs(h.x),abs(h.y)),(abs(h.x)+abs(h.y))*.70711),uPlane.y), on=smoothstep(uPlane.x+.12,uPlane.x-.12,e)*smoothstep(-.02,-.12,r.z); vec3 up=normalize(vec3(r.xy,-r.z)*mat3(uSoftIn));
-  light=mix(light,textureCubeUV(envMap,envMapRotation*up,.42).rgb*envMapIntensity*uDialC*uPlane.z,on); if(uGlow>0.) light+=uGlow*on*LUME*.75*smoothstep(.30,-.10,min(paint(h),hands(h))); return light; }
+  light=mix(light,textureCubeUV(envMap,envMapRotation*up,.42).rgb*envMapIntensity*uDialC*uPlane.z,on); if(uGlow>0.) light+=uGlow*on*LUME*.75*lit(h)*smoothstep(.30,-.10,min(paint(h),hands(h))); return light; }
 void softMetal(vec3 V, vec3 N, vec3 G, float ro, inout vec3 radiance, inout vec3 even){
   vec3 W=reflect(-V,N), R=inverseTransformDirection(W,viewMatrix), r=normalize(mat3(uSoftIn)*R), n=normalize(mat3(uSoftIn)*inverseTransformDirection(N,viewMatrix)), g=normalize(mat3(uSoftIn)*inverseTransformDirection(G,viewMatrix)); vec3 light=vec3(0.);
   if(gW>0.){ vec3 T=normalize(cross(gG,N)); float s=0., ro4=pow4(ro), m1=clamp(roughnessToMip(ro),cubeUV_m0,CUBEUV_MAX_MIP), m0=floor(m1); m1-=m0; for(int i=-FAN;i<=FAN;i++){ float a=float(i)/float(FAN), w=exp(-1.6*a*a); vec3 q=normalize(N+T*a*gW*.62), d=envMapRotation*inverseTransformDirection(normalize(mix(reflect(-V,q),q,ro4)),viewMatrix); light+=w*mix(bilinearCubeUV(envMap,d,m0),bilinearCubeUV(envMap,d,m0+1.),m1); s+=w; } light*=envMapIntensity/s; } else light=getIBLRadiance(V,N,ro);
@@ -181,14 +189,15 @@ if(uGlow>0.&&vSoft.z>-.5&&vSoft.z<1.35){ float r=length(vSoft.xy); if(r<17.9){ f
 const V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
-  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uGlow: { value: 0 }, uHands: { value: new THREE.Vector4(0, 1, 0, 1) }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() }, uSteel: { value: new THREE.Vector4() } };
+  #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uGlow: { value: 0 }, uLit: { value: new Float32Array(14).fill(1) }, uHands: { value: new THREE.Vector4(0, 1, 0, 1) }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() }, uSteel: { value: new THREE.Vector4() } };
   #soft; #skies = new Map(); #fresh = true; #fan;
   #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
-  #dark = DUSK; #wish = DUSK; #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; #off = []; #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  #dark = DUSK; #wish = DUSK; #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; space = null; #off = []; #line; #list; #tools; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // v: the room to begin in, 0 to 3
-  constructor(canvas, { quality = 'auto', v = 0 } = {}) {
-    this.#canvas = canvas; this.#v = this.#to[0] = Math.round(v); this.#model = this.#v; this.#look = { ...WATCHES[this.#v].look };
+  // v: the room to begin in, 0 to 3. space: Orbit from orbit.js, and the watches fly instead of standing in their rooms. line: LINE from space-line.js, the watches that do; the two come together
+  constructor(canvas, { quality = 'auto', v = 0, space = null, line = null } = {}) {
+    if (!space !== !line) throw new TypeError('In space it needs both, space and line'); this.#line = line; this.#list = line?.watches ?? WATCHES; this.#tools = tools(line ?? POST); if (line) { for (const k in line.looks) Object.assign(LOOKS[k], line.looks[k]); Object.assign(CASES, line.cases); Object.assign(this.#u, line.uniforms); }
+    this.#canvas = canvas; this.#v = this.#to[0] = Math.round(v); this.#model = this.#v; this.#look = { ...this.#list[this.#v].look };
     const r = this.#r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer: coarse)').matches || min(innerWidth, innerHeight) < 500;
     this.#cap = quality === 'low' ? 1 : 2; this.#most = phone ? SMALL : REST; r.toneMapping = THREE.NeutralToneMapping; r.localClippingEnabled = true; r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // the nearest first: three goes by material, and then the whole movement is lit before the dial covers it
     // the scene is drawn here first, smoothed and with its depth, and the lens puts it on the page. isXRRenderTarget: three writes finished colours, as it does on the canvas
@@ -197,16 +206,17 @@ export class Watch {
     this.#fan = phone ? 1 : 2; const uniforms = { tC: { value: t.texture }, tD: { value: t.depthTexture }, tA: { value: half.texture }, uK: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2() }, uMost: { value: 1 }, uTan: { value: new THREE.Vector4() }, uReach: { value: 1 } };
     const over = (TAPS, fragmentShader) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ defines: { TAPS }, uniforms, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })); o.frustumCulled = false; return o; };
     this.#corners = over(phone ? 4 : 7, CORNERS); this.#lens = over(phone ? 16 : 26, LENS);
-    this.#walk = new Walk(r, { slices: g => this.#slices(g, this.whole ? frame : pause), told: () => this.#ask(), heat: async o => { await this.#compile(o); await this.#slices(this.#warm([], o)); } }); this.#scene.add(this.#walk.root); this.#walk.size(canvas.clientWidth || 1, canvas.clientHeight || 1);
+    this.#walk = new (space ?? Walk)(r, { slices: g => this.#slices(g, this.whole ? frame : pause), told: () => this.#ask(), heat: async o => { await this.#compile(o); await this.#slices(this.#warm([], o)); } }); this.#scene.add(this.#walk.root); this.#walk.size(canvas.clientWidth || 1, canvas.clientHeight || 1); this.space = space ? this.#walk : null;
     this.#soft = new SoftLight(THREE, { renderer: r, scene: this.#scene, root: this.#w, directions: phone ? 10 : 16, tile: 512, every: 1 });
     this.ready = this.#build(); this.full = this.ready.then(() => this.#rest()); this.full.catch(() => {}); // whoever needs the whole watch waits for `full`
   }
 
   // ---- a metal, or anything else that stands in the light
   #metal(color, rough = 0.2, finish = 'polished', o = {}) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 1, side: o.side ?? THREE.FrontSide, ...o.more }), card = m.userData.card = new THREE.Vector4(...(o.card || [0, 0, 0, 0])), mid = new THREE.Vector2(...(o.mid || [0, 0])), u = this.#u;
+    const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 1, side: o.side ?? THREE.FrontSide, ...o.more }), card = m.userData.card = new THREE.Vector4(...(o.card || [0, 0, 0, 0])), own = this.#line?.work[finish], // a finish of the line, which takes the light of the paint in its own way
+       mid = new THREE.Vector2(...(o.mid || [0, 0])), u = this.#u;
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, u, this.#soft.uniforms, { uMid: { value: mid }, uCard: { value: card }, uFrom: { value: new THREE.Vector4(...(o.from || [-0.37, 0.58, 0.726, -0.7])) } });
+      Object.assign(s.uniforms, u, this.#soft.uniforms, { uMid: { value: mid }, uCard: { value: card }, uFrom: { value: new THREE.Vector4(...(o.from || [-0.37, 0.58, 0.726, -0.7])) } }, o.uniforms);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; varying float vSeed; uniform float uCoil;${finish === 'cord' ? ' varying vec3 vCord; uniform float uGilt;' : ''} ${this.#soft.vertex} attribute vec3 own;${finish === 'leather' ? '\nattribute vec2 along;' : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -216,12 +226,12 @@ varying vec3 vP; varying vec3 vN0; varying float vWy; varying vec2 vStrap; varyi
           wq=instanceMatrix*wq; vSeed=float(gl_InstanceID+1);
           #endif
           wq=modelMatrix*wq; vWy=wq.y; vSoft=(uSoftIn*wq).xyz;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + (finish === 'cord' ? 'varying vec3 vCord;\n' : '') + TOOLS + `\n#define FAN ${this.#fan}\n` + this.#soft.glsl + LIGHT)
+      s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + (finish === 'cord' ? 'varying vec3 vCord;\n' : '') + (own?.pars ?? '') + this.#tools + `\n#define FAN ${this.#fan}\n` + this.#soft.glsl + LIGHT)
         .replace('#include <lights_fragment_maps>', `#if defined(USE_ENVMAP)&&defined(ENVMAP_TYPE_CUBE_UV)
 softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,iblIrradiance);
 #endif`)
         .replace('void main() {', 'void main() {\n if((vWy-uWipe.x)*uWipe.y>0.) discard;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WORK[finish] + (finish === 'lume' || finish === 'leather' ? '' : SPILL))
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (own?.glsl ?? WORK[finish]) + (own || finish === 'lume' || finish === 'leather' ? '' : SPILL))
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (finish === 'leather' ? '{ reflectedLight.indirectSpecular*=1.-gCut; float e=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); reflectedLight.indirectDiffuse*=1.+1.6*e*e*e; /* inside the loop a sliver of sun gets past the case: on calf it glows, it does not flash */ if(uPat<.5&&vSoft.z<-6.){ float l=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.33)), c=(.05+.22*max(l-.05,0.))/max(l,.05); reflectedLight.indirectDiffuse*=c; reflectedLight.indirectSpecular*=c; } }' : ''))
         .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(.85,.66,.32),smoothstep(.22,0.,abs(vWy-uWipe.x)));\n#include <opaque_fragment>');
     };
@@ -236,21 +246,31 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
   #calf(small) { const load = (f, colour) => new THREE.TextureLoader().loadAsync(file(`leather_${f}${small}.webp`)).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; }).catch(() => null); return Promise.all([load('tone', true), load('normal'), load('rough')]); }
   // First what the opening picture shows: case, dial, hands and strap. A missing file costs some beauty, not the page
   async #build() {
-    const light = f => new THREE.TextureLoader().loadAsync(file(f)).then(t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }).catch(() => null), photo = light('studio.webp'), view = light('yard-view.webp'), tunnel = light('night-view.webp'), calf = this.#calf('_first');
+    const light = f => new THREE.TextureLoader().loadAsync(file(f)).then(t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }).catch(() => null), photo = light('studio.webp'), view = this.space ? null : light('yard-view.webp'), tunnel = this.space ? null : light('night-view.webp'), calf = this.space ? [] : this.#calf('_first');
     await document.fonts.load('500 40px "Ysabeau"', 'Wrenfold 0123456789').catch(() => null);
     const s = this.#scene, W = this.#w; s.add(W); W.add(this.#m, this.#later); this.#m.rotation.y = PI; this.#m.position.z = -3; // the top of the mainplate lies 3 behind the dial, which leaves 1 under the dial for the motion work
     this.#materials(); this.#soft.depth.clippingPlanes = this.#mat.crystal.clippingPlanes;
-    for (const n of LATER) { const o = this.#g[n] = new THREE.Group(); o.userData.at = [0, 0, 0]; } // empty places, until the parts are made
-    await this.#slices(this.#front()); await this.#slices(this.#casing()); await this.#slices(this.#weld([W]));
-    const [map, normalMap, roughnessMap] = await calf; Object.assign(this.#mat.leather, { map, normalMap, roughnessMap }); this.#photo = await photo; this.#view = { yard: await view, night: await tunnel }; this.#lit(this.#v); await pause(); if (this.#v) await this.#slices(this.#variants()); await this.#walk.first(this.#v);
-    this.#paint(this.#colours(this.#look)); await this.#compile(); await this.#slices(this.#warm()); this.#fit(); this.#shoot(this.#size); this.#events();
+    for (const n of LATER) { const o = this.#g[n] = new THREE.Group(); o.userData.at = [0, 0, 0]; } this.space?.know(this.#g); // empty places, until the parts are made
+    if (this.#line) this.#bare(); else { await this.#slices(this.#front()); await this.#slices(this.#casing()); await this.#slices(this.#weld([W])); }
+    const [map, normalMap, roughnessMap] = await calf; Object.assign(this.#mat.leather, { map, normalMap, roughnessMap }); this.#photo = await photo; this.#view = { yard: await view, night: await tunnel }; this.#lit(this.#v); await pause(); if (this.#line) await this.#make(this.#v); else if (this.#v) await this.#slices(this.#variants()); await this.#walk.first(this.#v);
+    this.#paint(this.#colours(this.#look)); await this.#compile(); await this.#slices(this.#warm()); this.#fit(); this.#shoot(this.#size); this.#events(); if (this.#line) this.#early();
   }
   // Then, while the visitor reads the first words, the movement, the motion work, the drawing and the fine leather
   async #rest() {
-    await pause(); if (!this.#varied) { await this.#slices(this.#variants()); await this.#compile(); await this.#slices(this.#warm()); } this.#ask(); await this.#walk.tend(this.#to[0]); this.#lit(4); await pause(); await this.#slices(this.#movement()); await this.#slices(this.#motion()); await this.#slices(this.#weld([this.#m, this.#later])); await this.#slices(this.#drawing());
-    const calf = await this.#calf(''), leather = this.#mat.leather; await this.#compile(); await this.#slices(this.#warm(calf));
+    await pause(); if (this.#line || !this.#varied) { if (this.#line) for (const i of this.#list.keys()) await this.#make(i); else await this.#slices(this.#variants()); await this.#compile(); await this.#slices(this.#warm()); this.#varied = true; } this.#ask(); await this.#walk.tend(this.#to[0]); this.#lit(4); await pause(); await this.#slices(this.#movement()); await this.#slices(this.#motion()); await this.#slices(this.#weld([this.#m, this.#later])); if (!this.#line) await this.#slices(this.#drawing()); // in space nothing is drawn, and nothing is of calf
+    const calf = this.#line ? [] : await this.#calf(''), leather = this.#mat.leather; await this.#compile(); await this.#slices(this.#warm(calf));
     ['map', 'normalMap', 'roughnessMap'].forEach((n, i) => { if (calf[i] && leather[n]) { leather[n].dispose(); leather[n] = calf[i]; } });
-    this.whole = true; this.#ask(); await this.#slices(this.#walk.letters(), frame); for (const n of WATCHES.keys()) { await frame(); if (this.#dead) return; this.#lit(n); } this.#ask(); await this.#walk.ahead(); // the names and the reflections of the rooms still to come
+    this.whole = true; this.#ask(); await this.#slices(this.#walk.letters(), frame); for (const n of this.#list.keys()) { await frame(); if (this.#dead) return; this.#lit(n); } this.#ask(); await this.#walk.ahead(); // the names and the reflections of the rooms still to come
+  }
+
+  // ---- the line of space.html makes its own watches, in the same empty places, with the same few tools
+  #bare() {
+    const W = this.#w, S = TRAIN.fourth.at; this.#letter = caster('500 180px Ysabeau, sans-serif'); for (const n of ['dial', 'hour', 'minute', 'case', 'top', 'tips', 'back', 'strapA', 'strapB']) this.#group(n, W); this.#group('second', W, [...S, 0]).userData.quiet = true; this.#group('crown', W, [0, 0, this.#m.position.z - WINDING.stem.z]);
+  }
+  async #make(i) {
+    const line = this.#line, fresh = []; if (this.#g['case-' + line.watches[i].look.case]) return; // it is made already
+    const kit = { mat: this.#mat, cast: this.#letter, file, group: (n, home) => { const o = this.#group(n, this.#g[home]); o.visible = false; fresh.push(o); return o; }, metal: (n, ...a) => this.#mat[n] = this.#metal(...a), mesh: (...a) => this.#mesh(...a), screw: (...a) => this.#screw(...a), glass: (...a) => this.#glass(...a), tube: (...a) => this.#tube(...a), knob: (n, ...a) => { this.#knob(n, ...a); fresh.push(this.#g['crown-' + n]); } };
+    await this.#slices(line.make(kit, i, await line.load(kit, i))); this.#g.second.traverse(q => { q.userData.quiet = true; }); await this.#slices(this.#weld(fresh)); this.#g.second.traverse(q => { q.userData.quiet = true; }); if (this.#now) this.#paint(this.#now);
   }
 
   #materials() {
@@ -533,7 +553,7 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     const named = new Set(Object.values(this.#g)), metals = new Set(Object.values(this.#mat)), heaps = new Map(), gone = [], all = [], M = new THREE.Matrix4(), N = new THREE.Matrix3(); this.#w.updateMatrixWorld(true); for (const q of roots) q.traverse(o => { if (o.isMesh) all.push(o); });
     for (const o of all) {
       const g = o.geometry; if (!g.attributes.own) g.setAttribute('own', g.attributes.position);
-      const mats = [o.material].flat(); if (o.isInstancedMesh || !mats.every(m => metals.has(m)) || mats.some(m => m === this.#mat.leather || m === this.#mat.crystal || m === this.#mat.coil)) continue;
+      const mats = [o.material].flat(); if (o.isInstancedMesh || !mats.every(m => metals.has(m) && !m.userData.loose) || mats.some(m => m === this.#mat.leather || m === this.#mat.crystal || m === this.#mat.coil)) continue;
       let home = o.parent; while (!named.has(home)) home = home.parent; const flat = g.index ? g.toNonIndexed() : g;
       for (const { start, count, materialIndex } of mats.length > 1 ? flat.groups : [{ start: 0, count: flat.attributes.position.count, materialIndex: 0 }]) {
         const m = mats[materialIndex], key = home.uuid + m.uuid + o.castShadow; if (!heaps.has(key)) heaps.set(key, { home, m, cast: o.castShadow, size: 0, bits: [] }); const h = heaps.get(key); h.bits.push([o, flat.attributes, start, count]); h.size += count * 3;
@@ -555,6 +575,8 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
   }
   // The shaders are made beside the page, then every buffer and picture goes to the graphics card a few at a time, not in the middle of the scroll
   async #compile(what = this.#scene) { const r = this.#r; r.setRenderTarget(this.#rt); const done = r.compileAsync(what, this.#cam, this.#scene); r.setRenderTarget(null); await done; }
+  // In space the shaders of everything still to come are asked for in one go after the first picture: they are made while the other shapes are worked out. A later #compile() finds them by their names
+  #early() { const all = new THREE.Group(), none = points([0, 0, 0]).setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1], 3)), r = this.#r; for (const m of [...Object.keys(this.#line.work).map(n => this.#metal(0, 0, n)), ...['grain', 'coil', 'bridge', 'ruby', 'plate', 'ratchet', 'floor'].map(n => this.#mat[n])]) all.add(new THREE.Mesh(none, m)); r.setRenderTarget(this.#rt); r.compile(all, this.#cam, this.#scene); r.setRenderTarget(null); }
   *#warm(pictures = [], what = this.#w) {
     for (const t of pictures) if (t) { this.#r.initTexture(t); yield; }
     const cam = this.#cam, r = this.#r, t = this.#rt, fresh = []; what.traverse(o => { if (o.isMesh && !this.#warmed.has(o)) { fresh.push(o); this.#warmed.add(o); } });
@@ -571,8 +593,8 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     const m = this.#mat, g = this.#g; m.dial.color.copy(c.dial); m.sub.color.copy(c.dial).multiplyScalar(0.94); m.print.color.copy(c.print); m.hands.color.copy(c.hands); for (const k of ['marks', 'caseTop', 'caseSide', 'ray', 'satin', 'inner', 'links', 'linkEdge']) m[k].color.copy(c.metal); m.leather.color.copy(c.strap); m.keeper.color.copy(c.strap).multiplyScalar(0.55); m.thread.color.copy(c.thread);
     const gilt = +(this.#look.metal === 'gold'); this.#u.uGilt.value = gilt; for (const k in GOLDEN) { const own = m[k].userData; own.steel ??= own.card.clone(); own.card.copy(own.steel); if (gilt || k === 'hands' && this.#look.hands === 'blue') own.card.set(...GOLDEN[k]); } if (this.#look.hands === 'blue') m.hands.color.set(BLUED);
     const l = this.#look, own = CASES[l.case], on = (what, now) => { for (const k in g) if (k.startsWith(what + '-')) g[k].visible = k === `${what}-${now}`; }; this.#now = c; this.#u.uPat.value = c.pat; this.#u.uDialC.value.copy(c.dial);
-    for (const what of ['case', 'top', 'crown', 'tips', 'drawing', 'dims']) on(what, l.case); this.#u.uHoles.value = +(l.case === 'cushion'); for (const what of ['back', 'plate', 'track']) on(what, own[what]); on('marks', l.marks); on('hour', l.shape); on('minute', l.shape);
-    for (const [n, s] of [['strapA', 1], ['strapB', -1]]) { const [x, y, z] = own.strap, o = g[n + '-calf']; on(n, l.strap === 'bracelet' ? 'bracelet' : 'calf'); o.scale.x = x; o.position.set(0, s * y, z); }
+    for (const what of ['case', 'top', 'crown', 'tips', 'drawing', 'dims']) on(what, l.case); this.#u.uHoles.value = +(l.case === 'cushion'); for (const what of ['back', 'plate', 'track']) on(what, own[what]); on('marks', l.marks); on('hour', l.shape); on('minute', l.shape); on('second', l.shape);
+    for (const [n, s] of [['strapA', 1], ['strapB', -1]]) if (own.belt) on(n, own.belt); else { const [x, y, z] = own.strap, o = g[n + '-calf']; on(n, l.strap === 'bracelet' ? 'bracelet' : 'calf'); o.scale.x = x; o.position.set(0, s * y, z); }
   }
 
   // ---------------------------------------------------------------- what stands where at P. No memory: the same P, the same picture
@@ -605,22 +627,24 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     // in its room it only ever turns about its upright axis: a little by itself, a little towards the pointer, and more when it comes and goes. The pointer never tips it
     const W = this.#w, bare = !!this.#pose, k = bare ? 0 : share, away = clamp(2 * (this.#v - this.#model), -1, 1), yaw = pose[0] + this.#pull[0] + k * (SWAY[0] * sin(this.#time * TAU / SWAY[1]) + this.#lean[0] * 0.07 + away * away * (away < 0 ? own.from : own.to)), size = bare ? 1 : mix(1, SIZE, share), S = STANDS.axis * size;
     W.rotation.set(pose[1] + this.#pull[1], yaw, pose[6]); W.scale.setScalar(size);
-    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(own.x + S * sin(yaw), own.floor + rise(WATCHES[this.#model].look), S * (cos(yaw) - cos(turn))).multiplyScalar(k); W.position.add(this.#away);
+    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(own.x + S * sin(yaw), own.floor + rise(this.#list[this.#model].look), S * (cos(yaw) - cos(turn))).multiplyScalar(k); W.position.add(this.#away);
     return pose;
   }
   #share(d = this.#d) { return d < 1 ? 1 - smooth(0, 1, d) : smooth(7, 8, d); } // 1: the watch hangs in its room, 0: the camera is close to it
   // the light of room n, or of the bench, 4. Each is worked out once, when it is first needed
   #lit(n) {
+    if (this.space) { for (const [k, x] of Object.entries(this.#list[this.#model].cards)) this.#mat[k].userData.card.x = x; return this.#softly(this.space.sky(n % 4)); }
     // the Yard is made for a bright yard: on the dark bench its dial and case get more of the white card
     const pale = n > 3 && !this.#model, card = (k, x) => { this.#mat[k].userData.card.x = x; }; card('ray', this.#model === 1 ? 0 : 0.2); card('dial', pale ? 0.42 : 0); card('sub', pale ? 0.42 : 0); if (this.#model < 3) { const room = this.#model < 2; card('caseTop', pale ? 0.45 : room ? 0 : 0.13); card('caseSide', pale ? 0.38 : room ? 0 : 0.12); }
     const own = AIR[this.#model]; this.#softly(n < 4 ? AIR[n] : own.store ? STUDIO.gilt : STUDIO); // the bench has two lights: it takes the one of the watch on it
   }
   #softly(a) {
-    let t = this.#skies.get(a); if (!t) { const sky = a.store ? this.#store(a) : a.view ? this.#yard(a) : this.#soft.paint(1024, 512, `uniform sampler2D uPhoto; uniform vec3 uRoom, uFill, uGround, uWall, uSide, uBy; uniform vec2 uTone;
+    const suns = a.suns ?? [], n = suns.length; // the bare suns of space: where, how wide in degrees, how bright, how much of it is a haze round it
+    let t = this.#skies.get(a); if (!t) { const sky = a.store ? this.#store(a) : a.view ? this.#yard(a) : this.#soft.paint(1024, 512, `uniform sampler2D uPhoto; uniform vec3 uRoom, uFill, uGround, uWall, uSide, uBy; uniform vec2 uTone;${n ? ` uniform vec3 uAt[${n}], uSun[${n}]; uniform vec2 uWide[${n}];` : ''}
 // the photo as a lens sees it that looks at a watch: out of focus. uTone: its white floor and walls are made deeper, so the steel gets a few bright places with dark between them, and what is above the horizon is pulled up. The lamps are held back to about 20 times white
 vec3 sky(vec3 d){ vec3 c=vec3(0.); float up=asin(abs(d.y))*.63661977, n=0.; vec2 q=vec2(fract((atan(d.z,d.x)+uSide.z)*.15915494),up*mix(1.,up*up,uTone.y)*.5+.5)*vec2(1024.,512.); up=1./max(.2,cos(up*1.5708));
   for(int k=0;k<64;k++){ float r=sqrt((float(k)+.5)/64.), a=float(k)*2.39996, w=exp(-1.5*r*r); ivec2 p=ivec2(floor(q+vec2(cos(a)*up,sin(a)*.7)*r*7.)); c+=w*(exp2(texelFetch(uPhoto,ivec2((p.x+2048)%1024,clamp(p.y,256,511)),0).rgb*15.0335)-1.)/64.; n+=w; } c/=n; float l=dot(c,vec3(.21,.72,.07)); c*=l/(l+uTone.x); c/=1.+.05*c;
-  c=c*uRoom*mix(vec3(1.),uWall,smoothstep(-.1,.8,dot(normalize(d.xz+1e-5),uSide.xy)))+uFill; c+=uBy*smoothstep(.62,.98,dot(d,vec3(.62,.06,-.782))); /* the lit wall behind it, to the right: the crown and that flank mirror it */ return c*mix(vec3(1.),uGround,smoothstep(.015,-.03,d.y)); }`, { uBy: { value: a.by }, uPhoto: { value: this.#photo }, uRoom: { value: a.room }, uFill: { value: a.fill }, uTone: { value: [a.deep, a.lift] }, uGround: { value: a.ground }, uWall: { value: a.wall[1] }, uSide: { value: [...a.wall[0], a.turn] } }); this.#skies.set(a, t = this.#soft.read(sky)); sky.dispose(); }
+  c=c*uRoom*mix(vec3(1.),uWall,smoothstep(-.1,.8,dot(normalize(d.xz+1e-5),uSide.xy)))+uFill; c+=uBy*smoothstep(.62,.98,dot(d,vec3(.62,.06,-.782))); /* the lit wall behind it, to the right: the crown and that flank mirror it */ c*=mix(vec3(1.),uGround,smoothstep(.015,-.03,d.y));${n ? ` for(int i=0;i<${n};i++){ float a=degrees(acos(clamp(dot(d,uAt[i]),-1.,1.))), w=uWide[i].x; c+=uSun[i]*(smoothstep(w*1.25,w*.75,a)+uWide[i].y*exp(-a*a/500.)); }` : ''} return c; }`, { ...(n && { uAt: { value: suns.map(l => new THREE.Vector3(...l[0]).normalize()) }, uSun: { value: suns.map(l => new THREE.Vector3(...l[2])) }, uWide: { value: suns.map(l => new THREE.Vector2(l[1], l[3])) } }), uBy: { value: a.by }, uPhoto: { value: this.#photo }, uRoom: { value: a.room }, uFill: { value: a.fill }, uTone: { value: [a.deep, a.lift] }, uGround: { value: a.ground }, uWall: { value: a.wall[1] }, uSide: { value: [...a.wall[0], a.turn] } }); this.#skies.set(a, t = this.#soft.read(sky)); sky.dispose(); }
     this.#soft.use(t); this.#scene.environment = t.env; this.#u.uSteel.value.set(...(a.steel || [1, 1, 1, 0]));
   }
   // what the Yard and the Night Post mirror: their own room, about two degrees out of focus, and the sun, spread as thin cloud spreads it, or the lamps
@@ -640,7 +664,8 @@ vec3 globes(vec3 d, float soft, out float near){ vec3 s=vec3(0.); near=0.; for(i
 vec3 wall(vec3 d, float near){ float a=atan(d.x,-d.z)*3.6, up=d.y/length(d.xz); vec2 p=vec2(abs(fract(a)-.5),abs(up-.16)); float frame=smoothstep(.36,.42,p.x)+smoothstep(.30,.36,p.y), line=smoothstep(.05,.0,abs(p.x-.35))*step(p.y,.33)+smoothstep(.05,.0,abs(p.y-.30))*step(p.x,.38); vec3 c=uWood*(.75+.5*n2(vec2(a*14.,up*1.6)))*mix(1.,.62,min(frame,1.))*(1.+1.1*line); return c*(.42+7.*near)*mix(1.,.16,smoothstep(.45,.9,up)); }
 vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+wall(d,near); vec3 m=vec3(d.x,-d.y,d.z), c=globes(m,.09,near); return uWood*(.16+1.6*near)+(c+wall(m,near))*(.05+.5*pow(1.+d.y,5.)); }`, { uAt: { value: all.map(([d, r]) => new THREE.Vector4(...d, r)) }, uLight: { value: all.map(q => q[2]) }, uFire: { value: fire }, uWood: { value: wood } });
   }
-  #shoot([w, h], [x, y, s] = this.#place, q = 1) {
+  #shoot([w, h], [x, y, s] = this.#place, q = 1, dt = null) {
+    if (this.space) return this.#float(w, h, q, dt);
     // which watch: the one of the room behind or before us. Between rooms it changes where nobody can see it, behind the ground or in the dark
     const m = clamp(floor(this.#v + (this.#v > 2 ? 0.55 : 0.5)), 0, 3); if (m !== this.#model || !this.#now) { this.#model = m; this.#stale = true; this.set(WATCHES[m].look); this.#fresh = true; }
     const d = this.#d, v = this.#v, P = this.#p = clamp(d - 1, 0, 7), bare = !!this.#pose, share = bare ? 0 : this.#share(), pose = this.#stand(P), c = this.#cam, tall = upright(w, h), H = halfHigh(w, h), tan10 = Math.tan(PI / 18), wide = max(1, h / w);
@@ -661,6 +686,17 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
     if (P > 1 && P < 4.9) this.#soft.fit([0, 0, -4], 18); else if (steps) this.#soft.fit([0, 0, -19], 33, 2); else this.#soft.fit([0, 0, -16], 31); this.#soft.update(this.#fresh); this.#fresh = false;
     this.#draw(q, z, pose[7], min(half, 40), x, y);
   }
+  // In space: orbit.js says how the watch lies, where its parts are, what stands behind it and which light falls. dt: how long this picture took, null for one that stands alone
+  #float(w, h, q, dt) {
+    const o = this.space, m = Math.round(this.#v), own = this.#list[m], c = this.#cam, W = this.#w, g = this.#g, u = this.#u; if (m !== this.#model || !this.#now) { this.#model = m; this.set(own.look); this.#fresh = true; }
+    const s = o.shot(this.#d, w, h, { time: this.#time, lean: this.#lean, model: m }); this.#p = 7; this.#pose = s.pose; this.#stand(7); this.#pose = null; o.arrange(g, this.#m, this.#later, this.#soft); W.updateMatrixWorld(true);
+    const half = s.half, z = half / Math.tan(PI / 18); c.fov = 20; c.aspect = w / h; c.position.z = z; c.near = o.out ? max(3, min(z - 150, z * 0.2)) : max(3, z - 150); c.far = z + 420; /* a part that is out comes close to the camera */ c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = -s.sx; c.projectionMatrix.elements[9] = -s.sy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld();
+    const glow = own.glow ? s.glow : 0, hour = g.hour.rotation.z, minute = g.minute.rotation.z; u.uGlow.value = glow; for (const k in own.glow) u[k].value.fromArray(own.glow[k]); u.uLit.value = o.charge; u.uHands.value.set(-sin(hour), cos(hour), -sin(minute), cos(minute)); this.#mat.crystal.emissive.setRGB(0.0004, 0.0019, 0.0015).multiplyScalar(glow);
+    o.dress({ cam: c, W, z, half, w, h, lean: this.#lean, dt }); const out = o.bring(c, W, z); this.#lit(m); this.#scene.environmentIntensity = mix(s.env * (1 - s.open * (1 - o.left) - s.lid * (1 - s.open) * (1 - o.deep)), min(0.72, 0.88 * o.left), out ? out.t : 0); W.visible = true;
+    u.uPlane.value.set(own.open, 0, s.open > 0.02 || out ? 0 : own.mirror);
+    if (out && out.t > 0.3) this.#soft.fit(out.at.toArray(), out.r); else if (s.open > 0.04) this.#soft.fit([0, 0, -4], 92); else if (s.lid > 0.6) this.#soft.fit([0, 0, -6], 24); else if (s.half < 13 && s.lid < 0.01) this.#soft.fit([0, 5, 0], 13, 2.5); else this.#soft.fit([0, 0, -16], 31);
+    this.#soft.update(this.#fresh); this.#fresh = false; this.#draw(q, out ? mix(z, out.far, out.t) : z, out ? mix(s.blur, 0.03, out.t) : s.blur, min(half, 40), s.sx, s.sy); o.over(this.#rt, this.#lens.material.uniforms.uPart.value.toArray());
+  }
   // in the close-ups the page shows only what is inside the ring: leave the rest out
   #cut(w, h) {
     const b = this.#box, t = this.#rt, r = this.#r; if (!b) { t.scissor.set(0, 0, w, h); r.setScissorTest(false); return; }
@@ -678,8 +714,9 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   #frame(t) {
     this.#raf = 0; clearTimeout(this.#timer); if (!this.#seen || document.hidden) { this.#last = 0; return; }
     if (this.#still && this.#last && t - this.#last < 25 && this.#to[0] === this.#v && this.#to[1] === this.#d) { this.#ask(); return; } // at rest the watch and its room only drift: every second frame, in full
-    const dt = this.#last ? min(0.25, (t - this.#last) / 1000) : 0, calm = this.#calm.matches; this.#last = t; let more = this.#go(dt, calm); const d = this.#d, p = clamp(d - 1, 0, 7), out = d < 2 || p > 6.6;
-    if (calm) { if (!this.#held) this.#pull = [0, 0]; }
+    const dt = this.#last ? min(0.25, (t - this.#last) / 1000) : 0, calm = this.#calm.matches; this.#last = t; let more = this.#go(dt, calm); const d = this.#d, p = clamp(d - 1, 0, 7), out = !!this.space || d < 2 || p > 6.6;
+    if (this.space) { const o = this.space, r = o.rate, a = this.#g.hour.rotation.z, b = this.#g.minute.rotation.z, h = this.#pull; if (this.#stale) this.#set(); if (!calm) { this.#time += dt; this.#beat += dt * BEATS * r; for (let i = 0; i < 2; i++) this.#lean[i] += (this.#aim[i] - this.#lean[i]) * (1 - exp(-dt * 2.6)); } if (!this.#held) for (let i = 0; i < 2; i++) { h[i] = calm || abs(h[i]) < 1e-3 ? 0 : h[i] * exp(-dt * 3.2); if (h[i]) more = true; } if (o.tick(dt, calm, [[-sin(a), cos(a)], [-sin(b), cos(b)]], this.#aim)) more = true; }
+    else if (calm) { if (!this.#held) this.#pull = [0, 0]; }
     else {
       this.#time += dt; for (let i = 0; i < 2; i++) this.#lean[i] += (this.#aim[i] - this.#lean[i]) * (1 - exp(-dt * 2.6)); if (!out) this.#stale = true; else if (this.#stale && (p > 6.55 || p < 0.5)) this.#set(); const run = smooth(2.8, 2.98, p) * (1 - smooth(3.1, 3.34, p)); if (p < 1 || p > 3.95) this.#beat += dt * BEATS; if (run) { this.#spin += dt * run * 0.62; more = true; }
       if (p > 3.95 && p < 4.95) more = true; // the balance is in sight
@@ -690,16 +727,17 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
     // while the page scrolls the picture may be a little coarser, and more so when it comes too slowly. When the scroll rests, it goes up in full again
     if (dt && dt < 0.2 && this.#flow) this.#slow = this.#slow * 0.8 + dt * 0.2; if (this.#slow > (still ? 0.045 : 0.0195) && this.#low > 0.6) { this.#low -= 0.1; this.#slow = still ? 0.033 : 0.0167; }
     let q = this.#low; if (this.#moved) { if (t - this.#moved > 120) { q = this.#low = 1; this.#slow = this.#moved = 0; } else { q = min(q, Math.sqrt(MOVING / (this.#rt.width * this.#rt.height))); more = true; } }
-    this.#shoot(this.#size, this.#place, q);
+    this.#shoot(this.#size, this.#place, q, dt);
     this.#flow = more; // a pause between two beats is not a slow frame
-    if (more) this.#ask(); else if (!calm && (p < 1 || p > 4.7)) this.#timer = setTimeout(() => this.#ask(), out ? untilRest(this.#beat) * 1000 / BEATS + 1 : 1000 / BEATS / 3); else this.#last = 0; // only the seconds hand moves: one picture a beat, when it has stepped, and three while the balance may still be seen from the side
+    if (more) this.#ask(); else if (!calm && (out || p < 1 || p > 4.7)) this.#timer = setTimeout(() => this.#ask(), out ? untilRest(this.#beat) * 1000 / BEATS + 1 : 1000 / BEATS / 3); else this.#last = 0; // only the seconds hand moves: one picture a beat, when it has stepped, and three while the balance may still be seen from the side
   }
   // in its room a watch shows eight past ten, as in a shop window: the hands stand clear of the name on the dial. The seconds are the real ones. Whole teeth of the escape wheel, 0.4 s, so the lever still meets one
   #set() { const now = SHOWN - 36 + Date.now() / 1000 % 60; this.#clock = Math.round((now - escapement(this.#beat).step / BEATS) / 0.4) * 0.4; this.#spin = 0; this.#stale = false; }
   // Goes to where the page says. A room or a part that is not there yet is waited for, and then the camera comes after at its own pace. A jump over a whole room is a short blackout
   #go(dt, calm) {
-    const [v, d] = this.#to, from = this.#v, was = this.#d, can = this.whole ? d : d >= 7.99 ? 0 : min(d, 1), there = this.#varied || v < 0.45; this.#walk.tend(v); let V = from, D = can, more = false;
-    if (abs(v - from) > 1.2 || this.#jump && v !== from) { this.#jump = calm ? 1 : min(1, this.#jump + dt * 5); more = true; if (this.#jump === 1 && there && this.#walk.has(v)) V = v; }
+    const [v, d] = this.#to, from = this.#v, was = this.#d, o = this.space, can = this.whole ? d : o ? min(d, 2.8) : d >= 7.99 ? 0 : min(d, 1), there = this.#varied || v < 0.45; this.#walk.tend(v); let V = from, D = can, more = false;
+    if (o) { if (Math.round(v) !== from && this.#varied /* not one of the others is there before that, number 0 neither: the page may begin with any of them */ && o.has(v)) { if (!calm) { this.#shoot(this.#size); o.keep(this.#canvas); o.open(v); } V = Math.round(v); more = true; } }
+    else if (abs(v - from) > 1.2 || this.#jump && v !== from) { this.#jump = calm ? 1 : min(1, this.#jump + dt * 5); more = true; if (this.#jump === 1 && there && this.#walk.has(v)) V = v; }
     else { if (this.#jump) { this.#jump = calm ? 0 : max(0, this.#jump - dt * 3.4); more = this.#jump > 0; } const ok = there && this.#walk.has(v); if (!ok) this.#late = true; else if (!this.#late || calm || abs(v - from) < 0.004) { V = v; if (this.#v === v) this.#late = false; } else { V = from + sign(v - from) * min(abs(v - from), dt * 1.5); more = true; } }
     if (D !== d) this.#behind = true; else if (this.#behind && !calm && abs(d - was) > 0.004) { D = was + sign(d - was) * min(abs(d - was), dt * max(1.2, abs(d - was) * 4)); more = true; } else this.#behind = false;
     if (V !== from || D !== was) { this.#v = V; this.#d = D; this.#moved = this.#last; more = true; } return more;
@@ -708,9 +746,9 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
     const c = this.#canvas, on = (t, n, f) => { t.addEventListener(n, f); this.#off.push(() => t.removeEventListener(n, f)); };
     const ro = new ResizeObserver(() => { this.#fit(); this.#shoot(this.#size); this.#ask(); }), io = new IntersectionObserver(l => { this.#seen = l.at(-1).isIntersecting; this.#last = 0; if (this.#seen) { this.#stale = true; this.#ask(); } }); ro.observe(c); io.observe(c); this.#off.push(() => { ro.disconnect(); io.disconnect(); });
     on(document, 'visibilitychange', () => { this.#last = 0; this.#stale = true; this.#ask(); }); this.#set();
-    on(window, 'pointermove', e => { if (e.pointerType === 'mouse') this.#aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }); on(document.documentElement, 'pointerleave', () => { this.#aim = [0, 0]; });
-    on(window, 'deviceorientation', e => { if (e.gamma === null) return; const q = this.#level ??= [e.gamma, e.beta]; this.#aim = [e.gamma, e.beta].map((a, i) => { q[i] += (a - q[i]) * 0.01; return clamp((a - q[i]) / 18, -1, 1); }); }); // where the phone is held becomes level after a while
-    on(this.#calm, 'change', () => this.#ask());
+    for (const n of ['pointermove', 'pointerdown']) on(window, n, e => { if (e.pointerType === 'mouse' || this.space) { this.#aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; if (this.space) this.#ask(); } }); on(document.documentElement, 'pointerleave', () => { this.#aim = [0, 0]; }); for (const n of ['pointerup', 'pointercancel']) on(window, n, e => { if (this.space && e.pointerType !== 'mouse') this.#aim = [0, 0]; }); // in space the pointer, or the finger, is a lamp; without one it goes its own way
+    on(window, 'deviceorientation', e => { if (this.space || e.gamma === null) return; const q = this.#level ??= [e.gamma, e.beta]; this.#aim = [e.gamma, e.beta].map((a, i) => { q[i] += (a - q[i]) * 0.01; return clamp((a - q[i]) / 18, -1, 1); }); }); // where the phone is held becomes level after a while
+    on(this.#calm, 'change', () => this.#ask()); on(c, 'webglcontextrestored', () => { this.#skies.clear(); this.#fresh = true; this.#ask(); }); // the reflections were only on the graphics card: they are painted again
     on(c, 'pointerdown', e => { if (!this.#drag || e.button) return; this.#held = [e.clientX, e.clientY, ...this.#pull]; c.setPointerCapture(e.pointerId); });
     on(c, 'pointermove', e => { const h = this.#held; if (!h) return; this.#pull = [clamp(h[2] + (e.clientX - h[0]) * 0.006, -1.1, 1.1), e.pointerType === 'mouse' ? clamp(h[3] + (e.clientY - h[1]) * 0.005, -0.5, 0.7) : 0]; this.#ask(); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(c, n, () => { this.#held = null; this.#ask(); });
@@ -719,7 +757,7 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   // ---------------------------------------------------------------- for the pages
   set(part) { const next = { ...this.#look, ...part }; for (const k in next) if (!LOOKS[k] || !(next[k] in LOOKS[k])) throw new RangeError('This watch cannot be made: ' + JSON.stringify(part)); this.#look = next; if (this.#now) this.#paint(this.#colours(next)); }
   // v: the room, 0 to 3, and the way between them. d: 0 the watch in its room, 1 close to its strap, 2 to 7 the making, 8 finished, in its room again. No memory: the same v and d, the same picture
-  go(v, d = 0) { v = clamp(v, 0, 3); d = clamp(d, 0, 8); if (this.#calm.matches) { v = Math.round(v); d = Math.round(d); } if (v !== this.#to[0] || d !== this.#to[1]) { this.#to = [v, d]; this.#ask(); } }
+  go(v, d = 0) { v = clamp(v, 0, 3); d = clamp(d, 0, 8); if (this.#calm.matches) { v = Math.round(v); if (!this.space) d = Math.round(d); } if (v !== this.#to[0] || d !== this.#to[1]) { this.#to = [v, d]; this.#ask(); } }
   lights(on) { this.#wish = on ? DUSK : 1; this.#ask(); } // the lamps in the tunnel of the Night Post
   get at() { return { v: this.#v, d: this.#d, model: this.#model, rooms: this.#walk.loaded }; }
   drag(on) { this.#drag = !!on; this.#canvas.style.cursor = on ? 'grab' : ''; if (!on) this.#held = null; }
