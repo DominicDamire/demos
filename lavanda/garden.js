@@ -150,7 +150,7 @@ const LEAVES = 700, RODS = 72, HEADS = 16;
 export class Garden {
   constructor(scene, mats, steel, blob, shade) { // shade: what the basket stands in, dark up to its foot
     this.group = new THREE.Group(); this.beds = new Map(); this.trug = trug(); this.nip = nipper(steel); this.group.add(this.nip); scene.add(this.trug, this.group); this.under = blob.clone(); this.under.material = blob.material.clone(); this.under.material.map = shade; this.under.scale.set(5.9, 3.8, 1); this.under.position.y = .015; this.trug.add(this.under);
-    this.leaf = Object.fromEntries(Object.entries(FROND).map(([k, g]) => [k, bed(g, mats.green, LEAVES)])); this.blades = bed(blade(), mats.green, 60); this.rods = Object.fromEntries(['rose', 'joint', 'soft', 'blade'].map(t => [t, rod(t, mats.stem, RODS)])); this.group.add(...Object.values(this.leaf), this.blades, ...Object.values(this.rods)); this.#ground(mats.green);
+    this.leaf = Object.fromEntries(Object.entries(FROND).map(([k, g]) => [k, bed(g, mats.green, LEAVES)])); this.blades = bed(blade(), mats.green, 60); this.rods = Object.fromEntries(['rose', 'joint', 'soft', 'blade', 'slim'].map(t => [t, rod(t, mats.stem, RODS)])); this.group.add(...Object.values(this.leaf), this.blades, ...Object.values(this.rods)); this.#ground(mats.green);
   }
   // grass that stands up along the path, taller at the edge of the beds, and dry clods of earth under the plants
   #ground(green) {

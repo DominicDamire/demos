@@ -12,6 +12,8 @@ export const FLOWERS = {
   mum: { title: 'Хризантема', words: ['хризантема', 'хризантемы', 'хризантем'], r: .441, tones: ['white', 'lilac', 'pink', 'marigold', 'lemon', 'lime', 'cream', 'peach', 'ohara'] },
   pom: { title: 'Хризантема помпон', words: ['шаровидная хризантема', 'шаровидные хризантемы', 'шаровидных хризантем'], r: .441, tones: ['white', 'lilac', 'pink', 'marigold', 'lemon', 'lime', 'cream', 'peach', 'ohara'] },
   carnation: { title: 'Гвоздика', words: ['гвоздика', 'гвоздики', 'гвоздик'], r: .371, tones: ['blush', 'ohara', 'hot', 'wine', 'lilac', 'lime', 'green', 'white', 'cream'] },
+  eustoma: { title: 'Эустома', words: ['эустома', 'эустомы', 'эустом'], r: .29, tones: ['white', 'blush', 'violet', 'picotee'] },
+  chamomile: { title: 'Ромашка', words: ['ромашка', 'ромашки', 'ромашек'], r: .3, tones: ['white'] },
   tulip: { title: 'Тюльпан', words: ['тюльпан', 'тюльпана', 'тюльпанов'], he: true, r: .22, tones: ['white', 'blush', 'pink', 'lilac', 'lemon', 'rasp', 'lime'] },
   delphinium: { title: 'Дельфиниум', words: ['дельфиниум', 'дельфиниума', 'дельфиниумов'], he: true, r: .23, tones: ['sky', 'ice', 'lilac', 'white'] },
   eucalyptus: { title: 'Эвкалипт', words: ['ветка эвкалипта', 'ветки эвкалипта', 'веток эвкалипта'], r: .17, group: 'greens', green: true, tones: ['euca'] },
@@ -20,7 +22,7 @@ export const FLOWERS = {
 };
 // the small pictures, img/own.webp: twelve in a row, every flower in every colour, then what it can stand in. stills.html takes them in this order
 export const PICS = { list: [], wide: 12 }; for (const [k, f] of Object.entries(FLOWERS)) for (const t of f.tones) PICS.list.push(`${k}.${t}`);
-const TONES = { blush: 'пудров', pink: 'розов', peach: 'персиков', white: 'бел', red: 'красн', lemon: 'жёлт', cream: 'кремов', sky: 'голуб', lime: 'лаймов', rasp: 'малинов', lilac: 'сиренев', wine: 'бордов', ohara: 'нежно-розов', hot: 'ярко-розов', blue: 'васильков', ice: 'бледно-голуб', green: 'зелён', marigold: 'янтарн', mauve: 'лилов' }, OY = /голуб$/; // the greens have none: their name says it
+const TONES = { blush: 'пудров', pink: 'розов', peach: 'персиков', white: 'бел', red: 'красн', lemon: 'жёлт', cream: 'кремов', sky: 'голуб', lime: 'лаймов', rasp: 'малинов', lilac: 'сиренев', wine: 'бордов', ohara: 'нежно-розов', hot: 'ярко-розов', blue: 'васильков', ice: 'бледно-голуб', green: 'зелён', marigold: 'янтарн', mauve: 'лилов', violet: 'фиолетов', picotee: 'бело-сиренев' }, OY = /голуб$/; // the greens have none: their name says it
 export const VESSELS = { // [what gather() calls it, how the shop would say it, its name in the choice]
   basket: ['basket:#C9A66B', 'плетёная корзина', 'Корзина'], white: ['basket:#F3EBE0', 'белая корзина', 'Белая корзина'], bowl: ['bowl', 'стальная чаша', 'Стальная чаша'], pail: ['pail:#F6F5F0', 'белое ведёрко', 'Ведёрко'], wrap: ['wrap:#C79A66', 'обёртка', 'Обёртка'],
   grey: ['basket:#8E8A86', 'серая корзина', 'Серая корзина'], green: ['pail:#C2D84C', 'салатовое ведёрко', 'Салатовое ведёрко'], bag: ['bag:#4A8FD6', 'мягкая сумочка', 'Сумочка'],
@@ -35,8 +37,8 @@ export const colours = (kind, tone) => C[tone];
 export const toneName = (kind, tone) => TONES[tone] ? TONES[tone] + (FLOWERS[kind].he ? OY.test(TONES[tone]) ? 'ой' : 'ый' : 'ая') : '';
 export const GROUPS = { flowers: 'Цветы', greens: 'Зелень' }, groupOf = kind => FLOWERS[kind].group ?? 'flowers', inGroup = (s, g) => s.stems.filter(f => groupOf(f.kind) === g).length;
 // what born() in nest.js needs to know about one stem
-const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus', 'tulip']; // as `builds` in flora.js: neighbours are never the same bloom
-export const stem = f => ({ ...f, variant: THREE_BUILDS.includes(f.kind) ? (f.id ?? 0) % 3 : 0, colours: C[f.tone] });
+const THREE_BUILDS = ['garden', 'spray', 'rose', 'ranunculus', 'tulip', 'eustoma', 'chamomile'], ONE = ['carnation', 'pom', 'delphinium']; // ONE: approved as they are online, where every one is build 0 // as `builds` in flora.js: neighbours are never the same bloom
+export const stem = f => ({ ...f, variant: ONE.includes(f.kind) ? 0 : (f.id ?? 0) % (THREE_BUILDS.includes(f.kind) ? 3 : 2) /* two builds of every other kind: two of a kind side by side are not copies */, colours: C[f.tone] });
 export const plural = n => n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
 
 export const blank = () => ({ stems: [], vessel: 'basket', ribbon: 'rose' });

@@ -10,7 +10,7 @@ const rub = n => `${n.toLocaleString('ru-RU').replace(/\s/g, '\u00a0')}\u00a0₽
 export const C = {
   blush: ['#E9B4B0', '#D0757F'], ohara: ['#EE96AE', '#CF3F70'], peach: ['#F0BE9F', '#DD7F58'], rasp: ['#D0327C', '#9A1553'], hot: ['#D93A86', '#9C0E58'], cream: ['#F3E9D2', '#E2C57E'], white: ['#F8F6EC', '#DDDDA4'],
   lilac: ['#C08AD6', '#8C4FB0'], mauve: ['#B068A6', '#83407F'], lime: ['#C6D096', '#93A85E'], lemon: ['#F6DC40', '#E6B81E'], sky: ['#8FB2E6', '#5B82CC'], blue: ['#4A84D2', '#2E52A6'], ice: ['#CBDCF2', '#94B4E0'],
-  marigold: ['#F8AE26', '#EE8A14'], rust: ['#C2521F', '#8E2C0C'], green: ['#A3B96C', '#6F8A44'], pink: ['#E46FA5', '#B83274'], red: ['#C8102E', '#7E0A1C'], wine: ['#A3123F', '#7C0C2E'],
+  marigold: ['#F8AE26', '#EE8A14'], rust: ['#C2521F', '#8E2C0C'], green: ['#A3B96C', '#6F8A44'], pink: ['#E46FA5', '#B83274'], red: ['#C8102E', '#7E0A1C'], wine: ['#A3123F', '#7C0C2E'], violet: ['#7A4BB0', '#4E2A86'], picotee: ['#F5F1E6', '#6A2F9A'],
   euca: ['#66876A', '#3D5F45'], leaf: ['#3E6A2A', '#24471A'], fir: ['#4F8360', '#35592F'], copper: ['#A65A35', '#A65A35'],
 };
 // The ranges: the shop's own highlight titles in its order. A look is [kind, colour, share]. The acid note is always one kind, a few heads.
