@@ -119,6 +119,15 @@ export function skin(rings, crease = 0.86) {
     for (let k = 0; k < K; k++) { const m = (k + 1) % K; quad(g, [A[k][0], A[k][1], z], [A[m][0], A[m][1], z], [B[m][0], B[m][1], w], [B[k][0], B[k][1], w], N[k][0], N[m][0], N[m][1], N[k][1]); } }
   return geo(g);
 }
+// a link of a bracelet, t thick, z up: its polished bevel reaches `wide` in at the outer sides and `ends` everywhere else, and comes down by `drop`. Groups: 0 brushed, 1 polished, 2 dark.
+// The broad face is flat, but its normals lean out by `bow` a millimetre, so light rolls over it as over real, slightly bowed steel. screw: in both sides the one that holds it, two half heads over a dark hole
+export function link(pts, t, { wide = 0.75, ends = 0.3, drop = 0.55, bow = [0.006, 0.13], screw = false } = {}) {
+  const L = poly(pts, 0.2, 2), out = max(...pts.map(p => p[0])), z = t / 2, face = bag(), dark = bag(), move = (w, e) => L.map(([x, y, a, b]) => [x - a * (abs(x) > out - 0.5 ? w : e), y - b * e, a, b]), top = move(wide, ends), low = move(0.15, 0.15), take = g => ({ p: g.attributes.position.array, n: g.attributes.normal.array });
+  for (const [l, s] of [[top, 1], [low, -1]]) for (const q of THREE.ShapeUtils.triangulateShape(flat(l).map(p => new THREE.Vector2(...p)), [])) { const [A, B, C] = q.map(i => l[i]), turn = ((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])) * s > 0; for (const p of turn ? [A, B, C] : [A, C, B]) { const n = [p[0] * bow[0], p[1] * bow[1], s], k = hypot(...n); face.p.push(p[0], p[1], s * z); face.n.push(...n.map(v => v / k)); } }
+  const shine = [take(skin([[low, -z], [L, 0.15 - z], [L, z - drop], [top, z]]))];
+  if (screw) for (const s of [1, -1]) { const at = (g, turn, o) => { const { p, n } = take(g.rotateZ(turn).rotateY(s * TAU / 4).translate(s * out, 0, -0.2)); o.p.push(...p); o.n.push(...n); }, head = bag(), half = Array.from({ length: 13 }, (_, i) => { const a = mix(0.18, TAU / 2 - 0.18, i / 12); return [0.62 * cos(a), 0.62 * sin(a)]; }); at(turned([[0.72, 0.012], [0, 0.012]], 24), 0, dark); for (const k of [0, TAU / 2]) at(slab([half], 0, 0.09, 0.04), 0.5 + k, head); shine.push(head); }
+  return geo(face, { p: shine.flatMap(b => [...b.p]), n: shine.flatMap(b => [...b.n]) }, ...(screw ? [dark] : []));
+}
 const spline = (l, n) => { const c = new THREE.CatmullRomCurve3(l.map(([y, z]) => new THREE.Vector3(y, z, 0)), false, 'centripetal'); return Array.from({ length: n + 1 }, (_, i) => { const p = c.getPoint(i / n), t = c.getTangent(i / n); return { p: [p.x, p.y], n: [-t.y, t.x] }; }); };
 // a shoulder that sweeps from the case down into a bracelet, half(y) wide to each side. Groups: 0 brushed, 1 polished
 export function hood({ top, low, half }, c = 0.9, n = 28) {
