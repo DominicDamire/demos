@@ -147,10 +147,12 @@ export function intro(section, { skip = '#book', base = new URL('.', import.meta
   const onScroll = () => { if (still.matches) return; at = where(); if (at !== cur) wake(); };
 
   // Asks for pictures and fades each one in. Only what this shape of window shows; a turned phone asks for the others
-  const come = (which) => Promise.allSettled([...pin.querySelectorAll(which)].filter((i) => i.offsetParent).map((i) => {
-    const s = i.previousElementSibling; if (s?.dataset.srcset) { s.srcset = s.dataset.srcset; delete s.dataset.srcset; } if (i.dataset.src) { i.src = i.dataset.src; delete i.dataset.src; }
-    return i.decode().catch(() => {}).then(() => i.classList.add('here'));
-  }));
+  const ask = (which) => [...pin.querySelectorAll(which)].filter((i) => i.offsetParent).map((i) => {
+    const s = i.previousElementSibling; if (s?.dataset.srcset) { s.srcset = s.dataset.srcset; delete s.dataset.srcset; } if (i.dataset.src) { i.src = i.dataset.src; delete i.dataset.src; } return i;
+  });
+  const come = (which) => Promise.allSettled(ask(which).map((i) => i.decode().catch(() => {}).then(() => i.classList.add('here'))));
+  // Asks for `next` as soon as the first of `which` is in the browser, unpacked or not. Nothing is shown by this
+  const after = (which, next) => { const i = ask(which)[0]; if (!i) return; if (i.complete) ask(next); else for (const e of ['load', 'error']) i.addEventListener(e, () => ask(next), { once: true }); };
 
   const measure = () => {
     if (set && set !== (portrait.matches ? 'tall' : 'wide')) requestAnimationFrame(() => come('img'));
@@ -188,5 +190,7 @@ export function intro(section, { skip = '#book', base = new URL('.', import.meta
   // First the blurred stand-in (intro.css). Then the files one group after the other, or on a slow line the arch waits for the camels: the arch, the rest of the room and the valley, then all else.
   // Each picture fades in when it is ready; the stand-in goes when the valley is there
   const valley = '[data-l=peaks] img,[data-l=hills] img,[data-l=kasbah] img', groups = cur > .3 ? [valley] : ['[data-l^=arch] img,[data-l^=near] img', `.riad img,${valley}`];
+  // The line is never left empty: the kasbah, the biggest, sets off beside the arch (one file only, or the arch comes later), the others when the arch is in. They still show in their turn
+  if (groups[1]) { pin.querySelector('[data-l=kasbah] img').fetchPriority = 'low'; after('[data-l^=near] img', '[data-l=kasbah] img'); after('[data-l^=arch] img', groups[1]); }
   (async () => { for (const g of groups) await come(g); pin.classList.add('ready', 'rest'); come('img'); })();
 }
