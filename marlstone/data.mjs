@@ -12,6 +12,10 @@ export const FLATS = {
   'two-bed': flat('two-bed', { from: 587000, step: 5200, aspect: 'South-east and south-west' }),
   'three-bed': flat('three-bed', { from: 1290000, step: 45000, aspect: 'South-east and north-east, terrace' }),
 };
+// What everybody who lives here shares. It lights, opens and is walked through like a flat, but it has no price and is in no count: whatever lists FLATS or FLOORS leaves it out. floors: the storeys it fills, which are one level: lit together, and called by the lowest of them
+export const SHARED = { playground: flat('playground', { aspect: 'Shared by all residents' }), lobby: flat('lobby', { floors: [1, 2], aspect: 'Shared by all residents' }) }; // 0: on the ground beside the tower
+export const placeOn = n => flatOn(n) || Object.keys(SHARED).find(id => SHARED[id].floors.includes(n)); // what you can go into on that storey
+export const footOf = n => SHARED[placeOn(n)]?.floors[0] ?? n;
 // A plain description of the tower as drawn in tower.js, plus what a flat comes with. No claims, no ratings
 export const SPEC = [
   ['Front', 'Glass panels one storey high and 1.5 metres wide, with slim warm grey fins at every third joint.'],
@@ -41,5 +45,7 @@ if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('data.mjs')) {
   FLOORS.slice(1).forEach((n, i) => ok(priceOf(flatOn(n), n) > priceOf(flatOn(FLOORS[i]), FLOORS[i]), `floor ${n} is not dearer than the one below`));
   ok(priceOf('two-bed', 24) === null && priceOf('one-bed', 24) === 389200 && nearest(14) === 13 && nearest(15) === 16 && nearest(24, FLATS['three-bed'].floors) === 39, 'prices and nearest floors');
   ok(SKY.flat().join() === GARDENS.join(), 'every garden floor belongs to a garden');
+  ok(placeOn(0) === 'playground' && footOf(0) === 0 && placeOn(null) === undefined && footOf(null) === null && Math.abs(SHARED.playground.area - Math.PI * 15 * 10) < 1, 'the playground is not the place on the ground');
+  ok(placeOn(1) === 'lobby' && placeOn(2) === 'lobby' && footOf(2) === 1 && footOf(3) === 3 && placeOn(3) === 'studio' && !placeOn(14) && !FLOORS.includes(1), 'the lobby is one level, and not a flat');
   console.log('data ok');
 }

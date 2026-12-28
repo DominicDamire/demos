@@ -2,7 +2,7 @@
 // drawn on a canvas of its own until walk.js has the real room. That takes over at the same angle, with the finger still down. Also the arrival: the last frame of the flight, left by home.js, stands until there is a room to dissolve into.
 // A plain script, run while the page is still being read, so that the first drag is answered before three.js has come.
 (() => {
-  const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), load = $('load'), view = $('view'), can = $('peek'), body = document.body, id = /^(studio|one-bed|two-bed|three-bed)$/.exec(q.get('flat'))?.[0], set = /^(studio|one-bed)$/.test(id) && q.get('floor') % 2 ? id + '-b' : id; // setOf in layouts.mjs
+  const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), load = $('load'), view = $('view'), can = $('peek'), body = document.body, id = /^(studio|one-bed|two-bed|three-bed|lobby)$/.exec(q.get('flat'))?.[0], set = /^(studio|one-bed)$/.test(id) && q.get('floor') % 2 ? id + '-b' : id; // setOf in layouts.mjs
   const P = window.peek = { turn: 0, pitch: -0.06, down: null, tap: null, shown: false, live: false, arrive: q.has('arrive') && !matchMedia('(prefers-reduced-motion: reduce)').matches };
   // ---- the picture: the front at double size, the other five round it, in a square of three by three. The same order as SIDES in assets/tools/firsts.js ----
   let gl, at; const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };

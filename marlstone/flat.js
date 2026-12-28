@@ -3,7 +3,7 @@
 // The mesh order here is the order of the baked data: change a flat, re-run the bake (see WALK.md).
 import * as THREE from 'three';
 import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
-import { FLATS, HEIGHT as H, holesOn } from './layouts.mjs';
+import { FLATS, HEIGHT, holesOn } from './layouts.mjs';
 import { FURNISH } from './furnish.js';
 
 const P2 = Math.PI / 2;
@@ -11,7 +11,7 @@ export const TILE = { // metres covered by one repeat
   laminate_floor_02: 1.7, laminate_floor_03: 2.08, herringbone_parquet: 3.4, wood_floor: 1.7, oak_veneer_01: 1.83, white_oak_veneer: 0.9,
   rough_linen: 0.27, velour_velvet: 0.28, poly_wool_herringbone: 0.27, stretch_poplin: 0.29, terry_cloth: 0.37,
   wood_floor_deck: 1.8, white_stucco: 1.4, clay_plaster: 2.4, linen_folds: 1.3, Tiles107: 1.2, Tiles138: 1.2, Tiles133A: 0.9, Tiles141: 1.4,
-  Tiles074: 1.2, Tiles101: 1.0, Marble012: 1.6, Marble016: 1.6, Carpet014: 0.8, Carpet016: 0.8, Carpet015: 0.8, Fabric062: 0.4, Fabric030: 0.4, Metal009: 0.5,
+  Tiles074: 1.2, Tiles101: 1.0, Marble012: 1.6, Marble016: 1.6, Carpet014: 0.8, Carpet016: 0.8, Carpet015: 0.8, Fabric062: 0.4, Fabric030: 0.4, Metal009: 0.5, lobby_floor: 3.6, lobby_terrazzo: 2.4, lobby_tile: 1.04,
 };
 // Paint, paper and cloth are never pure white: above a middle grey a colour is eased down and warmed, or daylight leaves it no shade to show. Pictures of wood, stone and tile carry their own colour
 const ease = (hex) => { const c = new THREE.Color(hex), l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, up = Math.max(0, l - 0.3), k = l ? (0.3 + up * 0.62) / l : 1; if (!up) return hex; c.r *= k * (1 + up * 0.03); c.g *= k; c.b *= k * (1 - up * 0.1); return '#' + c.getHexString(); };
@@ -154,11 +154,11 @@ export class Kit {
       this.solo.push({ g, M, room: this.room, mat: swap || null, src: q.material, tint: o.tint });
     }
   }
-  lamp(x, y, z, power = 1, color = '#ffd2a1', r = 0.05) { const p = new THREE.Vector3(x, y, z).applyMatrix4(this.m); this.lamps.push({ p: p.toArray(), power, color, r }); }
+  lamp(x, y, z, power = 1, color = '#ffd2a1', r = 0.05, down) { const p = new THREE.Vector3(x, y, z).applyMatrix4(this.m); this.lamps.push({ p: p.toArray(), power, color, r, ...(down && { down }) }); }
 
   // ---- the shell ----
   shell() {
-    const f = this.flat, st = this.style;
+    const f = this.flat, st = this.style, H = f.high ?? HEIGHT;
     const T = (x, y, z, ry = 0, rx = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')).setPosition(x, y, z);
     for (const r of f.rooms) {
       this.room = r.id; const w = r.x1 - r.x0, d = r.z1 - r.z0, look = { ...st.rooms['*'], ...st.rooms[r.id] };
@@ -257,7 +257,7 @@ export class Kit {
   glass(x, y, w, h, z) { this.add(new THREE.PlaneGeometry(w, h), 'glass', x + w / 2, y + h / 2, z); }
   // outer skin: blocks stray sun and shows as dark metal from the terrace
   outside() {
-    const f = this.flat, o = 0.3, c = f.openings; this.room = 'out';
+    const f = this.flat, H = f.high ?? HEIGHT, o = 0.3, c = f.openings; this.room = 'out';
     const T = (x, z, ry) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, -0.4, z);
     const skin = (len, M, ops, u) => this.plane(len, H + 1.05, 'skin', M, ops.map((q) => [u(q) - q.w / 2, q.sill + 0.4, u(q) + q.w / 2, q.h + 0.4]), 0.3);
     skin(f.w + 2 * o, T(f.w + o, -o, Math.PI), c.filter((q) => q.axis === 'z' && q.at[0] < 0), (q) => f.w + o - q.c);
@@ -267,8 +267,8 @@ export class Kit {
     this.b(f.w + 2 * o + 0.04, 0.3, f.d + 2 * o + 0.04, 'coping', f.w / 2, H + 0.03, f.d / 2, 0.01, 2);
   }
 
-  build() { this.shell(); FURNISH[this.id].build(this); if (!this.dry) this.pack(); return this; }
-  // shelf-pack every lm panel into one square atlas, writing uv1
+  build() { if (!this.flat.high) this.shell(); /* the lobby is no box: it makes its own */ FURNISH[this.id].build(this); if (!this.dry) this.pack(); return this; }
+  // shelf-pack every lm panel into one square atlas, writing uv1. `o`: where the picture starts on a panel whose slabs go on from the one beside it
   pack(N = 2048, pad = 3) {
     const list = [...this.lm].sort((a, b) => b.h * b.density - a.h * a.density); let lo = 20, hi = 260;
     const fit = (s, write) => {
@@ -280,7 +280,7 @@ export class Kit {
       } return true;
     };
     for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (fit(m)) lo = m; else hi = m; } fit(lo, true); this.density = lo;
-    for (const p of this.lm) { const u = p.g.attributes.uv, a = new Float32Array(u.count * 2); for (let i = 0; i < u.count; i++) { a[2 * i] = (p.at[0] + u.getX(i) * p.at[2]) / N; a[2 * i + 1] = (p.at[1] + u.getY(i) * p.at[2]) / N; } p.g.setAttribute('uv1', new THREE.BufferAttribute(a, 2)); }
+    for (const p of this.lm) { const u = p.g.attributes.uv, a = new Float32Array(u.count * 2); for (let i = 0; i < u.count; i++) { a[2 * i] = (p.at[0] + (u.getX(i) - (p.o?.[0] || 0)) * p.at[2]) / N; a[2 * i + 1] = (p.at[1] + (u.getY(i) - (p.o?.[1] || 0)) * p.at[2]) / N; } p.g.setAttribute('uv1', new THREE.BufferAttribute(a, 2)); }
   }
   // the ordered list of everything to draw: {kind, room, mat|src, g, M}
   parts() {

@@ -69,7 +69,7 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { :is(.hint, .load, .bar, .where, .cut, .lift, .storey, .go, #peek, #still) { transition: none; } }
 
 /* Over the tower (above.js). `out`: the flat slides out; `up`: it hangs there and is looked at from above; `in`: you are inside */
-.over, .over body { background: transparent; } .over body { transition: background .55s; } .over body.out { background: rgb(13 24 30 / .5); }
+.over, .over body { background: transparent; } .over body { background: rgb(13 24 30 / calc(var(--tint, 0) * .5)); } /* the tower behind goes a little darker as the flat slides out, and comes back as it slides in (pose) */
 .over body:not(.out) :is(#view, .bar) { visibility: hidden; } .over .cut { z-index: 5; } .over .flying .bar { transition: none; } /* away at once, like the names of the rooms; it comes back when you have landed */
 .over body:not(.in) :is(.where, .lift, .storey, .go, .hint), body:not(.up) :is(.what, .names, .enter) { opacity: 0; visibility: hidden; pointer-events: none; }
 .over body:not(.in) .kinds { display: none; } .over body.up #view { cursor: grab; } .over body.up #view.drag { cursor: grabbing; }
@@ -81,3 +81,6 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .over .load { background: none; transition: none; } .over .load:not(.fail) > div { position: absolute; bottom: 1.5rem; padding: .8rem 1rem; border-radius: 5px; background: rgb(236 243 245 / .94); width: min(300px, calc(100vw - 48px)); animation: late .3s 1.9s both; } .over .load .lt { font-size: 1.4rem; margin: 0 0 .6rem; } @keyframes late { from { opacity: 0; } } /* only on a slow line: it says why nothing slides out yet */
 @media (max-width: 640px) { .what .room { font-size: 1.35rem; } .what .fact { font-size: .9rem; } .names button { font-size: .9rem; } .names span { padding: .25rem .5rem .3rem; } }
 @media (max-height: 460px) { .what { max-width: 11rem; } .what .room { font-size: 1.25rem; } .enter { left: auto; right: var(--m); translate: none; min-width: 0; } }
+/* The playground (yard.js): one step up to the lobby and none down, and nothing between you and the tower's own picture. Its plan is round */
+.yard .lift { display: none !important; } .yard :is(.storey, .hint, .go) { left: var(--m); } @media (max-width: 640px) { .yard .hint { left: calc(var(--m) * 2 + 6.8rem); } }
+.plan .lawn { fill: #fff6; stroke: var(--ink); stroke-width: .3; } .plan .gate { fill: #ecf3f5; } .plan g circle { fill: #cfdcd8; stroke: var(--ink); stroke-width: .15; } .plan g:hover circle { fill: #fff; } .plan g.on circle { fill: var(--accent); }

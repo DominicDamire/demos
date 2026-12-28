@@ -14,6 +14,7 @@
 <link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="modulepreload" href="vendor/addons/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="vendor/addons/objects/Reflector.js">
+<link rel="modulepreload" href="walk.js">
 <link rel="modulepreload" href="layouts.mjs">
 <link rel="modulepreload" href="above.js">
 <link rel="modulepreload" href="step.js">
@@ -43,6 +44,6 @@
 </main>
 <script src="peek.js"></script>
 <noscript><p class="nojs">This walk-through needs JavaScript. <a href="index.html#flats">Back to the building</a></p></noscript>
-<script type="module" src="walk.js"></script>
+<script>document.head.append(Object.assign(document.createElement('script'), { type: 'module', src: /[?&]flat=playground\b/.test(location.search) ? 'yard.js' : 'walk.js' })); /* the playground is out of doors and has a script of its own */</script>
 </body>
 </html>

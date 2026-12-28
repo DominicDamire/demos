@@ -165,7 +165,7 @@ export async function works(house, { std, net, add, pause }) {
   const list = (n0, n1, t0, t1) => Array.from({ length: n1 - n0 + 1 }, (_, i) => [t0(n0 + i), t1(n0 + i), level(n0 + i), n0 + i]);
   for (const b of [A, B]) { const s = storey(b, lite), l = list(3, b.top + 1, slabAt, glassAt), low = l.slice(0, -1); await pause(); many(s.frame, std, l, t => t[0] - 0.06, t => t[0] + 0.26); many(s.deck, std, l, t => t[0] - 0.03, t => t[1] + 0.12); many(s.fit, std, low, t => t[1] - 0.35, t => t[1] + 0.24); many(s.net, net, l, t => t[0], t => t[1] + 0.17).renderOrder = 4; await pause(); }
   many(lift(-9.3, -1.5), std, list(1, 42, coreAt, slabAt), t => t[0], () => 99); many(lift(-1.5, 6.3), std, list(1, 38, coreAt, slabAt), t => t[0], () => 99); await pause();
-  const y = yard(lite); await pause(); mesh(y.k, std); mesh(y.net, net, all, false).renderOrder = 4; await pause();
+  const y = yard(lite); await pause(); const beside = [mesh(y.k, std), mesh(y.net, net, all, false)]; beside[1].renderOrder = 4; await pause();
   const forms = [form(-9.3, -1.5, true), form(-1.5, 6.3)].map(f => { const g = new THREE.Group(); all.add(g); mesh(f.k, std, g); mesh(f.net, net, g, false).renderOrder = 4; return g; }); await pause();
   const c = crane(), jib = new THREE.Group(), trolley = new THREE.Group(), hang = new THREE.Group(), up = new THREE.Group(); up.position.set(CRANE.x, 0, CRANE.z); all.add(up); mesh(c.mast, std, up); up.add(jib); mesh(c.top, std, jib); jib.add(trolley); trolley.add(hang); mesh(c.cart, std, trolley); const rope = mesh(c.rope, std, trolley); mesh(c.hook, std, hang); const loads = c.loads.map(l => mesh(l, std, hang)); await pause();
   const rigs = [rig(), rig()].map(k => mesh(k, std)), cars = [car(), car()].map(k => mesh(k, std));
@@ -193,5 +193,5 @@ export async function works(house, { std, net, add, pause }) {
   };
   // send each to the graphics card now, one to a frame, while there is nothing to see of it
   const send = async draw => { const q = []; all.traverse(m => m.isMesh && q.push([m, m.visible])); all.visible = true; all.position.y = -4000; for (const [m] of q) m.visible = false; for (const [m] of q) { m.visible = true; draw(); m.visible = false; await pause(); } for (const [m, v] of q) m.visible = v; all.position.y = 0; all.visible = false; };
-  return { set, top, send, all, dispose: () => signs.forEach(m => m.material.map.dispose()) };
+  return { set, top, send, all, beside: [up, ...beside] /* the crane and the yard: not the building (fit.test.mjs) */, dispose: () => signs.forEach(m => m.material.map.dispose()) };
 }

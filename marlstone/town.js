@@ -8,6 +8,8 @@ export const RAD = 5;
 // the window that belongs to each flat: a bay of three panels between two fins, on the side the flat faces. x, z: the middle of the glass. side: the bearing it faces, from the tower's own south.
 // panels: its numbers in ring(). No flat is on a garden floor of its own blade, or above it (layouts.mjs)
 export const bayOf = id => {
+  if (id === 'lobby') return { b: B, x: 0, z: 14.3, side: 0, panels: [1, 0] }; // the middle of the doors, and no panel is its own; the 30 cm are the wall in front of a flat, which the lobby has not
+  if (id === 'playground') return { b: A, x: -6, z: -30, side: PI, panels: [1, 0] }; // PLAY in playground.js, looked at from the north. No panel is its own
   const south = b => ({ b, x: b.x0 + RAD + 2.25, z: b.z1, side: 0, panels: [0, 2] });
   if (id === 'studio') return { b: A, x: A.x0 + RAD + 0.75, z: A.z0, side: -PI, panels: [24, 26] };
   if (id === 'two-bed') return { b: A, x: A.x0, z: A.z1 - RAD - 2.25, side: -PI / 2, panels: [36, 38] };

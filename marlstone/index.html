@@ -23,7 +23,7 @@
     <img class="poster" src="img/hero.webp" alt="" width="2400" height="1000">
     <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown as it is built. The left and right arrow keys turn it"></canvas>
     <div class="count" aria-hidden="true"><b>G</b><span>Ground</span><p class="hint glass"><svg viewBox="0 0 48 22"><ellipse cx="24" cy="11" rx="20" ry="7"/><path d="M9 20.500l-4-4.500 6-1M39 20.500l4-4.500-6-1"/><circle r="2.600"/></svg>Drag to turn&nbsp;it</p></div>
-    <nav class="lift glass" aria-label="The film, chapter by chapter"><i class="car"></i><input id="floor" type="range" min="3" max="42" aria-label="Floor" disabled></nav>
+    <nav class="lift glass" aria-label="The film, chapter by chapter"><i class="car"></i><input id="floor" type="range" min="0" max="42" aria-label="Floor" disabled></nav>
     <button type="button" class="play glass" data-now="play" aria-label="Play the film"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500 19 12 8 19.500z"/><path class="again" d="M12 5.500a6.500 6.500 0 1 1-6.200 4.500M12 1.800v7.400L7.200 5.500z"/></svg></button>
     <section class="step glass"><h1>A glass tower in Manchester city centre</h1><p>Forty-two storeys, a short walk from Deansgate. Watch it go up, turn it round, then pick a floor and walk inside.</p><div class="go"><a class="main" href="#flats">Pick a flat</a><button class="second" data-start>See it built</button></div></section>
     <section class="step glass"><h2>First it is measured and drawn</h2><p>151.6 metres to the tip. The shorter side stops at 125.4 to carry a garden.</p></section>
@@ -35,6 +35,7 @@
     <section class="finder glass" aria-labelledby="flats-title">
       <h2 id="flats-title">Pick a floor</h2>
       <div class="kinds" role="group" aria-label="Kind of flat"></div>
+      <div class="commons" role="group" aria-label="Shared by all residents"><span aria-hidden="true">Shared</span></div>
       <div class="floors"><button type="button" data-by="-1" aria-label="One floor down">&minus;</button><output for="floor"></output><button type="button" data-by="1" aria-label="One floor up">+</button></div>
       <div class="look"><div class="drawing"></div><p class="facts"></p></div>
       <div class="deal"><p aria-live="polite"><b data-name></b> <span data-more></span></p><b data-price></b><a class="main" data-walk href="walk.html">Walk inside</a></div>

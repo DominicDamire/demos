@@ -109,10 +109,42 @@ export const FLATS = {
   },
 };
 
+// The lobby is made, baked and walked like a flat, but it is not for sale: nothing that lists FLATS finds it (finder, lift, prices, plans). `high` is its clear height; without it a set is HEIGHT high.
+// Metres of the tower: x = 17 - x, z = 14 - z. Its rooms are one hall (walk.js never hides one), and its glass stands inside the lines of the blades (tower.js, `low`), so no opening is at 0. `out` of a pane is the side the street is on
+const bow = (x, z, a0) => [0, 1, 2, 3].map((i) => { const a = a0 + i / 3 * Math.PI / 2; return [x + 2.4 * Math.cos(a), z + 2.4 * Math.sin(a)]; }); // three panels to a corner, as in the tower
+export const LOBBY = { columns: [['lounge', 3.93, 3.93], ['lounge', 12.07, 3.93], ['lounge', 3.6, 11], ['lounge', 12.4, 9.5], ['lifts', 21.6, 9.6], ['post', 30.07, 9.93]], // the line of its glass, seen from above
+  lounge: [[2.6, 13], [2.6, 12.5], [2.6, 11], [2.6, 9.5], [2.6, 8], [2.6, 6.5], ...bow(5, 5, Math.PI), [6.5, 2.6], [8, 2.6], [9.5, 2.6], ...bow(11, 5, -Math.PI / 2), [13.4, 6.5], [13.4, 8], [13.4, 8.8]],
+  lifts: [[20.6, 8.6], [21.8, 8.6], [23, 8.6], [24.5, 8.6], [26, 8.6]], post: [[26, 8.6], [27.5, 8.6], ...bow(29, 11, -Math.PI / 2), [31.4, 12.5], [31.4, 13]],
+};
+const run = (axis, at, c, w, h = 5.9) => ({ axis, at, c, w, h, sill: 0, glaze: true });
+Object.defineProperty(FLATS, 'lobby', { value: {
+  name: 'Lobby', short: 'Lobby', size: 175, w: 34, d: 13, high: 5.9, floors: [1], columns: LOBBY.columns, line: [...LOBBY.lounge, [15.15, 8.8], [15.15, 5.75], [18.85, 5.75], [18.85, 8.8], ...LOBBY.lifts, ...LOBBY.post], // line: the edge of its floor, all but the back wall
+  rooms: [
+    room('reception', 'Reception', 13.4, 8.8, 20.6, 13, { view: [14.5, 9.35, 18.9, 12.6, -0.03] }),
+    room('lounge', 'Lounge', 2.6, 2.6, 13.4, 13, { view: [12.2, 11.6, 6.5, 6, -0.04] }),
+    room('lifts', 'Lifts', 20.6, 8.6, 26, 13, { view: [21.1, 9.9, 23.3, 13, 0] }),
+    room('post', 'Post room', 26, 8.6, 31.4, 13, { view: [26.4, 11.6, 30, 9.6, -0.04] }),
+    room('doors', 'Entrance', 15.2, 5.8, 18.8, 8.7, { porch: true, view: [17, 6.4, 17, 13, 0] }),
+  ],
+  openings: [
+    run('z', [5.7, 5.8], 17, 3.6, 3.3),
+    open('z', [8.7, 8.8], 17, 1.64, 3.1),
+    open('x', [13.4, 13.4], 10.9, 4.2, 5.9), open('x', [20.6, 20.6], 10.9, 4.2, 5.9), open('x', [26, 26], 10.8, 4.4, 5.9),
+    run('z', [2.5, 2.6], 8, 6), run('x', [2.5, 2.6], 9, 8), run('x', [13.4, 13.5], 6.9, 3.8),
+    run('z', [8.7, 8.8], 14.32, 1.84), run('z', [8.7, 8.8], 19.68, 1.84),
+    run('z', [8.5, 8.6], 23.3, 5.4), run('z', [8.5, 8.6], 27.5, 3), run('x', [31.4, 31.5], 12, 2),
+  ],
+  start: [14.5, 9.3, -2.42],
+} });
+
+// The playground is a place like the lobby, but under the open sky and made by code (playground.js): no walls, no windows, no pictures of its own. box: what has to be seen of it from above, its middle is 0, 0 and z is south. yard.js walks in it
+Object.defineProperty(FLATS, 'playground', { value: { name: 'Playground', short: 'Playground', size: 471, w: 30, d: 20, high: 2.6, open: true, box: { x0: -15.6, x1: 15.6, z0: -10.6, z1: 10.6 }, floors: [0], rooms: [], openings: [] } });
+
 export const FLOORS = Object.values(FLATS).flatMap((f) => f.floors); // every floor with flats, from the bottom
 export const flatOn = (n) => Object.keys(FLATS).find((id) => FLATS[id].floors.includes(n)); // undefined for the lobby and the gardens
 // Neighbours are furnished differently: on odd floors these flats have a second arrangement with colours, light and pictures of its own, <id>-b in furnish.js and in every file name
 export const setOf = (id, n) => (['studio', 'one-bed'].includes(id) && n % 2 ? id + '-b' : id);
+export const frontOf = (f) => f.openings.find((o) => o.glaze && o.axis === 'z' && (f.high || o.at[0] < 0.01) && o.c > f.rooms[0].x0 && o.c < f.rooms[0].x1); // the glass you come in through: the main room's, or the doors of the lobby
 export const nearest = (n, on = FLOORS) => on.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 
 export const area = (f) => f.w * f.d; // gross internal area: rooms plus the partitions, as agents measure it

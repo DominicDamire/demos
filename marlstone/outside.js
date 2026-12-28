@@ -3,7 +3,8 @@
 // Close to the tower stand streets, trees and cars (city/make-streets.py). Fronts are photographed tiles and brick (city/make-fronts.py) cut to whole windows.
 // Everything is lit by the sun of the flat, throws shadows once worked out on the card (shade), and is lost in the haze of the photograph.
 import * as THREE from 'three';
-import { BLADES, bayOf, level } from './town.js';
+import { BLADES, RAD, bayOf, level } from './town.js';
+import { PLAY, playground } from './playground.js';
 
 const { PI, hypot, sin, cos, max, min, round, floor } = Math;
 const WIDE = 400;                                                                     // the shadow map covers 2 x WIDE metres
@@ -59,7 +60,7 @@ const many = (g, list) => { const i = new THREE.InstancedBufferGeometry(); for (
 
 // art: { ground, street, tree: textures, streets: city/streets.json }. The photographed fronts follow with town.paint(picture, run): run is given the pieces of the work one by one
 export function outlook(renderer, city, art, view, sun, low) {
-  const { ground, street, tree, streets } = art, N = low ? 1024 : 2048; // N: points along one side of the shadow map
+  const { ground, street, tree } = art, r0 = city.tower.rotY, yard = ([x, z]) => [x * cos(r0) - z * sin(r0) - PLAY.x, x * sin(r0) + z * cos(r0) - PLAY.z], streets = { ...art.streets, trees: art.streets.trees.filter((t) => { const [x, z] = yard(t); return hypot(x / PLAY.path[1], z / (PLAY.path[1] - 5)) > 1.09; }) }, N = low ? 1024 : 2048; // N: points along one side of the shadow map
   const board = (data, S, n) => Object.assign(new THREE.DataArrayTexture(data, S, S, n), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: low ? 2 : 4, needsUpdate: true });
   const U = { ...view, uGround: { value: ground }, uStreet: { value: street }, uTree: { value: tree }, uFronts: { value: board(new Uint8Array(20).fill(90), 1, 5) }, uShade: { value: null }, uSun: { value: sun.clone() }, uTurnN: { value: new THREE.Matrix3() } };
   const LIT = `uniform sampler2D uView, uShade; uniform vec3 uSun; uniform mat3 uTurnN; uniform float uGain, uTurn, uHalf;
@@ -158,6 +159,7 @@ export function outlook(renderer, city, art, view, sun, low) {
 
   // once, after the first stand(): a flat always faces the same way. The height under which the sun does not reach, over the whole town: every step looks twice as far towards the sun as the one before
   town.shade = async (run) => {
+    if (play) { await run(() => play.shine(sun.clone().applyMatrix3(U.uTurnN.value.clone().transpose()).applyAxisAngle(new THREE.Vector3(0, 1, 0), -r0))); await run(() => play.sky()); }
     let s, cam, a, b, d, l, tan, full, m; await run(() => {
     const rt = () => new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false }); a = rt(); b = rt(); s = new THREE.Scene(); cam = new THREE.Camera(); d = sun.clone().applyMatrix3(U.uTurnN.value.clone().transpose()); l = hypot(d.x, d.z); tan = d.y / l; const blend = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.DoubleSide };
     const over = (g, at, h) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...blend, vertexShader: `attribute vec3 aLook; attribute vec4 aAt; varying vec2 vQ; varying float vH; void main() { vQ = position.xy; ${at} }`, fragmentShader: `varying vec2 vQ; varying float vH; void main() { ${h} }` })); m.frustumCulled = false; s.add(m); };
@@ -173,9 +175,33 @@ export function outlook(renderer, city, art, view, sun, low) {
     for (let k = 0, step = 2 * WIDE / N; step < 420; k++, step *= 2) { m.uniforms.t.value = a.texture; m.uniforms.d.value.set(d.x / l, d.z / l).multiplyScalar(step / (2 * WIDE)); m.uniforms.f.value = step * tan; renderer.setRenderTarget(b); renderer.render(full, cam); [a, b] = [b, a]; }
     renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); b.dispose(); m.dispose(); s.children.forEach((c) => c.material.dispose()); U.uShade.value = a.texture; });
   };
+  // the children's playground, only for a flat that looks out over it. Its axes are the tower's, the sun is the one of this flat
+  const yardLight = `${LIT}
+    float pgFar(vec3 p) { p.xz += vec2(${PLAY.x}., ${PLAY.z}.); return sunAt(vec3(p.x * ${cos(r0).toFixed(5)} + p.z * ${sin(r0).toFixed(5)}, p.y + .5, p.z * ${cos(r0).toFixed(5)} - p.x * ${sin(r0).toFixed(5)}), 0); }
+    vec3 pgEnv(vec3 d, float rough) { d = uTurnN * vec3(d.x * ${cos(r0).toFixed(5)} + d.z * ${sin(r0).toFixed(5)}, d.y, d.z * ${cos(r0).toFixed(5)} - d.x * ${sin(r0).toFixed(5)}); return mirror(normalize(d), 3. + rough * 3.); }
+    vec4 pgOut(vec3 c, float a, vec3 w, float ground) { return linearToOutputTexel(vec4(veiled(c * .62, w) * uGain, a)); }`;
+  let play = null; const garden = () => { const m = new THREE.Matrix4().makeRotationY(r0).multiply(new THREE.Matrix4().makeTranslation(PLAY.x, 0, PLAY.z)); // seen, if the ray to some part of its rim leaves the window less than 70 degrees off straight out
+    let best = 0; for (let i = 0; i < 24; i++) { const p = new THREE.Vector3(cos(i * PI / 12) * PLAY.path[1], 0, sin(i * PI / 12) * (PLAY.path[1] - 5)).applyMatrix4(m).applyMatrix4(town.matrix); best = max(best, -p.z / hypot(p.x, p.y, p.z)); } if (best < .34) return;
+    play = playground(renderer, { uniforms: U, head: yardLight, toned: false }, { low }); play.U.pgSunCol.value.set(3.7, 2.45, 1.38); play.U.pgSkyCol.value.set(.72, .77, .85); play.U.pgEarth.value.set(.1, .08, .06);
+    for (const [k, o] of Object.entries(play.parts)) { o.renderOrder = k === 'ground' ? -8 : 2; o.matrixAutoUpdate = false; o.matrix.copy(m); town.add(o); } };
+  // the tower's own storeys over the hall, as you see them from the street: dark glass, a pale band at every floor and bronze fins, nothing more. Only the lobby has them: from a flat you see out, not up
+  const above = () => { const have = town.children.length, pos = [], nor = [], at = [], idx = [], r = city.tower.rotY, turn = (x, z) => [x * cos(r) + z * sin(r), z * cos(r) - x * sin(r)], quad = (p, q, n, y0, y1, u, v) => { const i = pos.length / 3, N = turn(...n); for (const [c, y, w] of [[p, y0, u], [q, y0, v], [q, y1, v], [p, y1, u]]) { const [x, z] = turn(...c); pos.push(x, y, z); nor.push(N[0], 0, N[1]); at.push(w, y); } idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    for (const b of BLADES) { const R = RAD, pts = [], top = level(b.top + 1) + 0.9; [[b.x1 - R, b.z1 - R], [b.x1 - R, b.z0 + R], [b.x0 + R, b.z0 + R], [b.x0 + R, b.z1 - R]].forEach(([x, z], c) => { for (let i = 0; i <= 5; i++) { const a = PI / 2 * (c + i / 5), n = [sin(a), cos(a)]; pts.push([x + n[0] * R, z + n[1] * R, ...n]); } });
+      let u = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], l = hypot(q[0] - p[0], q[1] - p[1]), k = max(1, round(l / 1.5)), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = [-d[1], d[0]], s = n[0] * p[2] + n[1] * p[3] < 0 ? -1 : 1; quad(p, q, [n[0] * s, n[1] * s], 6.5, top, u, u + k);
+        for (let j = 0; j < k; j++, u++) if (u % 3 === 0) { const c = [p[0] + d[0] * l * j / k, p[1] + d[1] * l * j / k], o = [n[0] * s, n[1] * s], e = (a, b) => [c[0] + d[0] * a + o[0] * b, c[1] + d[1] * a + o[1] * b]; quad(e(-0.085, 0.4), e(0.085, 0.4), o, 6.5, top, -9, -9); for (const f of [-1, 1]) quad(e(f * 0.085, 0), e(f * 0.085, 0.4), [d[0] * f, d[1] * f], 6.5, top, -9, -9); } });
+      const m = pos.length / 3; [[(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2], ...pts].forEach((p) => { const [x, z] = turn(p[0], p[1]); pos.push(x, 6.5, z); nor.push(0, -1, 0); at.push(-20, 6.5); }); pts.forEach((_, i) => idx.push(m, m + 1 + i, m + 1 + (i + 1) % pts.length)); } // and the underside, plain plaster where the bent glass leaves the corners of the soffit open
+    quad([-1.05, 4.06], [1.05, 4.06], [0, 1], 6.32, level(39), 0.3, 1.7); // not lower: the raised oval in the lobby's ceiling is under it
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(idx);
+    add(g, mat('attribute vec2 aAt; varying vec3 vP, vN, vW; varying vec2 vAt; void main() { vP = position; vN = normal; vAt = aAt; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `varying vec3 vP, vN, vW; varying vec2 vAt;
+      void main() { vec3 N = normalize(uTurnN * vN), V = normalize(vW - cameraPosition); float s = sunAt(vP + vN * 1.1, 0); vec3 col;
+        if (vAt.x < -5.) col = vAt.x < -15. ? vec3(.36, .33, .28) * light(N, 0., .8) : vec3(.15, .118, .09) * light(N, s * .55, .8);
+        else { vec2 w = fwidth(vAt) + 1e-4; float y = mod(vAt.y + .36, 3.3), band = smoothstep(-w.y, w.y, .4 - y) + smoothstep(3.3 - w.y, 3.3 + w.y, y), roofed = step(7., vAt.y) /* the lowest band is the roof's own edge */, j = abs(fract(vAt.x) - .5), bar = smoothstep(.482 - w.x, .482 + w.x, j) * min(1., .05 / w.x), room = h1(vec3(floor(vAt.x / 3.), floor((vAt.y + .36) / 3.3), 7.)), c = max(0., -dot(V, N)); vec3 R = reflect(V, N); R.y = max(R.y, .06);
+          col = vec3(.022, .024, .026) * (.7 + .8 * room) + mirror(R, 3.) * (.2 + .5 * pow(1. - c, 4.)) * (.93 + .14 * h1(vec3(floor(vAt), 3.))); col = mix(col, vec3(.045, .04, .036), bar * .8); col = mix(col, vec3(.4, .36, .3) * light(N, s * .4, .85), min(1., band) * roofed); }
+        gl_FragColor = vec4(veiled(col, vW), 1.); OUT; }`, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 /* the roof's edge lies in the plane of the glass */ }), 2); return town.children.slice(have); };
   // the walk's own axes: x to the right as you look out, z into the building, the origin at the left end of the front, c along it to the middle of the bay
-  town.stand = (id, floor, c) => { const b = bayOf(id), r = city.tower.rotY, az = b.side + r, o = [sin(az), cos(az)], X = [b.x * cos(r) + b.z * sin(r), b.z * cos(r) - b.x * sin(r)], x = [-o[1], o[0]], z = [-o[0], -o[1]];
-    town.matrix.set(x[0], 0, x[1], c - X[0] * x[0] - X[1] * x[1], 0, 1, 0, -level(floor), z[0], 0, z[1], -0.3 - X[0] * z[0] - X[1] * z[1], 0, 0, 0, 1); U.uTurnN.value.setFromMatrix4(town.matrix); town.updateMatrixWorld(true); };
+  town.stand = (id, floor, c) => { // the lobby has its own floor and paving: the street lies a step below them, or the two would fight for the same height
+    const b = bayOf(id), r = city.tower.rotY, az = b.side + r, o = [sin(az), cos(az)], X = [b.x * cos(r) + b.z * sin(r), b.z * cos(r) - b.x * sin(r)], x = [-o[1], o[0]], z = [-o[0], -o[1]];
+    town.matrix.set(x[0], 0, x[1], c - X[0] * x[0] - X[1] * x[1], 0, 1, 0, -level(floor) - (id === 'lobby' ? 0.06 : 0), z[0], 0, z[1], -0.3 - X[0] * z[0] - X[1] * z[1], 0, 0, 0, 1); U.uTurnN.value.setFromMatrix4(town.matrix); if (id === 'lobby' && !town.over) town.over = above(); if (!play) garden(); town.updateMatrixWorld(true); };
   town.paint = async (img, run) => { const S = img.width, n = img.height / S, data = new Uint8Array(S * S * 4 * n), c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true });
     for (let k = 0; k < n; k++) await run(() => { x.clearRect(0, 0, S, S); x.drawImage(img, 0, -k * S); data.set(x.getImageData(0, 0, S, S).data, k * S * S * 4); });
     await run(() => { const t = board(data, S, n); t.onUpdate = () => { t.image.data = null; }; renderer.initTexture(t); U.uFronts.value.dispose(); U.uFronts.value = t; }); };

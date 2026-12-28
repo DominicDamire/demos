@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cyl, lathe, tube, loft, pleats } from './flat.js';
 import { HEIGHT as H0 } from './layouts.mjs';
+import { lobby } from './lobby.js';
 
 const P2 = Math.PI / 2, rnd = Math.round;
 const lie = (k, w, d, mat, x, y, z, holes, dens = 1) => k.plane(w, d, mat, k.m.clone().multiply(new THREE.Matrix4().makeRotationX(-P2).setPosition(x - w / 2, y, z + d / 2)), holes, dens);
@@ -46,10 +47,10 @@ function mirror(k, x, y, w, h, { round, frame = 'black' } = {}) { // y is the mi
   if (round) { k.add(cyl(w / 2 + 0.008, 0.02, 64), frame, x, y, 0.01, P2); k.add(new THREE.CircleGeometry(w / 2, 64), 'mirror', x, y, 0.0212); } else { k.b(w + 0.016, h + 0.016, 0.02, frame, x, y - h / 2 - 0.008, 0.01, 0.003); k.add(new THREE.PlaneGeometry(w, h), 'mirror', x, y, 0.0212); }
   k.mirrors.push({ M: k.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, 0.0225)), w, h, round: !!round, room: k.room });
 }
-function rug(k, room, x, z, w, d, mat = 'rug', ry = 0) { k.in(room, x, z, ry, () => { k.b(w, 0.006, d, mat, 0, 0.001, 0, 0.0025, 0.6); lie(k, w - 0.005, d - 0.005, mat, 0, 0.0075, 0); }, false); }
+export function rug(k, room, x, z, w, d, mat = 'rug', ry = 0) { k.in(room, x, z, ry, () => { k.b(w, 0.006, d, mat, 0, 0.001, 0, 0.0025, 0.6); lie(k, w - 0.005, d - 0.005, mat, 0, 0.0075, 0); }, false); }
 
 // ---- lamps ----
-function tableLamp(k, x, y, z, { s = 1, base = 'ceramicWarm', power = 1.4 } = {}) {
+export function tableLamp(k, x, y, z, { s = 1, base = 'ceramicWarm', power = 1.4 } = {}) {
   k.add(lathe([[0, 0], [0.062, 0], [0.066, 0.008], [0.05, 0.03], [0.075, 0.09], [0.07, 0.15], [0.035, 0.2], [0.014, 0.215], [0.012, 0.25]].map((p) => [p[0] * s, p[1] * s])), base, x, y, z);
   k.add(cyl(0.115 * s, 0.18 * s, 40, 0.09 * s, true), 'shade', x, y + 0.33 * s, z); k.add(new THREE.SphereGeometry(0.028 * s, 16, 12), 'glow', x, y + 0.31 * s, z); k.lamp(x, y + 0.31 * s, z, power, '#ffc98f', 0.03);
 }
@@ -136,7 +137,7 @@ function bed(k, room, side, c, { id = 'bed_double', w = 1.5, hh = 1.12, n = 5, e
   });
 }
 function nightstand(k, room, side, c, top) { k.on(room, side, c, () => { const w = 0.42, h = 0.5; k.b(w, 0.3, 0.36, 'night', 0, 0.18, 0.2, 0.004); k.b(w + 0.02, 0.018, 0.38, 'night', 0, 0.48, 0.2, 0.004); for (const y of [0.186, 0.335]) front(k, w - 0.02, 0.14, 0, y, 0.38, 'night', { style: 'slab', handle: 'knob', at: 'top' }); for (const s of [-1, 1]) for (const z of [0.05, 0.34]) k.add(cyl(0.01, 0.18, 12, 0.015), 'legs', s * 0.17, 0.09, z); lie(k, w + 0.01, 0.37, 'night', 0, 0.4985, 0.2); tableLamp(k, 0.04, h - 0.001, 0.16); top?.(); }); }
-const book = (k, x, y, z, w, d, h, mat, ry = 0) => { k.at(x, y, z, ry, () => { k.b(w, h, d, mat, 0, 0, 0, 0.0015); k.b(w - 0.008, h - 0.006, 0.004, 'paper', 0.002, 0.003, d / 2 - 0.0005, 0.0005); }); };
+export const book = (k, x, y, z, w, d, h, mat, ry = 0) => { k.at(x, y, z, ry, () => { k.b(w, h, d, mat, 0, 0, 0, 0.0015); k.b(w - 0.008, h - 0.006, 0.004, 'paper', 0.002, 0.003, d / 2 - 0.0005, 0.0005); }); };
 
 // ---- bathroom ----
 function tub(k, room, side, c, { w = 1.7, d = 0.75, screen = 1, taps = 1, panel = 'tilePanel', hw = 'chrome' } = {}) { // taps: which end
@@ -187,7 +188,7 @@ function bag(k, x, z) { // canvas tote on a hook
 function console_(k, room, side, c, w, d, top) { k.on(room, side, c, () => { k.b(w, 0.03, d, 'shelf', 0, 0.8, d / 2, 0.003); lie(k, w - 0.004, d - 0.004, 'shelf', 0, 0.8306, d / 2); for (const s of [-1, 1]) { k.b(0.022, 0.8, 0.022, 'black', s * (w / 2 - 0.04), 0, d - 0.03, 0.002); k.b(0.022, 0.8, 0.022, 'black', s * (w / 2 - 0.04), 0, 0.02, 0.002); } k.b(w - 0.08, 0.02, d - 0.02, 'shelf', 0, 0.16, d / 2, 0.003); top?.(); }); }
 function intercom(k, room, side, c) { k.on(room, side, c, () => { k.b(0.13, 0.19, 0.022, 'plastic', 0, 1.36, 0.011, 0.006); k.b(0.1, 0.075, 0.002, 'blackglass', 0, 1.455, 0.0225, 0.0005); for (let i = 0; i < 3; i++) k.add(cyl(0.008, 0.004, 18), 'steel', (i - 1) * 0.03, 1.4, 0.023, P2); }, false); }
 function storeStuff(k, y) { k.place('wicker_basket_01', -0.37, y[0], 0.17, 0.2, { s: 0.8 }); k.place('all_purpose_cleaner', 0.02, y[0], 0.12, 0.3); k.place('bleach_bottle', 0.16, y[0], 0.13, -0.2); if (y[1]) { k.place('cardboard_box_01', -0.3, y[1], 0.17, 0.1, { s: 0.55 }); for (let i = 0; i < 4; i++) k.b(0.34 - i * 0.008, 0.045, 0.25, i % 2 ? 'towel' : 'sheet', 0.32, y[1] + i * 0.046, 0.15, 0.014, 0.1); } }
-const chair = (k, room, x, z, ry, id = 'dining_chair_02', o) => k.in(room, x, z, ry + k.rnd() * 0.12 - 0.06, () => k.place(id, 0, 0, 0, 0, o));
+export const chair = (k, room, x, z, ry, id = 'dining_chair_02', o) => k.in(room, x, z, ry + k.rnd() * 0.12 - 0.06, () => k.place(id, 0, 0, 0, 0, o));
 // three lemons settled in the wooden bowl (heights solved against its real surface, so they touch it and each other, no more)
 const lemons = (k, x, y, z) => { k.place('wooden_bowl_01', x, y, z, 0); for (const [dx, dy, dz, ry] of [[-0.013, 0.016, -0.012, 2.88], [0.013, 0.021, 0.053, 3.72], [0.058, 0.0235, -0.037, 4.76]]) k.place('lemon', x + dx, y + dy, z + dz, ry); };
 // the set comes laid out in a grid: here each cup stands on its saucer, within a hand's reach of the pot
@@ -398,6 +399,7 @@ export const FURNISH = {
 };
 
 // ------------------------------------------------------------------ the second set of a flat: other colours and, where build() asks for k.second, other furniture
+FURNISH.lobby = { ...lobby, style: { ...lobby.style, mats: { ...SHARED, ...lobby.style.mats } } };
 const second = (id, mats) => { const f = FURNISH[id]; FURNISH[id + '-b'] = { ...f, style: { ...f.style, mats: { ...f.style.mats, ...mats } } }; };
 second('one-bed', { // sage, oat and dark oak
   floor: { tex: 'laminate_floor_03', color: '#d8dcdc' }, wall: { color: '#dcdacf', rough: 0.93 }, clay: { color: '#8d9484', rough: 0.93 }, green: { color: '#93846f', rough: 0.93 }, front: { color: '#6f6858', rough: 0.48 }, front2: { color: '#6f6858', rough: 0.48 }, vanity: { color: '#6f6858', rough: 0.45 },
