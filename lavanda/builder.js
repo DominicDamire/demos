@@ -38,7 +38,7 @@ const show = ({ still = false, calm: gently = false } = {}) => { // the words, t
     s.step = b.own(s.stems.map(stem), { container: VESSELS[s.vessel][0], ribbon: RIBBONS[s.ribbon][0], paper: sheet(s) }, { yaw, still: still || calm.matches, side: innerWidth / innerHeight > 13 / 12, ...how }).step; for (const f of s.stems) { const g = b.mine.L.get(f.id); f.n = { x: g.n.x, y: g.n.y, z: g.n.z }; f.pin = !!g.pin; } ask(); }
   mixer.disabled = !b || n < 2; auto.hidden = !b || !(mixed || s.stems.some(f => f.pin)); stage.classList.toggle('few', !n); if (!show1) later(); history.replaceState(null, '', location.pathname + location.search + write(s));
 };
-const refit = () => (b?.mine ? b.ready4([], [VESSELS[s.vessel][0]], sheet(s)) : Promise.resolve()).catch(() => {}).then(() => { if (on) show(); }); // a paper is folded when somebody chooses it
+const refit = () => (b?.mine ? b.ready4([], [VESSELS[s.vessel][0]], sheet(s)) : Promise.resolve()).then(() => { if (on) show(); }, e => console.warn(e)); // a paper is folded when somebody chooses it; without its file the bouquet stays as it was
 const fold = () => { all.hidden = !box.classList.contains('all') && line.scrollHeight <= line.clientHeight + 1; };
 const choose = id => { pick = id; const f = s.stems.find(f => f.id === id); say(f ? `${FLOWERS[f.kind].title}: ${mode === 'move' ? 'двигайте стрелками или перетащите' : 'переставить можно стрелками или кнопкой «Двигать цветы»'}.` : ''); ask(); };
 const face = id => { const f = s.stems.find(f => f.id === id); if (f?.n) { goal = [-Math.atan2(f.n.x, f.n.z), null]; spin = 0; } };

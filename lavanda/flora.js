@@ -1094,8 +1094,8 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         bump = g.r * .25 + g.g * .2; thin = .25;
       #endif
       #ifdef SHEET
-        if (vP.y < .5 && gl_FrontFacing) discard; // the hem folded under is seen from below only: where a sheet stands up it came through as white chips
-        thin = uSkin.y; pass = uSkin.z; ao = mix(1., ao, .7 + .2 * uSkin.w); vec2 at = vLeaf * vec2(7., 1.1); float fold = texture2D(uTex, at).r + .45 * texture2D(uTex, at * 2.7 + .3).r; c *= .95 + .05 * fold; bump = fold * uSkin.x; if (uSkin.w > 0.) { vec3 fibre = texture2D(uScan, vLeaf * vec2(5., 1.6)).rgb; float grain = dot(fibre, vec3(0.50)); c *= uSkin.w == 1. ? fibre : vec3(mix(1., grain, uSkin.w)); bump += grain * 1.2; }
+        if (gl_FrontFacing && vBack > 0.) ao = vBack; if (vP.y < .5 && gl_FrontFacing) discard; // the hem folded under is seen from below only: where a sheet stands up it came through as white chips
+        thin = uSkin.y; pass = uSkin.z; ao = mix(1., ao, uSkin.w > 0. ? .7 + .2 * uSkin.w : .48); vec2 at = vLeaf * vec2(7., 1.1); float fold = texture2D(uTex, at).r + .45 * texture2D(uTex, at * 2.7 + .3).r; c *= .95 + .05 * fold; bump = fold * uSkin.x; if (uSkin.w > 0.) { vec3 fibre = texture2D(uScan, vLeaf * vec2(5., 1.6)).rgb; float grain = dot(fibre, vec3(0.50)); c *= uSkin.w == 1. ? fibre : vec3(mix(1., grain, uSkin.w)); bump += grain * 1.2; }
       #endif
       vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), E = normalize(cameraPosition - vW), dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
       N = normalize(abs(det) * N - sign(det) * .0035 * (dFdx(bump) * r1 + dFdy(bump) * r2));
@@ -1247,8 +1247,14 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
       #ifdef LEAF
       lit = max(lit, max(c * .26, vec3(.012, .04, .015)) * uShop); // never black, however deep in the shade
       #endif
+      #ifdef SHEET
+      lit += c * vec3(.52, .47, .45) * uShop * smoothstep(-.15, .9, -N.y) * mix(.45, 1., dark); // the pale counter lights the paper from below
+      #endif
       if (uShop > .5) lit = shaded(pow(max(lit, 0.), vec3(1.03)) * 1.08, sun);
       gl_FragColor = vec4(lit * uWhite, 1.);
+      #ifdef SHEET
+        if (uSkin.z > .2) gl_FragColor.a = 1. - .2 * smoothstep(.93, 1., t); // one layer of tissue at its edge: what is behind it shows a little
+      #endif
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });

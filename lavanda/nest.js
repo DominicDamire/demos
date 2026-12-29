@@ -7,10 +7,9 @@ import { snap } from './own.js';
 const { sin, cos, PI, sqrt, max, min } = Math, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), GOLD = PI * (3 - sqrt(5)), at = (i, n, a0, a1, t = 0) => { const c = mix(a0, a1, (i + .5) / n), s = sqrt(1 - c * c), a = i * GOLD + t; return V(cos(a) * s, c, sin(a) * s); };
 export const LOW = { head: .16, ball: .42, green: -.08, delphinium: .5, tulip: .3 };
 const BALLS = { mandarin: [.335 / .33, 0, .2], cone: [.8, 0, .62], bauble: [1.18, 0, .62] }; // fruit and decor: half width and middle, in sizes, and how deep it lies, in half widths
-// The shop's round tag on a vessel, half width r: its middle, which way it looks (yaw), how it leans. A basket and the cloth bag have it in front (hung); where the name is on the vessel, and with paper, it stands on the counter
-export function tagAt(v) {
-  const hung = v.rim > 1.1 && !v.tie || !!v.deep, r = hung ? .33 : .29; if (!hung) { const o = v.wall(.46) + (v.tie ? .75 : .32); return { hung, r, x: sin(1) * o, y: .012 + r, z: cos(1) * o, yaw: .3, lean: -.3 }; }
-  const a = v.deep ? 0 : .34, y = v.deep ? .62 : .5, out = v.deep ? .84 : v.wall(y) + .15; return { hung, r, y, yaw: a, x: v.deep ? .12 : sin(a) * out, z: v.deep ? out : cos(a) * out, lean: Math.atan(v.deep ? 0 : (v.wall(y + r) - v.wall(y - r)) / 2 / r) };
+// The shop's round tag: its lowest point (foot), its middle (x, y, z), the way up it and out of it, and in which direction from the axis it is
+export function tagAt({ tag: { r, at, yaw, lean, knot, way = Math.atan2(at[0], at[2]) } }) {
+  const up = V(-sin(yaw) * sin(lean), cos(lean), -cos(yaw) * sin(lean)), n = V(sin(yaw) * cos(lean), sin(lean), cos(yaw) * cos(lean)), foot = V(...at), { x, y, z } = foot.clone().addScaledVector(up, r); return { r, x, y, z, yaw, lean, foot, up, n, knot, way };
 }
 // Would a leaf with a point here hide the tag from somebody who stands before it? Looked at from both sides and from a little above, as far as the builder turns by itself
 const EYES = [-.9, -.45, 0, .45, .9].flatMap(a => [.08, .2, .36].map(e => [a, e]));
