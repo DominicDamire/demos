@@ -76,21 +76,22 @@ const bez = (p, t) => { const s = 1 - t, a = s * s * s, b = 3 * s * s * t, c = 3
 function petal(b, o) {
   const { th, path, wide, round = .2, notch = 0, point = 0, hug, high, roll = 0, lip = 0, snug = 1, wave, spiral = 0, tuck = .02, span, skew = 0, layer = 1, rnd = 0, nu = 6, nv = 7, saw, shade = 1, twist = 0, thick = 0, rim, arc = 2.6, edge = .985, keel = 0, cup = 0, notchAt = 0, notchW = .1, calm = 0, ends = 0, rimw, fold, frill } = o;
   b.grid(nu, nv, (u0, v0) => {
-    const v = 1 - pow(1 - v0, 1.4), u = saw ? u0 : ends ? Math.sign(u0) * (abs(u0) < .5 ? 1.4 * abs(u0) : pow(max(0, 1 - pow(pow(1 - pow(.7, arc), 1 / arc) * (1 - abs(u0)) * 2, arc)), 1 / arc)) : mix(u0, sin(u0 * PI / 2), .85), a = abs(u); // ends: the round end of a rim comes down in even steps, not in one long last facet // more points towards the rim
+    const v = 1 - pow(1 - v0, o.dense || 1.4), u = saw ? u0 : ends ? Math.sign(u0) * (abs(u0) < .5 ? 1.4 * abs(u0) : pow(max(0, 1 - pow(pow(1 - pow(.7, arc), 1 / arc) * (1 - abs(u0)) * 2, arc)), 1 / arc)) : mix(u0, sin(u0 * PI / 2), .85), a = abs(u); // ends: the round end of a rim comes down in even steps, not in one long last facet // more points towards the rim
     let e = v * (1 - round * (1 - pow(1 - edge * pow(a, arc), 1 / arc)) - notch * exp(-(u - notchAt) * (u - notchAt) / notchW) - (rimw ? rimw[0] * (.5 + .32 * sin(u * rimw[1] + rimw[2]) + .18 * sin(u * rimw[3] + rimw[4])) + (rimw[5] || 0) : 0) + point * exp(-u * u / .03) * v);
     if (saw) { const i = Math.round((u0 + 1) * nu / 2); e += saw * ((i % 2 ? .5 : -.5) * (.15 + 1.7 * pow(sin(i * 12.9 + rnd * 78), 2)) + .7 * sin(u * 4 + rnd * 9)) * pow(v, 4); }
     let [r, y] = bez(path, e); const [r2, y2] = bez(path, e + .02), l = Math.hypot(r2 - r, y2 - y) || 1, nr = (y2 - y) / l, ny = -(r2 - r) / l; // the outer side of the middle line
     const w = wide(v) * u, at = high ? min(e, 1) : v /* high: a point is as far round as its height says, not its row. The rim row then keeps the width of the belly and the petal is an oval, widest in the middle; without it the top is a narrow wedge */, h = Math.max(hug ? hug(at) : r * snug + (1 - snug) * .1, .025), f = span ? u * span * mix(1, .8, at) : clamp(w / h, -2.6, 2.6); // span: a petal that wraps the same angle all the way up
-    const in_ = 1 - pow(a, 4); let out = (roll * pow(v, 4) + lip * pow(v, 5)) * in_ + spiral * u - tuck * pow(a, 6) * v;
+    const in_ = 1 - pow(a, 4); let out = (roll * pow(v, 4) + lip * pow(v, 5)) * in_ + spiral * u * (o.even ? min(1, r / (3 * abs(spiral) + 1e-6)) : 1) - tuck * pow(a, 6) * v;
     if (wave) out += wave[0] * pow(v, 2.2) * (1 - .6 * pow(a, 3)) * (sin(u * wave[1] + wave[2]) + .55 * sin(u * wave[1] * 2.3 + wave[2] * 3 + v * 4) + .3 * a * sin(u * wave[1] * 4.1 + wave[2] * 7)) * .7;
     if (cup) out -= cup * a * a * sin(min(v, 1) * PI * .8); // a petal that lies open is a shallow spoon, not a strap
     if (keel) out += keel * exp(-u * u / .05) * smooth(0, .25, v) * (1 - .6 * v * v); // the ridge down the middle of a tulip petal
     if (v0 === 1 && !saw) out += thick * in_; // the last row folds over: the rim is as thick as a petal is
     if (fold) out += fold[0] * exp(-(u - fold[1]) * (u - fold[1]) / .02) * pow(v, 4); // a bit of the rim folded back
     if (frill) out += frill[0] * pow(v, 6) * (1 - a * a) * (sin(u * frill[1] + frill[2]) + .6 * sin(u * frill[1] * 1.73 + frill[2] * 2.1) + .5 * sin(u * frill[1] * .41 + frill[2] * 3.3)); // a ruffle of the rim alone: small waves that are gone a little way down
+    if (o.ruffle) { const [A, K, p, pw, own] = o.ruffle, q = (th + f) * K; out += A * pow(v, pw) * (sin(q + p) + (o.ruffle[5] ?? .35) * sin(q * 2.17 + p * 1.3) + own * sin(u * K * (span || 1) * 1.37 + rnd * 40)); } // ruffle: the thin rim waves in and out. Read off the place round the flower, so petals that lie on each other wave together; own: the part each petal has to itself
     if (calm) out *= 1 - calm * a * a; // calm: the shoulders lie still. They are under the next petal, and a wave there would come through it
     r += nr * out; y += ny * out + skew * u * v - .9 * roll * pow(v, 9); // a rolled rim turns down again
-    const rr = r - h + h * cos(f), s = h * sin(f), t = th + twist * v;
+    const r0 = o.even ? r - nr * out : r, k0 = o.even ? max(.2, 1 + nr * out / max(.02, Math.hypot(r0 - h + h * cos(f), h * sin(f)))) : 1, rr = (r0 - h + h * cos(f)) * k0, s = h * sin(f) * k0, t = th + twist * (o.even ? min(e, 1) : v); /* even: turned by its height, not by its row: the petals of one ring stay copies of each other and do not cut through */
     return [cos(t) * rr - sin(t) * s, y, sin(t) * rr + cos(t) * s, layer, shade * mix(.45, 1, smooth(0, .6, v)), v];
   }, rnd * .98, rim); b.n++;
 }
@@ -354,28 +355,40 @@ function rosePlan(R) {
   }
   calyx(b, -.08, .12); return b.pos;
 }
-// Eustoma (lisianthus): an open bell of broad, paper-thin petals in loose rows that lie over each other like a pinwheel, round underneath, rims ruffled in small uneven waves with a folded corner here and there; a pale green throat with a green pistil, a pale yellow two-lobed stigma and five thin stamens; five narrow pointed sepals.
-// A stem carries three ages at once: the open flower, a half open one and a slim pointed twisted bud, each on a thin neck of its own. eustomaHead: one of them, O 0 closed .. 1 open, about 1 wide when open; petals from the inside out. main: the big flower, with more points across a petal for its ruffle
+// Eustoma (lisianthus), the double one: a wide, full flower of about twenty broad, paper-thin petals in overlapping rows. The outer ones lean out nearly flat, the inner ones stand, short ones curl round an open throat; soft slow waves along every petal and a thin uneven rim;
+// a pale green throat with a green pistil, a pale yellow two-lobed stigma and five stamens that show from 45 degrees up; five thin sepals. A stem: one big open flower, a smaller one three quarters open, one slim bud, each on a thin neck of its own.
+// eustomaHead: one of them, O 0 closed .. 1 open, about 2 wide when open; petals from the outside in. main: the big flower, with more points across a petal
 function eustomaHead(R, O, lite, main) {
-  const b = new Build(), j = () => R() - .5, bud = O < .15, rows = bud ? [[4, 1]] : O < .7 ? [[3, .6], [5, 1]] : [[3, .4], [3, .57], [5, .79], [5, 1]], turn = R() < .5 ? 1 : -1;
-  rows.forEach(([n, s], w) => { const t0 = R() * 6.3, inn = bud ? 0 : (1 - s) / .6; for (let i = 0; i < n; i++) {
-    const g = bud ? 0 : clamp(O * (1 - .45 * inn) * (.85 + .3 * R())), tall = (bud ? 1.5 : mix(1.25, 1.12, g) * mix(.8, 1, s)) * (1 + j() * .08), gap = (i % 2) * .022 + i * .006, top = bud ? .02 : s * mix(.26, .9, g), belly = bud ? .26 : s * mix(.56, .52, g);
-    const path = [[.05 + gap, 0], [belly * 1.15 + gap, -.05 * tall], [belly * mix(.95, .97, g) + gap, tall * mix(.7, .74, g)], [top + gap, tall]], corner = !bud && R() < .3;
-    petal(b, { th: t0 + (i + j() * .3) / n * 2 * PI, layer: 1 - .3 * inn - .03 * (i % 2), rnd: .02 + R(), nu: lite ? 14 : main ? 22 : 16, nv: lite ? 8 : 11, rim: true, thick: .008, round: .42 + .12 * j(), arc: 2.2, edge: .999, high: 1, span: PI / n * mix(2.3, 1.75, g) * (1 + .1 * j()),
-      spiral: turn * (.035 + .03 * (1 - g)), lip: .07 * g + .05 * j() * g, roll: .2 * g * R(), wave: [(.015 + .03 * g) * (.6 + .8 * R()), 2.5 + 2 * R(), R() * 6], rimw: bud ? undefined : [.05 + .07 * R(), 6 + 5 * R(), R() * 6, 15 + 10 * R(), R() * 6, 0], fold: corner ? [.15 * g + .04, (R() < .5 ? -1 : 1) * (.5 + .3 * R())] : undefined,
-      frill: bud ? undefined : [(.008 + .022 * g) * (.4 + 1.2 * R()), 7 + 8 * R(), R() * 6], // the small uneven waves of the rim itself
-      twist: turn * ((bud ? 1.5 : .35) * (1 - g) + j() * .1), skew: j() * .12 * (1 - .5 * inn), notch: !bud && R() < .2 ? .03 + .03 * R() : 0, notchAt: j() * .9, notchW: .03, path, hug: v => max(.05, bez(path, v)[0] * .9), wide: () => 1 });
-  } });
-  if (!bud) { b.grid(10, 4, (u, v) => { const r = .1 * sin(v * PI / 2); return [r * cos(u * PI), .035 + .04 * v * v, -r * sin(u * PI), 0, .9]; }, 2.31); b.grid(6, 5, (u, v) => { const r = mix(.03, .013, smooth(.15, .6, v)) * (1 - .5 * smooth(.9, 1, v)); return [r * cos(u * PI), mix(.03, .215, v), -r * sin(u * PI), 1, .9]; }, 2.3); for (const s of [-1, 1]) ball(b, s * .02, .228, .006 * s, .021, 3.3, 1.35, 6); // the floor of the throat, the pistil, the two lobes of the stigma
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + .4 + .3 * j(), r = .075 + .025 * R(), y = .145 + .045 * R(), x = cos(a), z = sin(a); b.grid(4, 3, (u, v) => { const q = mix(.035, r, v * v), w = .005; return [x * q + w * cos(u * PI) * z, mix(.05, y, v), z * q - w * cos(u * PI) * x + w * sin(u * PI) * 0, 0, .9].map((e, k) => k === 1 ? e + w * sin(u * PI) : e); }, 2.3); ball(b, x * r, y + .012, z * r, .011, 3.1, 2., 5); } } // five thin stamens, each with a small anther
+  const C0 = .58, C1 = .82, CB = .12, CT = .13, CH = .2, CW = .45, CM = 1.12, HN = 6; /* round 38: the heart of the big flower */ const b = new Build(), j = () => R() - .5, bud = O < .15, tight = O < .45, g = smooth(.3, 1, O), turn = R() < .5 ? 1 : -1, t00 = R() * 6.3;
+  // tight: rows from the outside in [petals, radius at the belly, radius at the rim, height, twist, width in slots, how round the top is]. Open: no rows, petal after petal round the golden angle from the outside in (f 0 .. 1), so no two neighbours stand at one distance and nothing reads as a ring
+  const rows = bud ? [[3, .16, .014, 1.15, 1.2, 2.2, .6]] : [[5, .33, .015, 1.1, 1.9, 2.2, .7], [3, .2, .012, 1.05, 2.3, 2.3, .6]], half = !main && !tight, N = main ? 31 - floor(R() * 2.99) : 14, P = []; // round 37: a third more petals, the new ones stand wound round the middle; the second flower is a calm half open cup
+  if (tight) rows.forEach(([n, belly, top, tall, tw, slots, round], w) => { const t0 = t00 + w * 2.4, twist = turn * (tw + j() * .12), sp = -turn * (.045 + .015 * R()); for (let i = 0; i < n; i++) P.push({ f: w / max(1, rows.length - 1), th: t0 + (i + j() * .4) / n * 2 * PI, belly, top, tall: tall * (1 + j() * .03), twist, sp, span: PI / n * slots, round, gap: (i % 2) * .02 }); });
+  else for (let i = 0; i < N; i++) { const f = i / (N - 1), q = smooth(0, .45, f), c = half ? 0 : smooth(C0, C1, f); P.push(half ? { f, th: t00 + i * GOLD + j() * .2, belly: mix(.4, .13, f), top: mix(.55, .05, pow(f, .8)) * (1 + j() * .06), tall: (mix(.93, 1.02, q) - .1 * smooth(.6, 1, f)) * (1 + j() * .04),
+    bend: .62, back: .04 * (1 - f), twist: turn * (mix(.25, .95, f) + j() * .1), sp: turn * (.045 + .015 * R()), span: mix(1.25, 1.55, f), round: mix(.45, .55, f), gap: 0 }
+    : { f, c, th: t00 + i * GOLD + j() * .35, belly: mix(.42, .13, f) * (1 + CB * c), top: mix(mix(mix(.5, .93, g), mix(.07, .13, g), pow(f, .8)) * (1 + j() * .14), CT * (.4 + 1.5 * R()) * mix(1, .3, smooth(.9, 1, f)), c), tall: (mix(mix(.95, .62, g), 1, q) - mix(.1, .17, g) * smooth(.55, 1, f) - CH * smooth(C0, 1, f)) * (1 + j() * mix(.08, .2, c)),
+    bend: mix(mix(.62, .78, g), .6, q), back: mix(.1, .02, f) * g, twist: turn * (mix(.1, .5, f * f) + CW * c + j() * .1), sp: turn * (.045 + .015 * R()) * (1 + c), span: mix(mix(.82, 1.5, f), 1.2, c), round: mix(mix(.42, .62, f), .42, c), gap: 0 }); }
+  if (main) P.slice(-HN).forEach((p, n) => { const lid = n >= HN - 2; Object.assign(p, { top: lid ? -.02 - .03 * R() : .04 + .07 * R(), tall: (lid ? .64 + .07 * (n - HN + 2) : .58 + .16 * R()) * (1 + .06 * j()), twist: .5 * j(), span: 1.35 + .4 * R(), round: .4 + .15 * R(), hmin: lid ? .11 : .085, belly: .13 + .04 * R() }); }); // round 39: the heart is HN small soft petals, each its own height and lean, loosely over each other; the last two fold over the throat. Not wound: no screw
+  for (const { f, c = 0, th, belly, top, tall: h, bend, back, twist, sp, span, round, gap, hmin = .04 } of P) { const foot = .03 + belly * .22, y0 = .08 * f;
+    const path = tight ? [[foot, y0], [belly * (bud ? 1.15 : 1.42) + gap, -.01 + y0], [belly * 1.1 + gap, h * .6], [top, h]] : [[foot, y0], [belly * 1.3, y0 - .05], [mix(mix(belly * 1.08, top, .3), belly * CM, c), h * mix(bend, .62, c)], [top, h]]; // open: a round bowl, then out. tight: plump in the lower half
+    petal(b, { th, layer: 1 - .3 * f, rnd: .02 + R(), nu: lite ? 14 : tight ? 16 : main ? 24 : 20, nv: tight ? 12 : lite ? 7 : 9, dense: tight ? 1.4 : 1.9, rim: true, thick: tight ? .004 : .005,
+      round: round + .1 * j(), arc: tight ? 2.4 : mix(2.6, 3.6, c), edge: .999, high: 1, span: span * (1 + .12 * j()), spiral: sp, even: 1, calm: .35, cup: tight ? 0 : .22 * g * (1 - smooth(0, .5, f)), twist, tuck: .012, path, skew: tight ? 0 : j() * .08,
+      lip: tight ? 0 : (.01 + .08 * back) * (.5 + R()), roll: tight ? 0 : .7 * back * (.5 + R()),
+      wave: tight ? undefined : [mix(.07, .025, f) * (.4 + R()) * mix(.5, 1, g) * (half ? .6 : 1) * (1 - .6 * c), 1.8 + 1.4 * R(), R() * 6], // slow soft waves down the petal, each its own, never pleats
+      ruffle: tight ? undefined : [(half ? .016 : .035) * mix(1, .3, f) * (1 - c) * (.5 + R()), 3 + 2 * R(), R() * 6, 5, 1.2, .3], // the rim waves in and out, mostly each petal by itself
+      rimw: tight ? [.002, 3, R() * 6, 7, R() * 6, 0] : [(.05 + .05 * R()) * (half ? .45 : 1) * mix(1, .3, f) * (1 - .6 * c), 2 + 2.5 * R(), R() * 6, 4.5 + 3.5 * R(), R() * 6, 0],
+      frill: tight ? undefined : [(.011 + .013 * R()) * (half ? .7 : 1) * mix(1, .5, f) * (1 - c), 5.5 + 5 * R(), R() * 6], // the thin edge: fine, uneven, gone a little way down
+      hug: v => tight ? max(.012, bez(path, v)[0]) : max(hmin, bez(path, v)[0] * .94), wide: () => 1 }); }
+  if (!tight && !half) { b.grid(10, 4, (u, v) => { const r = .1 * sin(v * PI / 2); return [r * cos(u * PI), .035 + .04 * v * v, -r * sin(u * PI), 0, .9]; }, 2.31); // the green floor of the throat
+    b.grid(6, 5, (u, v) => { const r = mix(.03, .013, smooth(.15, .6, v)) * (1 - .5 * smooth(.9, 1, v)); return [r * cos(u * PI), mix(.03, .22, v), -r * sin(u * PI), 1, .9]; }, 2.3); for (const s of [-1, 1]) ball(b, s * .022, .235, .006 * s, .024, 3.3, 1.35, 6); // the pistil and the two lobes of the stigma
+  } // round 38: no stamens, the wound heart hides the throat
   b.warp(R, bud ? .3 : .7);
-  b.grid(10, 5, (u, v) => { const r = .05 + .07 * sin(v * PI * .5); return [r * cos(u * PI), -.12 + .13 * v, -r * sin(u * PI), 1, .9]; }, 2); // the small green cup under the bowl
-  for (let i = 0; i < 5; i++) { const q = .8 + .4 * R(), far = bud ? .55 : 1; petal(b, { th: i / 5 * 2 * PI + .3 * sin(i * 5 + O * 9), path: [[.04, -.06], [.36 * far, -.13], [.54 * far, .1 * q], [(.62 + .08 * j()) * far, (bud ? .75 : .5) * q]], wide: v => .06 * pow(1 - v, .7) * mix(.6, 1, smooth(0, .25, v)), hug: () => .3, rnd: 2.05, nu: 4, nv: 7 }); } // the sepals: narrow, pointed, standing a little off the bowl
+  const cupR = bud ? .6 : tight ? .8 : 1; b.grid(10, 5, (u, v) => { const r = (.05 + .07 * sin(v * PI * .5)) * cupR; return [r * cos(u * PI), -.12 + .13 * v, -r * sin(u * PI), 1, .9]; }, 2); // the small green cup under the bowl
+  for (let i = 0; i < 5; i++) { const q = .8 + .4 * R(), far = bud ? .4 : tight ? .78 : 1; petal(b, { th: i / 5 * 2 * PI + .3 * sin(i * 5 + O * 9), path: bud ? [[.04 * cupR, -.06], [.2, -.1], [.19, .3], [.25 + .06 * j(), .78 * q]] : [[.04 * cupR, -.06], [.3 * far, -.14], [.5 * far, 0], [(.66 + .1 * j()) * far, (tight ? .44 : .3) * q]], wide: v => (bud ? .02 : .026) * pow(1 - v, .6) * mix(.7, 1, smooth(0, .25, v)), hug: () => .3, rnd: 2.05, nu: 4, nv: 7 }); } // the sepals: thin as threads, bent outwards; on a bud long, lying along it
   return b;
 }
-function eustoma(R, k = 0, bare, lite = 0) {
-  const t = new Build(), M = new THREE.Matrix4(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), a0 = R() * 6.3, side = [[.6, .57, a0, .98, -.3, .8], [.05, .52, a0 + 2.2 + .6 * R(), .9, .05, .3], ...(k === 2 ? [[.05, .4, a0 - 1.9, .86, -.2, .55]] : [])]; // [how open, size, where round the stem, how far out, how high, how far it leans]
-  t.add(eustomaHead(R, [1, .82, .93][k], lite, 1), M.identity());
+function eustoma(R, k = 0, bare, lite = 0) { // three stems, none a copy; each: a big open flower, a smaller one three quarters open below it, one slim bud
+  const t = new Build(), M = new THREE.Matrix4(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), a0 = 0 * R() /* round 38: the second flower stands up beside the big one, at the same place in all three stems (r 1.3, y -.1, lean .42): the shader knows it by that place */ /* the second flower always stands towards +x and the bud on the other side: the shader tells the three heads apart by place alone (vP.z). A bouquet turns every stem anyway */, side = [[[.72, .7, a0, 1.12, 0.1, 0.3], [.05, .5, a0 + 2.2 + .6 * R(), 1.02, -.12, .6]], [[.66, .68, a0, 1.12, 0.1, 0.3], [.05, .42, a0 + 2.6 + .6 * R(), 1, -.08, .55]], [[.7, .69, a0, 1.12, 0.1, 0.3], [.05, .4, a0 + 3.6, 1, -.2, .7]]][k]; // [how open, size, where round the stem, how far out, how high, how far it leans]
+  t.add(eustomaHead(R, [1, .9, .8][k], lite, 1), M.makeScale(1.2, 1.2, 1.2)); // the big flower is big in the shape itself, nothing is enlarged in the shader
   for (const [O, s, a, r, y, lean] of side) { const B = V3(r * cos(a), y, r * sin(a)), d = V3(sin(lean) * cos(a), cos(lean), sin(lean) * sin(a)), n1 = V3(-sin(a), 0, cos(a)), A = V3(0, -.75, 0), C = [A, V3(0, -.4, 0), B.clone().addScaledVector(d, -.38), B.clone().addScaledVector(d, -.1 * s)];
     t.add(eustomaHead(R, O, lite), M.makeRotationY(-a).multiply(new THREE.Matrix4().makeRotationZ(-lean)).scale(V3(s, s, s)).setPosition(B));
     const at = v => { const q = 1 - v; return V3().addScaledVector(C[0], q * q * q).addScaledVector(C[1], 3 * q * q * v).addScaledVector(C[2], 3 * q * v * v).addScaledVector(C[3], v * v * v); };
@@ -561,7 +574,11 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     #include <common>
     #include <shadowmap_pars_vertex>
     void main() {
-      vP = aP; vBack = aBack; vLeaf = uv; vRaw = position; vec4 at = vec4(position, 1.); vec3 n = normal; vWave = 0.;
+      vP = aP; vBack = aBack; vLeaf = uv; vRaw = position; vec4 at = vec4(position, 1.);
+      #if defined(BELL) && !defined(DAISY) && defined(BAKED)
+      { float far = length(position.xz); vec3 q2 = position - vec3(0.806, 0.072, 0.); float al = dot(q2.xy, vec2(0.296, 0.955)); /* round 38: the second flower stands up beside the big one, too near for the old line alone: it is whatever lies round its own axis (eustoma(): r 1.12, y .1, lean .3, times .72; round 39: nearer, so the stem is no wider than the bouquet is planned for) */ vP.z = far + (al > -.14 && al < .62 && length(vec3(q2.xy - al * vec2(0.296, 0.955), q2.z)) < .19 + .13 * clamp(al / .45, 0., 1.) ? 2. : far - 1.3 * position.y > .375 ? (position.x > 0. ? 2. : 4.) : 0.); } /* round 36: which head of the stem, by place alone: the big flower is how far it is from the axis (under 1), the second flower that + 2, the bud + 4. The baked petals carry nothing in z, and there is no varying to spare */
+      #endif
+      vec3 n = normal; vWave = 0.;
       #if defined(PETAL) && !defined(BAKED)
         vWide = aWide > 0. ? min(1., aWide * RIPPLE) : 1.; if (aP.w < 1.5) { float t = max(aP.x, abs(uv.x - .5) * 1.7); vWave = (sin(uv.x * 11. + aP.w * 41.) * .6 + sin(uv.x * 23. - aP.w * 67. + aP.x * 5.) * .4) * smoothstep(.45, 1., t) * vWide; at.xyz += normal * vWave * .026; } // no petal has a straight edge. A narrow one ripples less: one size for all cut the ends of a chrysanthemum as if with scissors
       #endif
@@ -844,11 +861,11 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     #ifdef BELL
     #define PICO (smoothstep(.45, .7, distance(vHeart.rgb, vOwn)) * smoothstep(.6, .8, min(vOwn.r, min(vOwn.g, vOwn.b)))) /* a white eustoma with a purple rim: its second colour is the rim, not the heart */
     #define HEARTC mix(max(vHeart.rgb, vec3(1e-3)), max(vOwn, vec3(1e-3)), PICO)
-    #define BELLA .37 /* round 26, the eustoma's own light answer. The baked light (squared) at which a petal counts as wide open */
+    #define BELLA .46 /* round 35, new shape: .37 put nearly the whole open bell at full light, it was one flat colour */ /* round 26, the eustoma's own light answer. The baked light (squared) at which a petal counts as wide open */
     #define BELLC 1.3 /* its curve: under 1 opens the half shade */
     #define BELLN .62 /* a face turned away from the lamp */
     #define BELLS .7 /* a face in a cast shadow */
-    #define BELLIN .62 /* the innermost rows against the outer ones */
+    #define BELLIN .86 /* round 37: .62 made the middle grey and, in blush, brown: light passes through thin petals */ /* the innermost rows against the outer ones */
     #define BELLF .24 /* the darkest a white one gets, of its lightest */
     #define BELLFC .12 /* a pale coloured one */
     #define BELLFD .2 /* a dark one (violet) */
@@ -856,19 +873,30 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     #define BELLM .5 /* mottling of the brightness */
     #define BELLD .3 /* how much deeper the colour is in the shade */
     #define BELLI .3 /* and in the inner rows */
-    #define BELLDU .14 /* dust: how much grey is in the paint */
+    #define BELLDU .18 /* dust: how much grey is in the paint */
     #define BELLB .5 /* blotches: how much deeper the colour gets in them */
     #define BELLBW 2.6 /* a white one has little colour to deepen: this much more */
     #define BELLL .2 /* how much deeper one flower's lot is than another's */
     #define BELLWD .9 /* how much more cream a white one is in its deepest shade */
+    #define BUDG .5 /* round 35: how green a bud is at its foot */
+    #ifdef DAISY
+    #define BTHROAT 0.
+    #else
+    #define BTHROAT .22 /* round 37: .38 made a wide pale eye in a violet one */ /* round 36: how much higher the green foot reaches on the petals round the throat */
+    #endif
+    #define BUDD .1 /* and how much darker */
     #define BELLO .75 /* the brown stretch of rim on one petal in six */
-    #define BELLCAP .98 /* the ceiling: a lit petal against its dot */
-    #define BANDA .82 /* where the purple rim starts, widest petal */
-    #define BANDB .93 /* and thinnest */
+    #define BELLCAP .93 /* round 39: .98 left the lit petals of the fuller flower too clean and bright */ /* the ceiling: a lit petal against its dot */
+    #define BANDA .72 /* where the purple rim starts, widest petal */
+    #define BANDB .85 /* and thinnest */
     #define BANDV .45 /* how light the purple of the rim is */
-    #define BVQ .8 /* strength of the veins */
-    #define BVFAR .011
-    #define BVNEAR .0075
+    #define BVQ .85 /* strength of the veins (round 37: .45 left the petals smooth as plastic) */
+    #define BGLOW .26 /* round 37: how much light the inner rows keep in their deepest shade: it comes through the petals */
+    #define BRIMV .5 /* round 37: how much lighter the thin rim of a strong tone (violet) is, so every petal edge shows */
+    #define BVFAR .026 /* round 40: the petals of the fuller flower are smaller on screen, their fine lines were gone at 2x */
+    #define BVNEAR .013
+    #define BVR .5 /* round 40: the scanned veins of a real petal, in the paint */
+    #define BLD .55 /* round 40: how much deeper a pale tone (blush) is in the body of a petal than at its rim */
     #else
     #define HEARTC max(vHeart.rgb, vec3(1e-3))
     #endif
@@ -944,7 +972,7 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         #endif
         #ifdef BELL
         float bPico = PICO, bOne = fract(sin(k * 91.7 + vHeart.w * 37.) * 43758.5), bFb = texture2D(uTex, vec2(vLeaf.x * 14. + r1 * 3., vLeaf.y * .22 + r2)).r, bAt = mix(BANDA, BANDB, r1) + .14 * step(.8, bOne), bTb = max(vLeaf.y, away * .97) + .05 * (slow - .5) + .02 * sin(vLeaf.x * 31. + r2 * 6.3); /* the purple rim: each petal its own width, a few nearly without, feathered inwards along the veins (bFb) */
-        float bBand = bPico * clamp(smoothstep(bAt - .015, bAt + .05, bTb + .09 * (bFb - .5)) + .4 * smoothstep(bAt - .3, bAt, bTb) * smoothstep(.52, .8, bFb), 0., 1.), bFoot = smoothstep(.3, .04, vLeaf.y + .08 * (slow - .5)), bOld = .6 * step(.84, r3) * step(.4, late) * smoothstep(.9, 1., away + .05 * (bFb - .5)) * smoothstep(.4, .7, texture2D(uTex, vec2(vLeaf.x * 1.3 + r1 * 5., r2 * 3.)).g); /* one petal in six has a stretch of rim that has begun to go brown: which, and where, differs from flower to flower */
+        float bBand = bPico * clamp(smoothstep(bAt - .03, bAt + .07, bTb + .2 * (bFb - .5)) + .65 * smoothstep(bAt - .3, bAt, bTb) * smoothstep(.42, .78, bFb), 0., 1.), bSide = step(1.5, vP.z), bBud = step(3.5, vP.z) /* round 36: the second flower or the bud; the bud alone. See vP.z */, bFoot = smoothstep(mix(.16, .3, fair) + BTHROAT * fair /* round 39: the heart is shut now; on a coloured one the green half way up showed as yellow specks between the heart petals */ * (1. - smoothstep(.1, .42, vP.z)), .03, vLeaf.y + .08 * (slow - .5)) * mix(gl_FrontFacing ? 0. : smoothstep(.1, .28, vP.z), 1., fair) /* round 40: on a coloured one only on the OUTSIDE of a petal (the back face): inside the cup the feet of the petals round the heart showed through crossings as rows of pale specks */ /* round 39: and not at all on the short petals of its heart, whose feet show between them as yellow specks */ /* a coloured one is green only at the very foot; round 36: the short petals round the throat of the big flower are pale green half way up, that is the green heart seen from 45 degrees */, bOld = .6 * step(.84, r3) * step(.4, late) * smoothstep(.9, 1., away + .05 * (bFb - .5)) * smoothstep(.4, .7, texture2D(uTex, vec2(vLeaf.x * 1.3 + r1 * 5., r2 * 3.)).g); /* one petal in six has a stretch of rim that has begun to go brown: which, and where, differs from flower to flower */
         c = mix(c, vec3(.80, .80, .745) * (.97 + .06 * slow), .9 * fair); /* white: ivory, never beige */
         c = mix(c, max(vHeart.rgb, vec3(1e-3)) * (.88 + .26 * slow), bBand); /* a clear band on the outer fifth, its inner edge uneven and a little feathered along the veins */
         c = mix(c, mix(vec3(.62, .70, .30), vec3(.72, .80, .40), fair), .72 * bFoot); /* the green glow at the foot of the bell */
@@ -1010,21 +1038,27 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
           vec3 dd = max(vOwn, vec3(1e-3)) / most(vOwn), hd = max(vHeart.rgb, vec3(1e-3)) / most(vHeart.rgb); float tp = most(vOwn), strong = smoothstep(.45, .75, 1. - min(dd.r, min(dd.g, dd.b))), dark = smoothstep(.75, .35, tp), blue = step(dd.r, dd.b), inn = 1. - smoothstep(0., .55, late);
           #ifdef DAISY
           inn = 0.; /* its petals are numbered head by head, not row by row */
+          #else
+          inn = .8 * (1. - smoothstep(.1, .42, vP.z)) * (1. - bSide); /* round 35: a stem now carries three heads, numbered one after the other: the inner rows are those near the axis of the main head */
           #endif
-          float open = pow(clamp(l.g / BELLA, 0., 1.), BELLC), form = smoothstep(-.35, .75, dot(N, uKey)), fl = mix(mix(BELLFC, BELLFD, dark), BELLF, fair), sA = open * mix(BELLS, mix(BELLN, 1., form), sun) * /* 29 Dec: turned away OR in a cast shadow, not both times each other */ mix(BELLIN, 1., 1. - inn) * crowd, t = smoothstep(.15, .85, sA);
+          float open = pow(clamp(l.g / BELLA, 0., 1.), BELLC), form = smoothstep(-.35, .75, dot(N, uKey)), pale = (1. - strong) * (1. - fair), body = smoothstep(.95, .3, away), fl = mix(mix(BELLFC, BELLFD, dark), BELLF, fair) + BGLOW * mix(1., .45, fair * (1. - bPico)) * (inn + .4 * bSide), sA = open * mix(BELLS, mix(BELLN, 1., form), sun) * /* 29 Dec: turned away OR in a cast shadow, not both times each other */ mix(BELLIN, 1., 1. - inn) * crowd, t = smoothstep(.15, .85, sA);
           float px = vHeart.w > .5 ? vLeaf.x : 1. - vLeaf.x, hp = (pat.b - .5 * (texture(uPat, vec3(px + .02, vLeaf.y, WHICH)).b + texture(uPat, vec3(px - .02, vLeaf.y, WHICH)).b)) * smoothstep(BVFAR, BVNEAR, wide) * smoothstep(.02, .1, min(px, 1. - px)) * mix(.1, 1., smoothstep(.2, .45, r1)) * (.4 + 1.2 * slow); /* fine long veins, drawn in the pattern texture: uneven along a petal, one petal in four nearly without, seen at twice the size, gone at normal size */
           float big = texture2D(uTex, vec2(vLeaf.x * .5 + r1 * 5., vLeaf.y * .4 + r2 * 9.)).g - .5, sm = texture2D(uTex, vec2(vLeaf.x * 2.6 + r3 * 4., vLeaf.y * 2.1 + r1 * 7.)).r - .5, turn = fract(r1 * 7.31) * 2. - .75, lotf = fract(vHeart.w * 31.7), warm = fract(vHeart.w * 17.3) - .5; /* the garden rose's blotches, at this petal's size */
-          float rimz = smoothstep(.8, 1., away), v = (fl + (1. - fl) * sA) * (1. + .06 * rimz * t) * (1. - BELLQ * bOne) * (1. + BVQ * hp) * (1. + BELLM * (.4 * big + .3 * sm + .5 * (bFb - .5) * smoothstep(.1, .5, vLeaf.y))); /* fl: paper-thin petals, no fold is black; a dark tone keeps more so that violet stays violet. BELLQ: neighbours differ */
-          vec3 hue = pow(dd, vec3(1. + BELLD * (1. - t) + BELLI * inn + .3 * (bOne - .3) * strong)) * mix(vec3(1.), mix(vec3(1., .955, .935), vec3(.97, .95, 1.), blue), (1. - t) * (1. - fair)); /* coloured: the dot in the light, deeper inside and in the shade, pink warmer there; a strong tone (violet) in two or three depths, petal by petal */
-          vec3 wh = mix(vec3(1., .95, .82), vec3(1., .975, .895), t) * mix(vec3(1., .985, .95), vec3(.99, 1., .985), bOne) * mix(vec3(1.), vec3(1., .95, .80), .35 * inn); /* white: warm ivory in the light, deeper cream in the shade and in the inner rows, never mint, never neutral grey */
+          float rimz = smoothstep(.8, 1., away), v = (fl + (1. - fl) * sA) * (1. + .12 * rimz * t + BRIMV * strong * smoothstep(.72, .98, away) * (.6 + .8 * slow)) * (1. - BELLQ * bOne) * (1. - .12 * pale * body) * (1. + BVQ * hp) * (1. + BELLM * (.4 * big + .3 * sm + .15 /* round 35: .5 drew fourteen stripes along every petal */ * (bFb - .5) * smoothstep(.1, .5, vLeaf.y))); /* fl: paper-thin petals, no fold is black; a dark tone keeps more so that violet stays violet. BELLQ: neighbours differ */
+          vec3 hue = pow(dd, vec3(1. + BELLD * (1. - t) + BELLI * inn * (1. - strong) /* round 37: a pale tone glows deeper inside, a violet one is deep enough already */ - .35 * strong * smoothstep(.72, .98, away) + .3 * (bOne - .3) * strong + BLD * pale * (body - .25) + .5 * (bOne - .4) * pale /* round 40: blush was pale and flat: deeper in the body of a petal and towards the heart, paler at the rim, petal by petal */ + .45 * strong * (.55 - away) /* round 36: a strong tone runs from deep in the body of a petal to lighter at its rim, never one flat purple */)) * mix(vec3(1.), mix(vec3(1., .955, .935), vec3(.97, .95, 1.), blue), (1. - t) * (1. - fair)) * mix(vec3(1.), vec3(.99, .945, 1.), pale); /* coloured: the dot in the light, deeper inside and in the shade, pink warmer there; a strong tone (violet) in two or three depths, petal by petal */
+          vec3 wh = mix(vec3(1., .95, .82), vec3(1., .975, .895), t) * mix(mix(vec3(1., .985, .95), vec3(.99, 1., .985), bOne), mix(vec3(1., .97, .90), vec3(.975, 1., .965), bOne), 1. - bPico) * mix(vec3(1.), vec3(.985, .97, .80), .45 * inn); /* white: warm ivory in the light, deeper cream in the shade and in the inner rows, never mint, never neutral grey */
           #ifdef DAISY
           wh = mix(vec3(.95, .962, .965), vec3(1., .978, .925), t) * mix(vec3(1., .99, .97), vec3(.99, 1., .99), bOne); /* a chamomile: faint warm ivory in the light, cooler and greyer in the shade, never khaki */
           #endif
-          vec3 paint = mix(hue * tp, pow(wh, vec3(1. + BELLWD * (1. - sA) * mix(BELLKH, 1., smoothstep(0., .5, sA)))) * tp * .97, fair); /* BELLWD: a white petal has MORE colour in its shade, towards yellow, never grey */
-          paint = mix(paint, vec3(dot(paint, vec3(.3, .6, .1))), BELLDU * (1. - fair)) * vec3(1.02 + .04 * warm, 1., .97 - .08 * warm * (1. - .5 * fair)); /* dust, and each flower a breath warmer or cooler */
-          paint = pow(max(paint, vec3(1e-3)), vec3(1. + BELLB * mix(1., BELLBW, fair) * mix(1., .5, dark) * (.3 + clamp(turn * (vLeaf.y - .45) + 1.6 * big + .8 * sm, -.3, .8)) + BELLL * lotf * (1. - .5 * fair))); paint = flawed(paint); /* blotched, most deeper at the rim, some at the foot; streaks from the foot, a bruise here and there */
-          float old = BELLO * step(.8, r3) * step(.25, late) * smoothstep(.72, .9, away + .07 * (bFb - .5)) * (.45 + .55 * smoothstep(.2, .45, texture2D(uTex, vec2(vLeaf.x * 1.3 + r1 * 5., r2 * 3.)).g)); /* one petal in six has a stretch of rim that has begun to go brown */
-          paint = mix(paint, pow(hd, vec3(1. + .3 * (1. - t))) * BANDV * (.9 + .25 * slow), bBand); paint = mix(paint, mix(vec3(.60, .70, .30), vec3(.76, .80, .46), fair), mix(.72, .6, fair) * bFoot * CFOOT); paint = mix(paint, paint * vec3(.80, .62, .42), old);
+          vec3 paint = mix(hue * tp, pow(wh, vec3(1. + BELLWD * (1. - sA) * mix(BELLKH, 1., smoothstep(0., .5, sA)))) * tp * mix(vec3(.97), .9 * mix(vec3(.89, .90, .82), vec3(1.), t), 1. - bPico), fair); /* round 40 (the plain white only, a picotee keeps its tone): a white one a step darker, warm grey-green deep between the petals, each petal its own tone: clean ivory read as plastic */ /* BELLWD: a white petal has MORE colour in its shade, towards yellow, never grey */
+          paint = mix(paint, vec3(dot(paint, vec3(.3, .6, .1))), BELLDU * (1. - fair) * (1. - inn)) * vec3(1.02 + .04 * warm, 1., .97 - .08 * warm * (1. - .5 * fair)); /* dust, and each flower a breath warmer or cooler */
+          paint = pow(max(paint, vec3(1e-3)), vec3(1. + BELLB * mix(1., BELLBW, fair) * mix(1., .5, dark) * (.3 + clamp(turn * (vLeaf.y - .45) + 1.6 * big + .8 * sm, -.3, .8)) + BELLL * lotf * (1. - .5 * fair))); paint = pow(paint, vec3(1. + BVR * vein.r * (1. - .5 * fair))) * (1. - .2 * vein.r * fair); paint = flawed(paint); /* blotched, most deeper at the rim, some at the foot; streaks from the foot, a bruise here and there */
+          float old = BELLO * step(mix(.8, .66, fair * (1. - bPico)), r3) * step(.25, late) * smoothstep(.72, .9, away + .07 * (bFb - .5)) * (.45 + .55 * smoothstep(.2, .45, texture2D(uTex, vec2(vLeaf.x * 1.3 + r1 * 5., r2 * 3.)).g)); /* one petal in six has a stretch of rim that has begun to go brown */
+          paint = mix(paint, pow(hd, vec3(1. + .3 * (1. - t))) * BANDV * (.9 + .25 * slow), bBand); paint = mix(paint, mix(vec3(.60, .70, .30), vec3(.76, .80, .46), fair), mix(.72, .6, fair) * bFoot * CFOOT);
+          #ifndef DAISY
+          paint = mix(paint, mix(vec3(.50, .68, .28), vec3(.70, .79, .42), fair) * tp, BUDG * bBud * (1. - .75 * smoothstep(.35, .95, vLeaf.y)) * (.7 + .6 * slow)) * (1. - BUDD * bBud); /* round 35: buds are still green from the foot up, the tip already has the colour, and they are darker than the open head */
+          #endif
+          paint = mix(paint, paint * vec3(.80, .62, .42), old);
           lit = paint * v; { float mx = max(most(lit), 1e-4), cap = tp * BELLCAP, kn = .8 * cap; lit *= (mx < kn ? mx : kn + (cap - kn) * (1. - exp(-(mx - kn) / (cap - kn)))) / mx; } /* the ceiling comes last: a soft shoulder under the dot */ }
         #endif
         #ifdef RANUN
@@ -1177,7 +1211,7 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
           } // white: deeper and greener in the heart (in a hydrangea: from one small flower to the next), here and there an old edge
         float a = gl_FrontFacing ? vP.z : vBack, z = gl_FrontFacing ? vBack : vP.z, crowd = vNear * mix(.3, 1., vDeep) * mix(.62, 1., ONCE(sun)), in_ = pow(clamp(a * 2.5 - .12, 0., 1.), .9) * mix(.8, 1., crowd), out2 = clamp(z * 1.6, 0., 1.) * crowd; crowd = mix(.45, 1., crowd);
         #ifdef BELL
-        if (vP.w > 3.2) c = vec3(.90, .84, .40); else if (vP.w > 2.9) c = vec3(1., .86, .26); else if (vP.w > 2.25 && vP.w < 2.35) c = vec3(.56, .68, .30); /* the heart of an eustoma: a pale yellow stigma, small yellow anthers, a pale green pistil, threads and throat */
+        if (vP.w > 3.2) c = vec3(.90, .84, .40); else if (vP.w > 2.9) c = vec3(1., .86, .26); else if (vP.w > 2.25 && vP.w < 2.35) { float lo = min(vOwn.r, min(vOwn.g, vOwn.b)), hi = max(vOwn.r, max(vOwn.g, vOwn.b)); c = mix(pow(max(vOwn, vec3(1e-3)) / hi, vec3(1.7)) * hi * .62, vec3(.56, .68, .30), smoothstep(.55, .8, lo / hi) * smoothstep(.3, .6, lo)); } /* round 40: the heart is shut; in a coloured one pistil and throat floor showed between the heart petals as green specks, so there they are the petal's own deep colour */ /* the heart of an eustoma: a pale yellow stigma, small yellow anthers, a pale green pistil, threads and throat */
         #ifdef DAISY
         if (vP.w > 2.9) c = mix(vec3(.92, .56, .05), vec3(.64, .66, .13), clamp((vP.w - 3.05) / .25, 0., 1.)) * mix(.8, 1.1, fract(vP.w * 73.)) * pow(clamp(vP.z, .2, 1.1), 1.4) * 1.; /* the dome of a chamomile, as in the other place */
         #endif
