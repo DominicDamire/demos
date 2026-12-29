@@ -775,6 +775,7 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
     #define BIGLO .25 // a tulip, a pompon, a leaf, the paper: their own form IS the shadow map. With .78 a tulip was one flat glowing pink
     #endif
     #define BIGHI .93
+    #define LEAFAIR (.9 * smoothstep(.1, .28, vOwn.g)) // how much of the open light a leaf between the heads gets back: a light leaf (fresh, sage) most of it, a deep or plain one hardly any, so the families stand apart in lightness too
     #define EVEN .88
     float sunny() { float s = getShadowMask(); return mix(s, mix(BIGLO, BIGHI, s), BOUQ); }
     #define ONCE(sun) mix(1., vSide, sun) /* 29 Dec: the far side of the bouquet is dark ONCE. The cast shadow already says "away from the sun"; vSide said it again on top (in crowd and in FAR), so a flower turned to the far side went muddy, 2 to 3 times darker than on the lit side. Now vSide counts only where the sun still reaches */
@@ -783,7 +784,12 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
       #ifdef SHEET
       s *= mix(1., mix(.5, 1., vDeep), INSIDE) * mix(.84, 1., vSide); // the paper between the stems lies in their shade; the outside of a wrapping does not
       #else
+      #ifdef LEAF
+      float gap = vNear * mix(.35, 1., vDeep); gap = mix(gap, 1., LEAFAIR * smoothstep(.03, .3, gap)); /* 29 Dec, third pass: the greenery between the heads was one dark mass, so no green of its own could show. A leaf that any light reaches gets about half of the open light back; the deepest gaps (gap under .03) stay as dark as they were, the bouquet keeps its depth */
+      big *= mix(FAR, 1., ONCE(sun)); s *= mix(GAPS, 1., gap) * mix(mix(FAR, 1., .45 * smoothstep(.1, .28, vOwn.g)), 1., ONCE(sun));
+      #else
       big *= mix(FAR, 1., ONCE(sun)); s *= mix(GAPS, 1., vNear * mix(.35, 1., vDeep)) * mix(FAR, 1., ONCE(sun));
+      #endif
       #ifdef PEEL
       return c * vec3(1., .985, .955) * s * CLEAN; // fruit keeps its colour
       #endif
@@ -1078,8 +1084,8 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
         if (!gl_FrontFacing) c = mix(c, vec3(dot(c, vec3(.3, .6, .1))) * vec3(1.15, 1.45, .95) + .025, .65); // the underside: paler and greyer
         if (sprig > .5) { // a sprig leaf: side veins as fine pale lines that curve to the edge, every leaf its own green, the young ones lighter and yellower, here and there a yellow edge or a brown spot
           float h1 = fract(vP.w * 7.3), h2 = fract(vP.w * 13.7), s = (t - .08) * 7.5 - 1.9 * pow(x, .8) + (vLeaf.x > .5 ? .5 : 0.) + h1, wv = fwidth(s), tw = fwidth(t) * 26.; if (x > 1. - .075 * (1. - fract(t * 26. + h1)) * smoothstep(.9, .4, tw) * smoothstep(.12, .22, t) * smoothstep(1., .92, t) || (h2 > .7 && length(vec2((1. - x) * .35, t - .4 - .3 * h1)) < .035)) discard; /* fine teeth that point to the tip, and on some leaves a nick */ nerve = smoothstep(.06 + wv, wv * .5, abs(fract(s) - .5)) * smoothstep(.6, .25, wv) * smoothstep(1., .7, x) * smoothstep(.08, .16, t);
-          c *= 1.25 * mix(vec3(.88, .96, 1.08), vec3(1.16, 1.07, .78), h1); c = mix(c, c * vec3(1.3, 1.36, .92) + vec3(.01, .03, 0.), young * .5);
-          c = mix(c, vec3(.5, .46, .12) * (.7 + .6 * q.g), smoothstep(.55, 1., x + (q.g - .5) * .6) * step(.62, h2) * .5); c = mix(c, vec3(.12, .09, .04), smoothstep(.82, .88, texture2D(uTex, vLeaf * 1.7 + h1 * 5.).g) * step(h2, .4) * .6);
+          c *= 1.25 * mix(vec3(.76, .93, 1.14), vec3(1.13, 1.07, .76), fract(vP.w * 7.3 + vHeart.w * 5.3)); /* its own green: no two leaves of a bouquet the same, the sprig's number goes in */ c = mix(c, c * vec3(1.3, 1.36, .92) + vec3(.01, .03, 0.), young * .5);
+          c = mix(c, vec3(.5, .46, .12) * (.7 + .6 * q.g), smoothstep(.55, 1., x + (q.g - .5) * .6) * step(.86, h2) * .35); c = mix(c, vec3(.12, .09, .04), smoothstep(.82, .88, texture2D(uTex, vLeaf * 1.7 + h1 * 5.).g) * step(h2, .14) * .5);
           c = mix(c, c * 1.3 + vec3(.05, .07, .02), nerve * .45); }
         c = mix(c, c * 1.5 + vec3(.07, .09, .03), rib * mix(.8, .5, dusty));
         bloom = dusty * smoothstep(.1, .75, q.g + q.a * .2); c = mix(c, vec3(.47, .58, .54), bloom * .55); // the white dust of eucalyptus, rubbed off here and there
@@ -1108,8 +1114,8 @@ export const flesh = (kind, { core, gloss = .1, sharp = 14, through = 1, color =
       #endif
       #ifdef LEAF
       if (uShop > .5) { // waxy on top, paler below, and yellow where the light comes through
-        float crowd = vNear * mix(.34, 1., vDeep) * mix(.6, 1., vSide), in_ = clamp(ao * crowd, 0., 1.), k2 = dot(N, uKey); vec3 wax = reflect(-E, N), lit2;
-        c = pow(c, vec3(.9)) * mix(vec3(1.), mix(vec3(1.2, 1.05, .85), vec3(1.48, 1.12, .75), fract(vP.w * 9.7 + vHeart.w * 3.)), smoothstep(.4, .62, 1. - min(c.r, c.b) / c.g)); // grey-blue leaves stay grey-blue
+        float crowd = clamp(ao * vNear * mix(.34, 1., vDeep) * mix(.6, 1., vSide), 0., 1.), in_ = mix(crowd, 1., LEAFAIR * smoothstep(.03, .3, crowd)) /* see LEAFAIR: light between the heads, none in the deepest gaps */, k2 = dot(N, uKey); vec3 wax = reflect(-E, N), lit2;
+        c = pow(c, vec3(.9)) * mix(vec3(1.), mix(vec3(1.2, 1.05, .85), mix(vec3(1.48, 1.12, .75), vec3(1.3, 1.1, .8), sprig), fract(vP.w * 9.7 + vHeart.w * 3.)), smoothstep(.4, .62, 1. - min(c.r, c.b) / c.g)); // grey-blue leaves stay grey-blue
         lit2 = c * vec3(1., .96, .9) * 1.35 * smoothstep(-.25, 1., k2) * mix(.12, 1., sun) * (.4 + .6 * in_) + folded(.35 + .65 * in_, c) * mix(.35, 1., in_) * vec3(.96, .99, 1.02) * .8 + pow(c, vec3(1.35)) * mix(vec3(1.5, 1.35, .5), vec3(2.6, 2.5, .45), sprig) * thin * smoothstep(-.1, mix(1., .55, sprig), -k2) * in_; /* light through a leaf: a sprig leaf with the sun behind it glows yellow green */
         lit2 += (1. - .8 * bloom) * mix(1., 2.2, sprig) * in_ * (gl_FrontFacing ? 1. : .35) * (vec3(.95, .98, 1.) * .1 * smoothstep(.1, .95, wax.y) * (.35 + .65 * pow(1. - max(dot(N, E), 0.), 3.)) + vec3(1., .97, .9) * .22 * pow(max(dot(wax, uKey), 0.), 9.) * mix(.3, 1., sun));
         gl_FragColor = vec4(film(shaded(lit2, sun)), 1.);
