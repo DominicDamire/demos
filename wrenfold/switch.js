@@ -12,7 +12,7 @@ let coming, ready, asked, skies, clouds, frame, moves = [];
 async function prepare() {
   const page = new DOMParser().parseFromString(await (await fetch(there)).text(), 'text/html'); page.querySelectorAll('script, link[rel*=preload], #loading, .skip, main > section, footer').forEach(e => e.remove());
   page.querySelectorAll('.early img').forEach(i => { i.loading = 'eager'; }); // far outside the window a lazy one never comes
-  page.documentElement.className = 'arrived'; if (space) page.body.dataset.room = 'yard';
+  page.documentElement.className = 'arrived';
   const over = make('div', 'position:fixed;inset:0;z-index:50;overflow:hidden;pointer-events:none;contain:strict'); over.inert = true; over.setAttribute('aria-hidden', 'true');
   frame = make('iframe', `position:absolute;left:0;top:0;width:100%;height:100svh;border:0;transform:translateY(${space ? 200 : -200}%);will-change:transform`, over); frame.tabIndex = -1;
   skies = [make('div', 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict'), over].map(to => { const sky = make('img', 'position:absolute;left:50%;top:0;width:max(100%, 720px);max-width:none;translate:-50% 0;opacity:0;will-change:transform,opacity', to); sky.src = 'img/sky.webp'; sky.alt = ''; return sky; }); // behind both pages, so that nothing shows where one ends, and before them, where its foot fades over the Earth
