@@ -4,8 +4,8 @@ export const SHOP = {
   hours: 'Wednesday to Saturday, 11am to 6pm',
 };
 
-// One movement for every watch. Millimetres, beats an hour, hours, metres, rubies
-export const WATCH = { movement: 30, beats: 18000, going: 48, water: 50, jewels: 17 };
+// One movement for every watch. Millimetres, beats an hour, hours, metres, rubies, seconds a day either way, years between services
+export const WATCH = { movement: 30, beats: 18000, going: 48, water: 50, jewels: 17, rate: 5, service: 5 };
 
 // The watches for sale. size: across, from end to end, and the strap at the case, in mm. look: what watch.js draws, the names are in LOOKS there
 export const WATCHES = [
@@ -20,6 +20,8 @@ export const WATCHES = [
 ];
 export const measure = ({ size: [w, h], look }) => look.case === 'lantern' ? `${w} by ${h} mm` : `${w} mm`;
 export const FIRST = WATCHES[0];
+// The space watches: pounds, in the order of LINE.watches, and the two halves of their straps in mm, buckle side first
+export const SPACE = { prices: [7900, 7900, 9200, 8400], straps: [75, 115] };
 
 // The bench: work on a watch by any maker
 export const BENCH = [
