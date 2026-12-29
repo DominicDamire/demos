@@ -17,7 +17,7 @@ const QUIET = [0, 1, 2, 2.7, 3.35, 4.3, 5, 6, 7, 8]; // the pictures of someone 
 const { watches: WATCHES } = LINE; let watch, orbit, model = max(0, WATCHES.findIndex(w => '#' + w.id === location.hash)), shown = 0, last = 0, raf = 0, top = 0, run = 1, over = null, next = null, from = null;
 
 let floorOf = 0, edge = 0; // where the words beside the column begin, and how far they reach to the right: no name plate comes down to them
-const measure = () => { floorOf = steps[4].firstElementChild.getBoundingClientRect().top - stage.getBoundingClientRect().top; edge = max(...[...steps[4].children].map(e => e.getBoundingClientRect().right)) + 8; top = flight.getBoundingClientRect().top + scrollY; run = flight.offsetHeight - stage.offsetHeight; };
+const measure = () => { floorOf = steps[4].firstElementChild.getBoundingClientRect().top - stage.getBoundingClientRect().top; edge = max(...[...steps[4].children].map(e => e.getBoundingClientRect().right)) + 8; top = flight.getBoundingClientRect().top + scrollY; run = flight.offsetHeight - stage.offsetHeight - $('.go').offsetHeight; };
 const ease = (i, t) => i === 3 ? t : mix(t, t * t * (3 - 2 * t), 0.75); // past the column of parts at one pace, elsewhere a little slower at the stops
 const where = () => { const s = clamp((scrollY - top) / run) * ALL; let i = 0; while (i < LAST - 1 && s > ENDS[i + 1]) i++; return i + ease(i, (s - ENDS[i]) / LONG[i]); };
 const goTo = (d, now = calm.matches) => { const i = min(LAST - 1, floor(d)); let t = d - i; for (let k = 0; k < 30; k++) t += d - i - ease(i, t); scrollTo({ top: top + run * (ENDS[i] + t * LONG[i]) / ALL, behavior: now ? 'instant' : 'smooth' }); };
@@ -98,11 +98,11 @@ $$('[data-to-step]').forEach(b => b.addEventListener('click', () => goTo(+b.data
 addEventListener('scroll', ask, { passive: true }); addEventListener('resize', fresh); calm.addEventListener('change', ask); measure(); shown = where(); meet(model); draw(); loading.to(0.35);
 let late = false; const soon = new Promise(ok => setTimeout(ok, 8000 - performance.now())).then(() => { late = true; }); // after 8 seconds the page opens with the first picture there is. Before that picture there is only black, so the loading screen stays, to its own 12 at most
 try {
-  const made = new Watch(canvas, { v: model, space: Orbit, line: LINE }); await made.ready; loading.to(0.7); await loading.until(Promise.race([made.full, soon]));
+  const made = new Watch(canvas, { v: model, space: Orbit, line: LINE, asleep: true }); await made.ready; loading.to(0.7); await loading.until(Promise.race([made.full, soon]));
   // the whole flight once behind the loading screen, then each of the other worlds, so nothing is left to make while it is watched. The last picture is the one the page opens with
   await loading.each([...[1, 2, 2.7, 3.35, 4.3, 5, 6, 7].map(d => [model, d]), ...WATCHES.map((_, i) => [i, 0]).filter(([i]) => i !== model), [1, 6], [model, shown]], at => late || made.show(...at));
   if (late && made.whole) await made.show(model, shown); // the time ran out on another world: back to the chosen one, without a sweep
-  watch = made; orbit = made.space; orbit.gone = gone; draw(); watch.drag(true); ask(); body.classList.add('live'); loading.done(canvas); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
+  watch = made; orbit = made.space; orbit.gone = gone; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done(canvas); import('./switch.js'); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
 } catch (e) {
   loading.done(); console.warn('No 3D here, showing pictures instead.', e); watch = orbit = undefined; removeEventListener('scroll', ask); removeEventListener('resize', fresh); cancelAnimationFrame(raf); raf = 1; body.classList.add('still'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; });
 }

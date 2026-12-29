@@ -4,6 +4,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { TAU, TRAIN, clamp, mix, smooth } from './shapes.js';
 import { letter } from './letters.js';
+import { texture } from './stands.js';
 const { PI, sin, cos, min, max, abs, floor, exp, hypot, sqrt } = Math;
 
 // Which watch flies in front of which world: this table, in the order of LINE.watches in space-line.js, and nothing else.
@@ -12,7 +13,7 @@ const { PI, sin, cos, min, max, abs, floor, exp, hypot, sqrt } = Math;
 export const WORLDS = [
   { id: 'far-side', kind: 0, at: [-0.5, 0.1, 1.28], up: [-0.16, 0.12, 0.7], stars: 1, name: ['FAR', 'SIDE'], ink: 1.1, sun: [1, 0.95, 0.86], wave: [0.95, 0.9, 0.8], key: [-0.74, 0.42, 0.52],
     light: { turn: 0.75, room: [0.86, 0.87, 0.9], deep: 1, lift: 0.6, fill: [0.004, 0.0045, 0.006], ground: [0.09, 0.09, 0.1], wall: [[-0.9, 0.44], [1.2, 1.16, 1.08]], by: [0.12, 0.12, 0.13], suns: [[[0, 0.9, -0.42], 26, [0.42, 0.44, 0.48], 0.6], [[-0.74, 0.42, 0.52], 5, [88, 84, 76], 0.05]] } },
-  { id: 'mars', kind: 0, at: [0.72, -0.32, 1.28], up: [0.2, 0.14, 0.72], stars: 0.9, name: ['RED', 'MILE'], ink: 1.3, sun: [1, 0.88, 0.74], wave: [1, 0.52, 0.28], key: [0.74, 0.42, 0.52],
+  { id: 'mars', kind: 1, at: [0, 0, 1.06], up: [0, 0, 1.04], stars: 0.9, name: ['RED', 'MILE'], ink: 1.3, sun: [1, 0.88, 0.74], wave: [1, 0.52, 0.28], key: [0.74, 0.42, 0.52],
     light: { turn: 0.75, room: [0.95, 0.86, 0.78], deep: 1, lift: 0.62, fill: [0.008, 0.005, 0.0035], ground: [0.2, 0.1, 0.06], wall: [[0.9, 0.3], [1.25, 0.98, 0.8]], by: [0.4, 0.17, 0.09], suns: [[[0, 0.9, -0.42], 26, [0.42, 0.42, 0.44], 0.6], [[0.74, 0.42, 0.52], 5, [84, 74, 60], 0.05]] } },
   { id: 'saturn', wide: 25, kind: 1, at: [0, 0, 1.06], up: [0, 0, 1.04], stars: 0.8, name: ['RING', 'ROAD'], ink: 2.1, sun: [1, 0.92, 0.76], wave: [1, 0.82, 0.5], key: [-0.62, 0.55, 0.56],
     light: { turn: 0.75, room: [0.96, 0.9, 0.8], deep: 1, lift: 0.64, fill: [0.007, 0.006, 0.004], ground: [0.17, 0.13, 0.08], wall: [[0.9, -0.1], [1.2, 1.05, 0.84]], by: [0.34, 0.25, 0.13], suns: [[[0, 0.9, -0.42], 26, [0.42, 0.43, 0.46], 0.6], [[-0.62, 0.55, 0.56], 5, [80, 72, 58], 0.05]] } },
@@ -115,19 +116,50 @@ void main(){ vec2 p=(vU*2.-1.)*vec2(uFrame.x,1.); vec4 b=earth(p); vec3 c=world(
   float s=length(p-uSun.xy); c+=uSun.w*(1.-b.a)*(vec3(1.,.985,.95)*smoothstep(.022,.014,s)*1.4+uFire*.9*exp(-s*26.)); // its edge is soft, and it is a little yellow round it
   gl_FragColor=vec4(c*uDip+(h2(gl_FragCoord.xy)-.5)/190.,1.); }`;
 // stars: points, and lines while the camera moves
-const STAR = VIEW + `attribute vec4 star; attribute vec3 tone; varying vec2 vQ; varying vec3 vC; varying float vL; uniform vec2 uSea, uRush; uniform float uMany, uDip;
+const STAR = VIEW + `attribute vec4 star; attribute vec3 tone; varying vec2 vQ; varying vec3 vC; varying float vL; uniform vec2 uSea, uRush; uniform float uMany, uDip; uniform vec3 uBall[2];
+float over(vec2 p, vec3 b){ return b.z>0.?smoothstep(b.z*.985,b.z,length(p-b.xy)):1.; } // no star shines through the night side of a world
 void main(){ vec2 B=vec2(max(uFrame.x,.6)*1.08,1.08); vec2 p=mod(star.xy*B+uSea*star.z*.42+B,2.*B)-B, v=uRush*star.z; float len=length(v), r=star.w*(1.+min(len*2.,.5)); vec2 a=len>1e-5?v/len:vec2(1.,0.), n=vec2(-a.y,a.x);
-  vec4 b=earth(p); vec3 w=world(p); float on=step(fract(star.x*91.7+star.y*37.3),uMany)*(1.-b.a)*(1.-smoothstep(.02,.10,max(w.r,max(w.g,w.b))));
+  vec4 b=earth(p); vec3 w=world(p); float on=step(fract(star.x*91.7+star.y*37.3),uMany)*(1.-b.a)*(1.-smoothstep(.02,.10,max(w.r,max(w.g,w.b))))*over(p,uBall[0])*over(p,uBall[1]);
   vec2 q=position.xy*(vec2(len*.5,0.)+r*2.4); vQ=q/r; vL=len*.5/r; vC=tone*on*uDip/(1.+vL*.55); p+=a*q.x+n*q.y; gl_Position=on>0.?vec4(p/vec2(uFrame.x,1.),.99999,1.):vec4(2.,2.,2.,1.); }`;
 const SPARK = `varying vec2 vQ; varying vec3 vC; varying float vL; void main(){ vec2 q=vec2(max(abs(vQ.x)-vL,0.),vQ.y); float d=dot(q,q); gl_FragColor=vec4(vC*(exp(-d*1.6)+.10*exp(-d*.35)),1.); }`;
-// stones: lit by the sun of this world and by the pointer
-const STONE = NOISE + `varying vec3 vP, vN, vO; varying float vS; uniform vec3 uKey, uFire, uLampAt, uAir; uniform float uLamp, uEnv;
-void main(){ vec3 n=normalize(vN), o=vO*5.; float e=.18; vec3 g=vec3(n3(o+vec3(e,0,0)),n3(o+vec3(0,e,0)),n3(o+vec3(0,0,e)))-n3(o); vec3 o2=o*3.7, g2=vec3(n3(o2+vec3(e,0,0)),n3(o2+vec3(0,e,0)),n3(o2+vec3(0,0,e)))-n3(o2); n=normalize(n-(g*2.2+g2*1.3));
-  float a=n3(vO*2.3+vS*7.)*.6+n3(o2*1.7)*.4; vec3 c=mix(vec3(.030,.028,.027),vec3(.135,.125,.112),a*a*1.5); vec3 l=uFire*4.2*max(dot(n,uKey),0.)*uEnv+uAir*(.5+.5*dot(n,vec3(.2,-.6,-.5))); vec3 d=uLampAt-vP; float q=dot(d,d); l+=vec3(1.,.97,.9)*uLamp*max(dot(n,d),0.)/(q*sqrt(q));
-  gl_FragColor=vec4(c*l,1.);
+// the pieces that float before a world: one ball for all of them, and each is broken into its own shape here: flat faces with worn edges, roughness on them. The faces are found again for every dot, so an edge is as sharp as the screen
+// uKind: 0 grey broken ground, 1 red-brown stone under dust, 2 dirty ice, 3 clear ice
+const BODY = `uniform float uKind; uniform sampler2D tCuts; vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
+vec3 wide(float s){ vec3 h=h33(vec3(s,s*1.7+3.,9.)); return uKind>2.5?vec3(1.,.36+.26*h.x,.24+.20*h.y):vec3(1.,.74+.2*h.x,.62+.24*h.y); }
+float body(vec3 d, float s, out vec3 n, out float edge){ float r=1.12, r2=1.12; vec3 a=d, b=d; for(int i=0;i<CUTS;i++){ vec4 h=texelFetch(tCuts,ivec2(i,int(s)-1),0); vec3 c=h.xyz; float k=dot(d,c), q=k>.05?h.w/k:9.; if(q<r){ r2=r; b=a; r=q; a=c; } else if(q<r2){ r2=q; b=c; } }
+  edge=1.-smoothstep(0.,uKind>2.5?.025:.09,r2-r); n=normalize(a+b*edge*.5); float w=uKind>2.5?.45:1.; return r*(1.+w*(.20*(n3(d*2.1+s*3.)-.5)+.11*(n3(d*5.2+s*7.)-.5)))-edge*.02; }
+`;
+const STONE_AT = NOISE + BODY + `varying vec3 vP, vD; varying vec2 vQ; varying float vS; varying mat3 vM; void main(){ float s=float(gl_InstanceID)+uKind*MOST+1., e; vec3 n, w=wide(s); vD=normalize(position); vS=s; vec3 q=vD*body(vD,s,n,e)*w; mat3 m=mat3(instanceMatrix); vM=mat3(normalize(m[0])/w.x,normalize(m[1])/w.y,normalize(m[2])/w.z);
+  vec4 p=instanceMatrix*vec4(q,1.); vP=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; vQ=gl_Position.xy/gl_Position.w; }`;
+const STONE = VIEW + NOISE + BODY + `varying vec3 vP, vD; varying vec2 vQ; varying float vS; varying mat3 vM; uniform vec3 uKey, uFire, uLampAt, uAir; uniform float uLamp, uEnv;
+vec3 slope(vec3 o){ const float e=.16; return vec3(n3(o+vec3(e,0,0)),n3(o+vec3(0,e,0)),n3(o+vec3(0,0,e)))-n3(o); }
+void main(){ vec3 d=normalize(vD), n; float e, r=body(d,vS,n,e); vec3 q=d*r, o=q+vS*2.7; float px=length(fwidth(q)); bool clear=uKind>2.5; vec3 n0=n;
+  vec3 g=slope(o*4.2)*1.5+slope(o*11.)*1.3*(1.-smoothstep(.03,.09,px))+slope(o*29.)*1.1*(1.-smoothstep(.012,.035,px)); if(uKind>1.5) g*=clear?.42:.8; n=normalize(vM*normalize(n-g)); if(!gl_FrontFacing) n=-n;
+  float a=n3(o*2.6)*.6+n3(o*8.)*.4, f=mix(.5,n3(o*21.),1.-smoothstep(.012,.04,px)), low=n3(q*4.2+vS*2.7); vec3 c, v=normalize(cameraPosition-vP), h=normalize(uKey+v); float sun=dot(n,uKey), shine=0.;
+  if(uKind<.5){ c=mix(vec3(.052,.050,.048),vec3(.125,.120,.112),a); c=mix(c,vec3(.27,.262,.245),smoothstep(.52,.86,n3(o*5.1)*.7+f*.3)*.55); c*=.72+.56*f; } // light pieces in a dark ground, as the stones of the highlands are
+  else if(uKind<1.5){ float dust=smoothstep(.25,.75,a+.28*n.y+.18*(.5-e)); c=mix(vec3(.050,.039,.033),vec3(.190,.104,.062),dust); c*=.7+.6*f; }
+  else if(!clear){ float dirt=smoothstep(.45,.75,a); c=mix(vec3(.60,.565,.50),vec3(.21,.155,.10),dirt*.85); c*=.86+.28*f; shine=pow(max(dot(n,h),0.),40.)*.25; }
+  else { c=vec3(.42,.56,.66)*(.18+.82*smoothstep(.42,.78,n3(o*vec3(1.4,5.,5.))*.65+f*.35)); shine=pow(max(dot(n,h),0.),160.)*5.; }
+  c*=mix(.55,1.,smoothstep(.2,.55,low)); float soft=uKind>1.5?.16:0., day=max((sun+soft)/(1.+soft),0.); vec3 l=uFire*4.2*day*uEnv+uAir*(.35+.65*max(dot(n,vec3(-uKey.x*.5,-.62,-.6)),0.)); vec3 t=uLampAt-vP; float k=dot(t,t); l+=vec3(1.,.97,.9)*uLamp*max(dot(n,t),0.)/(k*sqrt(k));
+  c=c*l+uFire*shine*uEnv*step(0.,sun);
+  if(clear){ // what stands behind it is seen through it, bent. The view runs on to the facet on the far side, found from the same cuts: how thick the ice is there, and whether that facet lets the sun in
+    vec3 k0=normalize(vM*normalize(n0)), in3=refract(-v,k0,.763); vec3 to=normalize(in3*vM), far=-to; float go=9.; for(int i=0;i<CUTS;i++){ vec4 h2=texelFetch(tCuts,ivec2(i,int(vS)-1),0); float a2=dot(to,h2.xyz), g2=(h2.w-dot(q,h2.xyz))/a2; if(a2>.02&&g2<go){ go=max(g2,0.); far=h2.xyz; } } go=min(go,2.2);
+    vec3 m=normalize(vM*normalize(far-slope((q+to*go)*3.+vS)*.35)); float in0=max(dot(m,uKey),0.), rim=pow(1.-abs(dot(n,v)),3.), deep=exp(-go*.7);
+    vec3 at=o+to*go*.45; float white=smoothstep(.50,.78,n3(at*vec3(1.6,5.,5.))*.7+n3(at*13.)*.3), crack=smoothstep(.05,0.,abs(n3(at*2.3+3.)-.5))*.6+smoothstep(.03,0.,abs(n3(o*4.7)-.47))*.3; // old air in it, and cracks half way down
+    vec2 p=vQ*vec2(uFrame.x,1.); vec3 back=pow(world(p-n.xy*.10-m.xy*.09),vec3(2.2))*1.9, blue=mix(vec3(.16,.40,.56),vec3(.62,.84,.94),deep);
+    vec3 sunny=uFire*uEnv*(.62*in0+.26*day+.27); // the sun comes in through the far side, through this one, and a little of it runs about inside
+    vec3 within=back*blue*(1.-rim)+blue*sunny*(.34+.85*white+.9*crack)+uFire*uEnv*pow(max(dot(refract(-uKey,m,.763),v),0.),24.)*.9*(1.-white)+vec3(.55,.76,.9)*rim*(.16+.9*max(0.,dot(uKey,vec3(n.xy,0.))))*uEnv; c=c*.34+within+vec3(.6,.8,.92)*e*(.10+.30*day+.22*in0)*uEnv; }
+  gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
+// the nearest pieces are far out of focus: only a soft lump with a light and a dark side is left of them, so a flat square is enough
+const BLUR_AT = 'varying vec2 vU; varying float vS; void main(){ vU=position.xy; vS=float(gl_InstanceID); gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }';
+const BLUR = `varying vec2 vU; varying float vS; uniform vec3 uKey, uFire, uAir, uTone; uniform float uEnv, uKind, uTurn; void main(){ vec2 p=vU; float t=atan(p.y,p.x)+uTurn*(1.+vS*.3)+vS*2.+uKind, r=length(p), R=.56+.05*sin(t*2.+1.)+.035*sin(t*3.+vS)+.02*sin(t*5.+2.), w=.23; if(uKind>2.5) R*=mix(1.,.52,pow(abs(sin(t)),1.4));
+  float on=smoothstep(R+w,R-w,r); if(on<.004) discard; vec2 q=p/(R+w*.6); vec3 n=vec3(q,sqrt(max(0.,1.-dot(q,q)))); float day=smoothstep(-.35,1.,dot(n,uKey)); vec3 c=uTone*(uFire*4.2*day*uEnv+uAir*.6); if(uKind>2.5){ c*=.34+.5*pow(1.-n.z,1.5); on*=.74; } gl_FragColor=vec4(c,on); // ice lets the dark behind it through, most in the middle
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+  gl_FragColor.a*=.96; }`;
 // over the finished picture: the glare of the sun, as far as nothing stands before it; the wave, with the old picture still outside it; the corners a little darker
 const GLARE = `varying vec2 vU; varying float vSee; uniform sampler2D tD; uniform vec2 uPart; uniform vec4 uSun; uniform vec3 uFrame;
 void main(){ vU=uv; float n=0.; if(uSun.w>0.) for(int i=0;i<24;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/24.)*.02; vec2 p=(uSun.xy+vec2(cos(a),sin(a))*r)/vec2(uFrame.x,1.)*.5+.5; if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.) n+=step(.999999,texture2D(tD,p*uPart).x); } vSee=n/24.; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -146,14 +178,31 @@ p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
 p=modelViewMatrix*p; vN=normalMatrix*n; vV=-p.xyz; gl_Position=projectionMatrix*p; }`;
 const FLAT = 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,1.,1.); }';
 
-// a stone: a ball, pushed in here and there and knocked flat on a few sides
-function stone(seed, fine) {
-  const g = new THREE.IcosahedronGeometry(1, fine), p = g.attributes.position, v = new THREE.Vector3(), rnd = i => { const s = sin((seed * 31 + i) * 127.1) * 43758.5453; return s - floor(s); }, cuts = Array.from({ length: 7 }, (_, i) => [new THREE.Vector3(rnd(i) - 0.5, rnd(i + 20) - 0.5, rnd(i + 40) - 0.5).normalize(), 0.62 + 0.3 * rnd(i + 60)]), W = [1, 0.72 + 0.2 * rnd(90), 0.6 + 0.25 * rnd(91)];
-  const n = (x, y, z) => { const f = [x, y, z].map(floor), t = [x - f[0], y - f[1], z - f[2]].map(a => a * a * (3 - 2 * a)); let s = 0; for (let k = 0; k < 8; k++) { const o = [k & 1, k >> 1 & 1, k >> 2], w = o.reduce((a, b, i) => a * (b ? t[i] : 1 - t[i]), 1), h = sin((f[0] + o[0]) * 127.1 + (f[1] + o[1]) * 311.7 + (f[2] + o[2]) * 74.7 + seed) * 43758.5453; s += w * (h - floor(h)); } return s; };
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let r = 0.78 + 0.42 * n(v.x * 1.6 + 3, v.y * 1.6, v.z * 1.6) + 0.13 * n(v.x * 4, v.y * 4 + 5, v.z * 4); for (const [c, a] of cuts) { const q = v.dot(c); if (q * r > a) r = mix(r, a / q, 0.86); } v.multiplyScalar(r); p.setXYZ(i, v.x * W[0], v.y * W[1], v.z * W[2]); }
-  g.deleteAttribute('uv'); g.deleteAttribute('normal'); // one point for each place, so that the light runs on over the edges
-  const key = new Map(), pos = [], index = []; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(a => a.toFixed(4)).join(); if (!key.has(k)) { key.set(k, pos.length / 3); pos.push(p.getX(i), p.getY(i), p.getZ(i)); } index.push(key.get(k)); }
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setIndex(index); out.computeVertexNormals(); g.dispose(); return out;
+// The pieces before each world, placed by hand so that none ever stands over the dial, the big letters or the words: [across, up, in halves of the window; how deep, in mm, minus is behind the watch; how large, in halves of the window's height].
+// pass: it goes slowly up and down behind the watch. band: [height in the middle, how much it falls to the right], and all of them float along that line, as in the plane of the ring. near: before the watch and out of focus, at the edges. up: the same for an upright window
+const DRIFT = [
+  { tone: [0.066, 0.063, 0.059], wide: [[-0.86, -0.36, 10, 0.074], [-0.44, 0.60, -70, 0.046], [-0.60, 0.42, -110, 0.020], [0.60, -0.42, -40, 0.060], [0.82, -0.60, -100, 0.026], [0.50, 0.44, -110, 0.030], [0.92, 0.42, -130, 0.016], [0.40, -0.80, -60, 0.034], [-0.42, -0.30, -120, 0.018], [0.70, -0.24, -140, 0.013], [-0.10, 0.90, -120, 0.020]], pass: [[0.13, 0.76, -46, 0.050], [-0.16, -0.78, -80, 0.030]], near: [[1.02, -0.34, 90, 0.17], [-0.50, 1.02, 80, 0.13]],
+    up: [[-0.84, 0.56, -60, 0.034], [0.88, 0.54, -40, 0.046], [0.90, -0.04, -90, 0.022], [-0.93, -0.02, -70, 0.026], [0.60, 0.60, -120, 0.012]], upNear: [[-1.06, 0.30, 80, 0.075]] },
+  { tone: [0.12, 0.066, 0.040], wide: [[-0.80, -0.34, 6, 0.070], [-0.56, 0.52, -60, 0.050], [-0.80, 0.68, -120, 0.022], [0.52, -0.34, -30, 0.052], [0.78, -0.56, -90, 0.032], [0.44, 0.46, -100, 0.024], [-0.42, -0.42, -110, 0.024], [-0.93, 0.40, -140, 0.014], [0.34, -0.80, -120, 0.020], [-0.36, 0.78, -140, 0.013]], pass: [[-0.15, 0.78, -50, 0.046], [0.17, -0.76, -84, 0.028]], near: [[-1.02, -0.20, 90, 0.15], [0.42, -1.03, 84, 0.15]],
+    up: [[0.86, 0.55, -50, 0.040], [-0.88, 0.53, -60, 0.034], [-0.92, -0.04, -60, 0.030], [0.92, -0.05, -90, 0.020], [-0.58, 0.60, -120, 0.012]], upNear: [[1.06, 0.24, 80, 0.075]] },
+  { tone: [0.24, 0.21, 0.175], band: [-0.73, -0.62], wide: [[0, 0, -20, 0.056], [0.12, -0.05, -90, 0.020], [0.19, 0.04, -60, 0.030], [0.27, 0.02, -120, 0.014], [0.33, -0.03, -34, 0.042], [0.41, 0.05, -110, 0.016], [0.46, -0.04, -80, 0.024], [0.53, 0.01, -130, 0.012], [0.58, 0.04, -40, 0.036], [0.64, -0.05, -100, 0.017], [0.70, 0, -70, 0.026], [0.77, 0.04, -120, 0.013], [0.83, -0.03, -50, 0.034], [0.90, 0.02, -90, 0.019], [0.95, 0.05, -110, 0.014], [0.07, 0.05, -130, 0.012]], pass: [], near: [[-1.03, -0.30, 90, 0.14]],
+    upBand: [0.42, -0.09], up: [[0, 0, -30, 0.040], [0.16, 0.02, -80, 0.018], [0.30, -0.02, -50, 0.028], [0.46, 0.02, -100, 0.014], [0.58, -0.01, -40, 0.034], [0.72, 0.02, -90, 0.016], [0.86, -0.02, -60, 0.024]], upNear: [[1.07, 0.52, 80, 0.07]] },
+  { tone: [0.13, 0.19, 0.24], wide: [[-0.84, -0.34, 8, 0.092], [-0.42, 0.56, -60, 0.060], [-0.70, 0.46, -110, 0.030], [0.58, 0.44, -50, 0.052], [0.86, -0.20, -40, 0.056], [0.44, -0.34, -90, 0.034], [0.72, -0.44, -110, 0.026], [-0.50, -0.42, -110, 0.030], [0.30, 0.86, -120, 0.024], [-0.93, 0.56, -130, 0.018]], pass: [[0.12, 0.78, -46, 0.066], [-0.17, -0.78, -80, 0.040]], near: [[1.03, -0.52, 90, 0.20], [-0.62, 1.03, 84, 0.16]],
+    up: [[0.90, 0.39, -50, 0.050], [-0.90, 0.36, -60, 0.042], [-0.92, -0.04, -60, 0.034], [0.92, -0.05, -90, 0.026], [0.58, 0.60, -120, 0.016]], upNear: [[-1.07, 0.26, 80, 0.085]] },
+];
+const MOST = max(...DRIFT.map(k => k.wide.length + k.pass.length));
+// where the globes stand in the pictures (bake/worlds.py), in halves of the picture's height: [across, up, how large], wide and upright
+const BALLS = [null, null, [[[0.925, -0.528, 0.82]], [[0.288, 0.5, 0.41]]], [[[-0.396, 0.396, 1.066], [0.925, -0.925, 0.849]], [[0.058, 0.577, 0.538], [0.288, -0.846, 0.558]]]];
+const CUTS = 14;
+function cuts() { // where each piece is broken: the planes, spread round it but never evenly, and how near the middle each one passes
+  const n = DRIFT.length * MOST, a = new Float32Array(n * CUTS * 4); let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (let j = 0; j < n; j++) { const long = j >= 3 * MOST, turn = rnd() * 9; for (let i = 0; i < CUTS; i++) { const y = long && i > 5 ? (i % 2 ? 1 : -1) * mix(0.35, 0.98, rnd()) : long ? (rnd() - 0.5) * 0.16 : 1 - 2 * (i + rnd()) / CUTS, r = sqrt(1 - y * y), w = turn + i * (long && i < 6 ? 1.05 : 2.4) + rnd() * 0.9;
+    a.set([y, r * cos(w), r * sin(w), long ? (i < 6 ? mix(0.42, 0.88, rnd()) : mix(0.5, 0.9, rnd())) : mix(0.56, 0.92, rnd())], (j * CUTS + i) * 4); } } // ice splits along its length
+  const t = new THREE.DataTexture(a, CUTS, n, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+}
+function ball(fine) { // one point for each place
+  const g = new THREE.IcosahedronGeometry(1, fine), p = g.attributes.position, key = new Map(), pos = [], index = []; for (let i = 0; i < p.count; i++) { const q = [p.getX(i), p.getY(i), p.getZ(i)], k = q.reduce((s, a) => s * 4001 + Math.round(a * 1600) + 2000, 0); if (!key.has(k)) { key.set(k, pos.length / 3); pos.push(...q); } index.push(key.get(k)); }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setIndex(index); g.dispose(); return out;
 }
 
 const A = new THREE.Matrix4(), B = new THREE.Matrix4(), C = new THREE.Matrix4(), V = new THREE.Vector3(), X = new THREE.Vector3(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Quaternion();
@@ -167,7 +216,7 @@ export class Orbit {
 
   constructor(renderer, { told, heat }) {
     this.#r = renderer; this.#told = told; this.#heat = heat; const phone = this.#phone = matchMedia('(pointer: coarse)').matches || min(innerWidth, innerHeight) < 500, none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
-    const u = this.#u = { tA: { value: none }, tB: { value: none }, tD: { value: null }, tOld: { value: none }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uFrame: { value: new THREE.Vector3(1, 0, 1) }, uSoft: { value: 900 }, uSun: { value: new THREE.Vector4(9, 9, 0, 0) }, uFire: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3() }, uSea: { value: new THREE.Vector2() }, uRush: { value: new THREE.Vector2() }, uMany: { value: 1 }, uDip: { value: 1 }, uKey: { value: new THREE.Vector3(0, 1, 0) }, uLampAt: { value: new THREE.Vector3() }, uLamp: { value: 0 }, uEnv: { value: 1 }, uAir: { value: new THREE.Vector3() }, uWave: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) } };
+    const u = this.#u = { tA: { value: none }, tB: { value: none }, tD: { value: null }, tOld: { value: none }, uA: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector4() }, uFrame: { value: new THREE.Vector3(1, 0, 1) }, uSoft: { value: 900 }, uSun: { value: new THREE.Vector4(9, 9, 0, 0) }, uFire: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3() }, uSea: { value: new THREE.Vector2() }, uRush: { value: new THREE.Vector2() }, uMany: { value: 1 }, uDip: { value: 1 }, uKey: { value: new THREE.Vector3(0, 1, 0) }, uLampAt: { value: new THREE.Vector3() }, uLamp: { value: 0 }, uEnv: { value: 1 }, uAir: { value: new THREE.Vector3() }, uBall: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKind: { value: 0 }, tCuts: { value: null }, uTurn: { value: 0 }, uTone: { value: new THREE.Vector3() }, uWave: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) } };
     const paint = (vertexShader, fragmentShader, o = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, toneMapped: false, depthWrite: false, ...o });
     const whole = m => { const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); o.frustumCulled = false; return o; };
     this.#sky = whole(paint(FLAT, SKY)); this.#sky.renderOrder = 50; this.root.add(this.#sky); // last, and only where nothing stands before it
@@ -175,9 +224,8 @@ export class Orbit {
     { const n = phone ? 520 : 1100, g = new THREE.InstancedBufferGeometry(), a = new Float32Array(n * 4), c = new Float32Array(n * 3), rnd = (i, k) => { const s = sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - floor(s); }; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       for (let i = 0; i < n; i++) { const m = rnd(i, 1) ** 5, warm = rnd(i, 2) - 0.45, l = 0.16 + 0.95 * m; a.set([rnd(i, 3) * 2 - 1, rnd(i, 4) * 2 - 1, 0.25 + 0.75 * rnd(i, 5) ** 2, (phone ? 0.0013 : 0.00105) * (1 + 1.3 * m)], i * 4); c.set([l * (1 + 0.25 * warm), l * (0.97 - 0.06 * abs(warm)), l * (1 - 0.42 * warm)], i * 3); }
       g.setAttribute('star', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('tone', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n; const o = this.#stars = new THREE.Mesh(g, paint(STAR, SPARK, { transparent: true, blending: THREE.AdditiveBlending })); o.frustumCulled = false; o.renderOrder = -5; this.root.add(o); }
-    // the stones: where each drifts, how large, how it turns
-    { const each = phone ? 4 : 7, m = new THREE.ShaderMaterial({ uniforms: u, fragmentShader: STONE, vertexShader: 'varying vec3 vP, vN, vO; varying float vS; void main(){ vO=position; vS=float(gl_InstanceID); vec4 p=instanceMatrix*vec4(position,1.); vP=p.xyz; vN=mat3(instanceMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*p; }' });
-      this.#stones = [1, 2, 3].map(k => { const o = new THREE.InstancedMesh(stone(k, phone ? 9 : 14), m, each); o.frustumCulled = false; o.userData.seed = k; this.root.add(o); return o; }); }
+    // the pieces before the world, sharp ones and out of focus ones
+    { u.tCuts.value = cuts(); const own = { toneMapped: true, uniforms: u, defines: { CUTS, MOST: MOST.toFixed(1) } }, a = new THREE.InstancedMesh(ball(phone ? 11 : 15), new THREE.ShaderMaterial({ ...own, vertexShader: STONE_AT, fragmentShader: STONE }), MOST), b = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...own, vertexShader: BLUR_AT, fragmentShader: BLUR, transparent: true, depthWrite: false }), 2); b.renderOrder = 60; this.#stones = [a, b]; for (const o of this.#stones) { o.frustumCulled = false; this.root.add(o); } }
     // a part that is taken out stands before a dark veil
     this.#veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.#veil.visible = false; this.root.add(this.#veil);
     this.#bulb = new THREE.PointLight(0xfff4e4, 0, 0, 2); this.#back = new THREE.DirectionalLight(0xffffff, 0); this.root.add(this.#bulb, this.#back, this.#back.target); for (const l of [this.#bulb, this.#back]) l.layers.enable(1); // layer 1 is what watch.js draws ahead of time: without these lights in it every metal was made twice, once for nothing
@@ -191,8 +239,10 @@ export class Orbit {
   sky(n) { return WORLDS[n].light; }
   size(w, h) { const was = this.#tall; this.#size = [w, h]; this.#tall = upright(w, h); if (this.out && was !== this.#tall) this.out.ball = null; this.#set(); }
   has(v) { return !!this.#pictures[v]; }
+  #name(what) { return `space-${what}${this.#phone ? '-s' : ''}.webp`; }
+  files(i) { return [this.#name(i < 0 ? 'day' : WORLDS[i].id)]; }
   async #picture(name) {
-    if (!this.#wait.has(name)) this.#wait.set(name, new THREE.TextureLoader().loadAsync(file(`space-${name}${this.#phone ? '-s' : ''}.webp`)).then(t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.premultiplyAlpha = false; this.#r.initTexture(t); return t; }).catch(() => { this.#wait.delete(name); return null; }));
+    if (!this.#wait.has(name)) this.#wait.set(name, texture(file(this.#name(name))).then(t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.premultiplyAlpha = false; this.#r.initTexture(t); return t; }).catch(() => { this.#wait.delete(name); return null; }));
     return this.#wait.get(name);
   }
   async tend(v) { // runs on every frame. A picture that does not come leaves the stars, and is asked for again after AGAIN ms
@@ -204,7 +254,7 @@ export class Orbit {
   async ahead() { this.day = await this.#picture('day'); for (const v of WORLDS.keys()) await this.tend(v); }
   stand() { return [[0, 0, 0], 0]; }
   reflect() {}
-  dispose() { this.#dead = true; for (const t of this.#wait.values()) t.then(t => t?.dispose()); this.#old?.dispose(); this.#unlight(); this.#ghost.dispose(); this.#finish.geometry.dispose(); this.#finish.material.dispose(); this.#kit.steel.dispose(); }
+  dispose() { this.#dead = true; this.#u.tCuts.value?.dispose(); for (const t of this.#wait.values()) t.then(t => t?.dispose()); this.#old?.dispose(); this.#unlight(); this.#ghost.dispose(); this.#finish.geometry.dispose(); this.#finish.material.dispose(); this.#kit.steel.dispose(); }
 
   // ---- the name behind the watch, in two halves, as letters of steel. In an upright window one half stands above the watch and one below
   #set() {
@@ -241,8 +291,9 @@ export class Orbit {
     this.#cam = cam; this.#W = W; const s = this.#shot, u = this.#u, k = WORLDS[this.#model], a = w / h, d = s.d, tall = this.#tall, at = tall ? k.up : k.at, hand = this.#hand;
     u.uFrame.value.set(a, k.kind ? this.#shape(this.#pictures[this.#model]) : 0, 1); u.uSoft.value = h * min(2, devicePixelRatio || 1); u.tA.value = this.#pictures[this.#model] ?? u.tA.value; const gone = s.py > 2.6 || !this.#pictures[this.#model] ? 0 : 1;
     const f = [lean[0] * -0.012, lean[1] * 0.012]; u.uA.value.set(at[0] + (s.px * (k.kind ? 0.35 : 1)) + f[0], at[1] + s.py + f[1], at[2] * (k.kind ? max(1.02, 1 + (s.pz - 1) * 0.5) : s.pz) , gone);
+    { const g = u.uA.value, f = k.kind ? max(1, a / u.uFrame.value.y) * g.z : g.z, own = k.kind ? BALLS[this.#model]?.[this.#tall ? 1 : 0] ?? [] : [[0, 0, 1]]; u.uBall.value.forEach((v, i) => { const b = own[i]; if (b && gone) v.set(g.x + b[0] * f, g.y + b[1] * f, b[2] * f); else v.set(0, 0, 0); }); }
     const E2 = this.day, up = s.day; if (E2 && up > 0.001 && up < 2.35) { u.tB.value = E2; const shape = this.#shape(E2); u.uFrame.value.z = shape; const rest = 0.06, size = 1.12, y = up <= 1 ? mix(-2.2 - size, rest, smooth(0, 1, up)) : rest + min(up - 1, 0.4) * 2; u.uB.value.set(f[0] * 1.6, y + f[1] * 1.6, size, 1 - smooth(1.14, 1.8, up)); } else u.uB.value.w = 0; // it comes up from below, and goes dark as we go into the watch
-    u.uSun.value.set(s.ux, s.uy, 0, s.sun < 0.02 ? 0 : s.sun); u.uFire.value.set(...k.sun); u.uKey.value.set(...k.key).normalize(); u.uEnv.value = s.env; u.uAir.value.set(...k.light.by).multiplyScalar(0.9 * s.env); u.uMany.value = k.stars * gone * (1 - smooth(0.2, 1.2, s.py)) + smooth(0.2, 1.2, s.py) || 1; u.uMany.value *= 1 - 0.85 * smooth(0.1, 0.4, s.blur); // out of focus a crowd of stars is only grain
+    u.uSun.value.set(s.ux, s.uy, 0, s.sun < 0.02 ? 0 : s.sun); u.uFire.value.set(...k.sun); u.uKey.value.set(k.key[0], k.key[1], k.key[2] * 0.4).normalize(); u.uEnv.value = s.env; u.uAir.value.set(...k.light.by).multiplyScalar(0.9 * s.env); u.uMany.value = k.stars * gone * (1 - smooth(0.2, 1.2, s.py)) + smooth(0.2, 1.2, s.py) || 1; u.uMany.value *= 1 - 0.85 * smooth(0.1, 0.4, s.blur); // out of focus a crowd of stars is only grain
     // the stars run with the camera, and leave lines as long as the camera moved in this picture
     const sea = [s.turn * 0.35 + lean[0] * -0.02, -s.sea * 1.5 + s.tilt * 0.3 + lean[1] * 0.02]; if (dt > 0 && this.#sea) { const q = 1 - exp(-dt * 14); for (let i = 0; i < 2; i++) this.#rush[i] += (clamp((sea[i] - this.#sea[i]) / dt * 0.05, -0.42, 0.42) - this.#rush[i]) * q; } else if (dt === 0) this.#rush = [0, 0]; if (dt !== null) this.#sea = sea; u.uSea.value.set(...sea); u.uRush.value.set(...this.#rush);
     // the pointer: a lamp a little before the watch
@@ -253,13 +304,16 @@ export class Orbit {
     V.set(0, 0, 0).applyMatrix4(W.matrixWorld).project(cam); this.mid = [V.x * a, V.y]; if (this.#wave) { const t = this.#wave.t, q = t * t * (3 - 2 * t); u.uWave.value.set(...this.mid, 0.02 + q * (hypot(a, 1) * 1.5 + 0.2), min(1, 5 * (1 - t))); } else u.uWave.value.w = 0;
     this.#night = d > 5.6 && d < 6.95 ? 1 : 0;
   }
-  #shape(t) { const i = t?.image; return i?.width ? i.width / i.height : 1; }
+  #shape(t) { const i = t?.image; return t?.userData.shape ?? (i?.width ? i.width / i.height : 1); }
   #drift(d, time, half, z, a) {
-    const near = 1 - smooth(0.7, 1.6, d) + smooth(6.6, 7, d); for (const o of this.#stones) { o.visible = near > 0.01; if (!o.visible) continue; const n = o.count, sd = o.userData.seed;
-      for (let i = 0; i < n; i++) { const r = k => { const s = sin((sd * 17 + i * 5.3 + k * 2.1) * 12.9898) * 43758.5453; return s - floor(s); }, deep = mix(-150, 62, r(1) ** 1.3), k = (z - deep) / z, H = half * k, W2 = H * a, size = mix(0.7, 7.5, r(2) ** 3.4) * (deep > 20 ? 1.3 : 1); // most are small and far
-        let x = (r(3) * 2 - 1) * W2 * 1.15, y = (r(4) * 2 - 1) * H * 1.15; const keep = ((WORLDS[this.#model].wide ?? 20) + 2) * k; if (deep > -30 && hypot(x, y) < keep + size) { const l = hypot(x, y) || 1; x *= (keep + size) / l; y *= (keep + size) / l; } // none in front of the watch
-        x += 2.4 * sin(time * 0.05 + r(5) * 9); y += 1.8 * sin(time * 0.041 + r(6) * 9) + (d < 3 ? d : d - 8 + 0.0) * mix(40, 210, r(7)); E.set(r(8) * 9 + time * 0.09 * (r(9) - 0.5), r(10) * 9 + time * 0.13 * (r(11) - 0.5), r(12) * 9); Q.setFromEuler(E); A.compose(V.set(x, y, deep), Q, X.setScalar(size * near)); o.setMatrixAt(i, A); }
-      o.instanceMatrix.needsUpdate = true; }
+    const here = 1 - smooth(0.7, 1.6, d) + smooth(6.6, 7, d), [m, f] = this.#stones, u = this.#u, tall = this.#tall, k = DRIFT[this.#model]; m.visible = f.visible = here > 0.01; if (!m.visible) return; u.uKind.value = this.#model; u.uTurn.value = time * 0.05; u.uTone.value.set(...k.tone);
+    const rnd = (i, j) => { const s = sin((this.#model * 17 + i * 5.3 + j * 2.1) * 12.9898) * 43758.5453; return s - floor(s); }, mm = tall ? 30.5 : 44.55, band = tall ? k.upBand : k.band, list = tall ? k.up : k.wide, rows = tall ? [] : k.pass, near = tall ? k.upNear : k.near;
+    const put = (o, i, X0, Y0, deep, size, flat) => { const q = (z - deep) / z, H = half * q, low = d > 3 && Y0 < -0.3 && abs(X0) < 0.8 ? smooth(7.6, 7.95, d) : 1; // they keep clear of the four buttons at the end
+      if (flat) Q.identity(); else { const w = time * (0.05 + 0.10 * rnd(i, 9)) * (rnd(i, 8) < 0.5 ? -1 : 1); Q.setFromAxisAngle(X.set(rnd(i, 10) - 0.5, rnd(i, 11) - 0.5, rnd(i, 12) - 0.5).normalize(), w).multiply(R.setFromEuler(E.set(rnd(i, 1) * 9, rnd(i, 2) * 9, rnd(i, 3) * 9))); }
+      V.set(X0 * H * a, Y0 * H + (d < 3 ? d * mix(50, 210, rnd(i, 7)) : (d - 8) * mix(6, 24, rnd(i, 7))), deep); A.compose(V, Q, X.setScalar(max(1e-4, size * mm * q * here * low))); o.setMatrixAt(i, A); };
+    list.forEach(([x, y, deep, size], i) => { if (band) { const X0 = mix(-1.15, 1.15, (x + time * (0.0016 + 0.0010 * rnd(i, 5))) % 1); put(m, i, X0, band[0] + band[1] * X0 + y, deep, size); } else put(m, i, x + 0.012 * sin(time * 0.05 + rnd(i, 5) * 9), y + 0.02 * sin(time * 0.041 + rnd(i, 6) * 9), deep, size); });
+    rows.forEach(([x, y, deep, size], j) => { const p = Math.asin(y / 1.15) + time * 0.035; put(m, list.length + j, x * cos(p * 0.5), 1.15 * sin(p), deep, size); });
+    near.forEach(([x, y, deep, size], i) => put(f, i, x + 0.02 * sin(time * 0.06 + i), y + 0.03 * sin(time * 0.045 + i * 2), deep, size * 1.7, true)); m.count = list.length + rows.length; f.count = near.length; m.instanceMatrix.needsUpdate = f.instanceMatrix.needsUpdate = true;
   }
   // draws over the finished picture
   over(rt, q) {

@@ -1,6 +1,7 @@
 // The watches of space.html: a line of their own. The same movement, a body like the frame of a window in a hull, and a dial from the world each one is named after.
 // Everything of theirs is here: what they are and say, how they look, how they are made. watch.js is handed LINE and asks it instead of building the four of the Earth page. Node reads the data. Millimetres.
 // A new one: a row like FAR, its place in LINE.watches, what it adds to LINE.looks and LINE.cases, and a function in MADE that calls hull(), rampart(), hand() and strap() and makes its own dial. Its world and its name in big letters go into WORLDS of orbit.js, at the same place.
+import { take } from './stands.js';
 import * as THREE from './vendor/three.module.min.js';
 import { TAU, TRAIN, clamp, mix, smooth, disc, bar, join, cut, both, outline, ring, slab, turned, blade, poly, flat, skin } from './shapes.js';
 import { FALL } from './cases.js';
@@ -377,7 +378,7 @@ function* thinIce(kit, k, { ground }) {
 }
 // the pictures of these dials are four grey pictures side by side. They go to the card as one, with four numbers to a dot
 async function relief(src) {
-  const img = new Image(); img.src = src; await img.decode(); const n = img.height, c = Object.assign(document.createElement('canvas'), { width: n * 4, height: n }).getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0); const d = c.getImageData(0, 0, n * 4, n).data, out = new Uint8Array(n * n * 4);
+  const img = new Image(), url = URL.createObjectURL(await take(src)); img.src = url; try { await img.decode(); } finally { URL.revokeObjectURL(url); } const n = img.height, c = Object.assign(document.createElement('canvas'), { width: n * 4, height: n }).getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0); const d = c.getImageData(0, 0, n * 4, n).data, out = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) out[((n - 1 - j) * n + i) * 4 + q] = d[(j * n * 4 + q * n + i) * 4];
   const h = (i, j) => out[(clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)) * 4 + 3]; return { map: numbers(out, n), at: (x, y) => { const u = (x / WIDE + 0.5) * n - 0.5, v = (y / WIDE + 0.5) * n - 0.5, i = floor(u), j = floor(v), a = u - i, b = v - j; return mix(LOW, HIGH, mix(mix(h(i, j), h(i + 1, j), a), mix(h(i, j + 1), h(i + 1, j + 1), a), b) / 255); } };
 }
@@ -393,5 +394,5 @@ export const LINE = {
   looks: { dial: { 'far-side': [0x4a4640, 0xc9c1b2], 'red-mile': [0x6e3a28, 0xd2b68c], 'ring-road': [0xa98a62, 0x2c2119], 'thin-ice': [0xa3b3bb, 0x122a3d] }, hands: { black: 0x17181a, sand: 0xb8a78e, champagne: 0xb4925f, 'ice blue': 0x4a96cf }, marks: { 'far-side': 1, 'red-mile': 1, 'ring-road': 1, 'thin-ice': 1 }, shape: { 'far-side': 1, 'red-mile': 1, 'ring-road': 1, 'thin-ice': 1 }, strap: { 'smooth rubber': [0x4a5661, 0x333e48], 'sand calf': [0xaca08a, 0xcfc2a8], cloth: [0x3a3b3c, 0x2a2b2c], rubber: [0x352722, 0x231a18] } },
   cases: { 'far-side': { back: 'far-side', plate: 'far-side', belt: 'far-side', strap: [1, 0, 0] }, 'red-mile': { back: 'red-mile', plate: 'red-mile', belt: 'red-mile', strap: [1, 0, 0] }, 'ring-road': { back: 'ring-road', plate: 'ring-road', belt: 'ring-road', strap: [1, 0, 0] }, 'thin-ice': { back: 'thin-ice', plate: 'thin-ice', belt: 'thin-ice', strap: [1, 0, 0] } }, // as CASES in cases.js; belt: the strap that belongs to it
   work, paint, apart, uniforms: { uMarks: { value: new THREE.Vector4() }, uHour: { value: new THREE.Vector3() }, uMinute: { value: new THREE.Vector3() } },
-  load(kit, i) { return MADE[this.watches[i].id].load(kit.file); }, make(kit, i, pictures) { const { id } = this.watches[i]; return MADE[id].make(kit, id, pictures); },
+  files: i => [LINE.watches[i].id + '.webp'], load(kit, i) { return MADE[this.watches[i].id].load(kit.file); }, make(kit, i, pictures) { const { id } = this.watches[i]; return MADE[id].make(kit, id, pictures); },
 };

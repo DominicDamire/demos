@@ -8,7 +8,7 @@ const making = $('#making'), stage = $('.stage'), steps = $$('.step'), LAST = st
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let watch, shown = 0, last = 0, raf = 0, model = ROOMS, now = -1, top = 0, run = 1; // top and run are read when the page changes size, never while scrolling
 
-const measure = () => { ring($('.bezel').getBoundingClientRect(), stage.getBoundingClientRect()); glass = -1; top = making.getBoundingClientRect().top + scrollY; run = making.offsetHeight - stage.offsetHeight; };
+const measure = () => { ring($('.bezel').getBoundingClientRect(), stage.getBoundingClientRect()); glass = -1; top = making.getBoundingClientRect().top + scrollY; run = making.offsetHeight - stage.offsetHeight - $('.go').offsetHeight; };
 // where the scroll stands, 0 to LAST. Around every stop the picture rests for a while, so there is time to look and to read
 const raw = () => clamp((scrollY - top) / run) * LAST, rests = v => { const i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + t * t * (3 - 2 * t); };
 const jump = v => { scrollTo({ top: top + run * v / LAST, behavior: 'instant' }); shown = v; ask(); }, goTo = v => calm.matches || Math.abs(v - raw()) > 1.5 && Math.min(v, raw()) < ROOMS ? jump(v) : scrollTo({ top: top + run * v / LAST, behavior: 'smooth' });
@@ -68,9 +68,9 @@ WATCHES.forEach((w, i) => steps[i].removeAttribute('id')); // or the browser scr
 { const i = WATCHES.findIndex(w => '#' + w.id === location.hash); if (i > 0) jump(i); else shown = rests(raw()); } draw();
 loading.to(0.35);
 try {
-  const made = new Watch($('#watch'), { v: Math.min(shown, ROOMS) }); made.place(...frame.place); await made.ready; loading.to(0.7); await loading.until(made.full);
+  const made = new Watch($('#watch'), { v: Math.min(shown, ROOMS), asleep: true }); made.place(...frame.place); await made.ready; loading.to(0.7); await loading.until(made.full);
   await loading.each([...stops(ROOMS, 2).map(v => [v, 0]), [NIGHT, 0, 1], ...stops(LAST - ROOMS).map(d => [ROOMS, d])], at => made.show(...at)); // the whole walk once, behind the loading screen
-  watch = made; draw(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
+  watch = made; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); import('./switch.js'); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
 } catch (e) {
   loading.done();
   console.warn('No 3D here, showing pictures instead.', e); watch = undefined; WATCHES.forEach((w, i) => { steps[i].id = w.id; });

@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { WATCH, WATCHES, FIRST } from './data.mjs';
 import { SoftLight } from './soft-light.js';
+import { texture, again, early } from './stands.js';
 import { Walk, GLOBES, STAND, LIFTED, halfHigh, upright } from './rooms.js';
 import { ROUND, CUSHION, OCTAGON, LANTERN, CASES, FALL, HANGS, STANDS, SIZE, SWAY, rise, HAZE, ray, reach } from './cases.js';
 import { TAU, clamp, mix, smooth, disc, bar, join, cut, both, outline, ring, slab, turned, blade, mirror, teeth, windows, escape, TRAIN, MESH, angles, WINDING, MOTION, motion, CLUB, SWING, FORK, PIN, PINR, JEWELS, PHASE, escapement, untilRest, lug, BAR, flankAt, caster, shrink, off, flat, skin, hood, link } from './shapes.js';
@@ -44,6 +45,7 @@ export const STUDIO = { turn: 0.75, room: [1.24, 1.24, 1.24], deep: 1, lift: 0.7
 STUDIO.gilt = { ...STUDIO, room: [1.5, 1.29, 0.98], fill: [0.024, 0.018, 0.012], ground: [0.22, 0.18, 0.13], by: [0.4, 0.33, 0.22] }; // for gold the same lamps are turned warmer: under a cool one it looks like olive
 // a gold case takes more of the lamps before it goes white, and no card: uCard of these parts
 const GOLDEN = { caseTop: [0, 1.65, 0.016, 0], caseSide: [0, 1.2, 0, 0], satin: [0, 1.3, 0, 0], ray: [0, 1.5, 0, 0], hands: [0.34, 1.5, 0.075, 5] }, BLUED = 0x1f4fbe; // thin blued steel: near black, and bright blue where a lamp or the card meets it
+const TINY = 0.05; // how much of the picture is drawn behind the loading screen: every shader, shape and picture of a place goes through the graphics card, and hardly a dot is painted that nobody sees
 const REST = 9e6, SMALL = 2.5e6, MOVING = 2.6e6; // how many pixels a picture may have, standing still and while the page scrolls: 1920 x 1080 on a Retina screen is 8.3 million, so the picture there is never stretched. SMALL: the limit on phones
 const DUSK = 0.3, OUTAGE = 3.1, WANE = 3.6; // the lamps of the Night Post's tunnel: how far down they are when the visitor stands there (0 all of their light, 1 out), what is left of them then, exp(-OUTAGE), and how fast they fade
 const BEATS = WATCH.beats / 3600, SHOWN = (10 * 60 + 8) * 60 + 36, OUT = 1; // beats a second; the time on the dial when the page opens
@@ -191,22 +193,23 @@ export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
   #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uGlow: { value: 0 }, uLit: { value: new Float32Array(14).fill(1) }, uHands: { value: new THREE.Vector4(0, 1, 0, 1) }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() }, uSteel: { value: new THREE.Vector4() } };
   #soft; #skies = new Map(); #fresh = true; #fan;
-  #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
+  #asleep = false; #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
   #dark = DUSK; #wish = DUSK; #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; space = null; #off = []; #line; #list; #tools; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // v: the room to begin in, 0 to 3. space: Orbit from orbit.js, and the watches fly instead of standing in their rooms. line: LINE from space-line.js, the watches that do; the two come together
-  constructor(canvas, { quality = 'auto', v = 0, space = null, line = null } = {}) {
+  // v: the room to begin in, 0 to 3. space: Orbit from orbit.js, and the watches fly instead of standing in their rooms. line: LINE from space-line.js, the watches that do; the two come together. asleep: behind a loading screen, until wake()
+  constructor(canvas, { quality = 'auto', v = 0, space = null, line = null, asleep = false } = {}) {
+    this.#asleep = asleep;
     if (!space !== !line) throw new TypeError('In space it needs both, space and line'); this.#line = line; this.#list = line?.watches ?? WATCHES; this.#tools = tools(line ?? POST); if (line) { for (const k in line.looks) Object.assign(LOOKS[k], line.looks[k]); Object.assign(CASES, line.cases); Object.assign(this.#u, line.uniforms); }
     this.#canvas = canvas; this.#v = this.#to[0] = Math.round(v); this.#model = this.#v; this.#look = { ...this.#list[this.#v].look };
     const r = this.#r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' }), phone = matchMedia('(pointer: coarse)').matches || min(innerWidth, innerHeight) < 500;
-    this.#cap = quality === 'low' ? 1 : 2; this.#most = phone ? SMALL : REST; r.toneMapping = THREE.NeutralToneMapping; r.localClippingEnabled = true; r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // the nearest first: three goes by material, and then the whole movement is lit before the dial covers it
+    this.#cap = quality === 'low' ? 1 : 2; this.#most = phone ? SMALL : REST; r.toneMapping = THREE.NeutralToneMapping; r.localClippingEnabled = true; r.debug.checkShaderErrors = location.hash === '#shaders'; /* the reports: each stops the page until the graphics card has done everything before it. For us, at index.html#shaders */ r.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id); // the nearest first: three goes by material, and then the whole movement is lit before the dial covers it
     // the scene is drawn here first, smoothed and with its depth, and the lens puts it on the page. isXRRenderTarget: three writes finished colours, as it does on the canvas
     const t = this.#rt = new THREE.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(4, 4) }); t.isXRRenderTarget = t.scissorTest = true; t.texture.internalFormat = 'RGBA8';
     const half = this.#half = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); half.scissorTest = true;
     this.#fan = phone ? 1 : 2; const uniforms = { tC: { value: t.texture }, tD: { value: t.depthTexture }, tA: { value: half.texture }, uK: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2() }, uMost: { value: 1 }, uTan: { value: new THREE.Vector4() }, uReach: { value: 1 } };
     const over = (TAPS, fragmentShader) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ defines: { TAPS }, uniforms, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })); o.frustumCulled = false; return o; };
     this.#corners = over(phone ? 4 : 7, CORNERS); this.#lens = over(phone ? 16 : 26, LENS);
-    this.#walk = new (space ?? Walk)(r, { slices: g => this.#slices(g, this.whole ? frame : pause), told: () => this.#ask(), heat: async o => { await this.#compile(o); await this.#slices(this.#warm([], o)); } }); this.#scene.add(this.#walk.root); this.#walk.size(canvas.clientWidth || 1, canvas.clientHeight || 1); this.space = space ? this.#walk : null;
+    this.#walk = new (space ?? Walk)(r, { slices: g => this.#slices(g, this.#breath), told: () => this.#ask(), heat: async o => { await this.#compile(o); await this.#slices(this.#warm([], o)); } }); this.#scene.add(this.#walk.root); this.#walk.size(canvas.clientWidth || 1, canvas.clientHeight || 1); this.space = space ? this.#walk : null;
     this.#soft = new SoftLight(THREE, { renderer: r, scene: this.#scene, root: this.#w, directions: phone ? 10 : 16, tile: 512, every: 1 });
     this.ready = this.#build(); this.full = this.ready.then(() => this.#rest()); this.full.catch(() => {}); // whoever needs the whole watch waits for `full`
   }
@@ -239,28 +242,35 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     return m;
   }
   #mesh(geometry, material, parent, at) { const m = new THREE.Mesh(geometry, material); m.castShadow = true; if (at) m.position.set(...at); parent?.add(m); return m; }
-  #group(name, parent, at = [0, 0, 0]) { const o = this.#g[name] = new THREE.Group(); o.position.set(...at); o.userData.at = at; parent.add(o); return o; }
+  // `case-round`, `crown-octagon`: one of several, and #paint says which. Until then it is hidden: the page may be open already, and a frame between two pieces of this work showed all four watches in one
+  #group(name, parent, at = [0, 0, 0]) { const o = this.#g[name] = new THREE.Group(); o.visible = !name.includes('-'); o.position.set(...at); o.userData.at = at; parent.add(o); return o; }
 
   // The work is cut into short pieces, so the page can scroll and paint in between. Every `yield` below is a place to stop
   async #slices(work, wait = pause) { let t = performance.now(); for (const _ of work) if (performance.now() - t > 7) { await wait(); if (this.#dead) throw new Error('Taken apart'); t = performance.now(); } }
-  #calf(small) { const load = (f, colour) => new THREE.TextureLoader().loadAsync(file(`leather_${f}${small}.webp`)).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; }).catch(() => null); return Promise.all([load('tone', true), load('normal'), load('rough')]); }
+  #calf(small) { const load = (f, colour) => texture(file(`leather_${f}${small}.webp`)).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; }).catch(() => null); return Promise.all([load('tone', true), load('normal'), load('rough')]); }
+  // Every file is asked for before its turn comes: at once what the first picture shows, then the others in the order in which the page makes them
+  #order() {
+    const v = this.#v, w = this.#walk, line = this.#line, calf = small => ['tone', 'normal', 'rough'].map(f => `leather_${f}${small}.webp`), [next, ...far] = [...this.#list.keys()].filter(i => i !== v).sort((a, b) => abs(a - v) - abs(b - v));
+    if (line) early(['studio.webp', ...line.files(v), ...w.files(v)], w.files(-1), [next, ...far].flatMap(line.files), ...[next, ...far].map(i => w.files(i)));
+    else early(['studio.webp', 'yard-view.webp', 'night-view.webp', ...calf('_first'), ...w.files(v)], w.files(next), calf(''), ...far.map(i => w.files(i)));
+  }
   // First what the opening picture shows: case, dial, hands and strap. A missing file costs some beauty, not the page
   async #build() {
-    const light = f => new THREE.TextureLoader().loadAsync(file(f)).then(t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }).catch(() => null), photo = light('studio.webp'), view = this.space ? null : light('yard-view.webp'), tunnel = this.space ? null : light('night-view.webp'), calf = this.space ? [] : this.#calf('_first');
+    this.#order(); const light = f => texture(file(f)).then(t => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; }).catch(() => null), photo = light('studio.webp'), view = this.space ? null : light('yard-view.webp'), tunnel = this.space ? null : light('night-view.webp'), calf = this.space ? [] : this.#calf('_first');
     await document.fonts.load('500 40px "Ysabeau"', 'Wrenfold 0123456789').catch(() => null);
     const s = this.#scene, W = this.#w; s.add(W); W.add(this.#m, this.#later); this.#m.rotation.y = PI; this.#m.position.z = -3; // the top of the mainplate lies 3 behind the dial, which leaves 1 under the dial for the motion work
     this.#materials(); this.#soft.depth.clippingPlanes = this.#mat.crystal.clippingPlanes;
     for (const n of LATER) { const o = this.#g[n] = new THREE.Group(); o.userData.at = [0, 0, 0]; } this.space?.know(this.#g); // empty places, until the parts are made
     if (this.#line) this.#bare(); else { await this.#slices(this.#front()); await this.#slices(this.#casing()); await this.#slices(this.#weld([W])); }
     const [map, normalMap, roughnessMap] = await calf; Object.assign(this.#mat.leather, { map, normalMap, roughnessMap }); this.#photo = await photo; this.#view = { yard: await view, night: await tunnel }; this.#lit(this.#v); await pause(); if (this.#line) await this.#make(this.#v); else if (this.#v) await this.#slices(this.#variants()); await this.#walk.first(this.#v);
-    this.#paint(this.#colours(this.#look)); await this.#compile(); await this.#slices(this.#warm()); this.#fit(); this.#shoot(this.#size); this.#events(); if (this.#line) this.#early();
+    this.#paint(this.#colours(this.#look)); await this.#compile(); await this.#slices(this.#warm()); this.#fit(); this.#shoot(this.#size, this.#place, this.#asleep ? TINY : 1); this.#events(); if (this.#line) this.#early();
   }
   // Then, while the visitor reads the first words, the movement, the motion work, the drawing and the fine leather
   async #rest() {
     await pause(); if (this.#line || !this.#varied) { if (this.#line) for (const i of this.#list.keys()) await this.#make(i); else await this.#slices(this.#variants()); await this.#compile(); await this.#slices(this.#warm()); this.#varied = true; } this.#ask(); await this.#walk.tend(this.#to[0]); this.#lit(4); await pause(); await this.#slices(this.#movement()); await this.#slices(this.#motion()); await this.#slices(this.#weld([this.#m, this.#later])); if (!this.#line) await this.#slices(this.#drawing()); // in space nothing is drawn, and nothing is of calf
     const calf = this.#line ? [] : await this.#calf(''), leather = this.#mat.leather; await this.#compile(); await this.#slices(this.#warm(calf));
     ['map', 'normalMap', 'roughnessMap'].forEach((n, i) => { if (calf[i] && leather[n]) { leather[n].dispose(); leather[n] = calf[i]; } });
-    this.whole = true; this.#ask(); await this.#slices(this.#walk.letters(), frame); for (const n of this.#list.keys()) { await frame(); if (this.#dead) return; this.#lit(n); } this.#ask(); await this.#walk.ahead(); // the names and the reflections of the rooms still to come
+    this.whole = true; this.#ask(); await this.#slices(this.#walk.letters(), this.#breath); for (const n of this.#list.keys()) { await this.#breath(); if (this.#dead) return; this.#lit(n); } this.#ask(); await this.#walk.ahead(); // the names and the reflections of the rooms still to come
   }
 
   // ---- the line of space.html makes its own watches, in the same empty places, with the same few tools
@@ -699,7 +709,7 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   }
   // in the close-ups the page shows only what is inside the ring: leave the rest out
   #cut(w, h) {
-    const b = this.#box, t = this.#rt, r = this.#r; if (!b) { t.scissor.set(0, 0, w, h); r.setScissorTest(false); return; }
+    const b = this.#box, t = this.#rt, r = this.#r; if (this.#asleep) { t.scissor.set(0, 0, w, h); r.setScissor(0, 0, 1, 1); r.setScissorTest(true); return; } if (!b) { t.scissor.set(0, 0, w, h); r.setScissorTest(false); return; }
     const [W, H] = this.#size, edge = h * 0.0125 + 3, x = max(0, floor(b[0] / W * w - edge)), y = max(0, floor(b[1] / H * h - edge)); t.scissor.set(x, y, min(w - x, b[2] / W * w + 2 * edge), min(h - y, b[3] / H * h + 2 * edge)); r.setScissor(b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4); r.setScissorTest(true);
   }
   // q: draw on a part of the buffer only and stretch it. A new buffer in the middle of a scroll would cost a hitch, this costs nothing
@@ -710,7 +720,8 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   }
   #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(this.#most / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); this.#half.setSize(max(1, this.#rt.width >> 1), max(1, this.#rt.height >> 1)); this.#walk.size(w, h); }
   #fit() { const c = this.#canvas; this.#size = [c.clientWidth || 1, c.clientHeight || 1]; this.#scale(...this.#size); }
-  #ask() { if (!this.#raf && !this.#dead && this.#size) this.#raf = requestAnimationFrame(t => this.#frame(t)); }
+  #breath = () => (this.whole && !this.#asleep ? frame : pause)(); // between two pieces of work: a frame when somebody scrolls, else only a moment
+  #ask() { if (!this.#raf && !this.#dead && this.#size && !this.#asleep) this.#raf = requestAnimationFrame(t => this.#frame(t)); }
   #frame(t) {
     this.#raf = 0; clearTimeout(this.#timer); if (!this.#seen || document.hidden) { this.#last = 0; return; }
     if (this.#still && this.#last && t - this.#last < 25 && this.#to[0] === this.#v && this.#to[1] === this.#d) { this.#ask(); return; } // at rest the watch and its room only drift: every second frame, in full
@@ -744,11 +755,11 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   }
   #events() {
     const c = this.#canvas, on = (t, n, f) => { t.addEventListener(n, f); this.#off.push(() => t.removeEventListener(n, f)); };
-    const ro = new ResizeObserver(() => { this.#fit(); this.#shoot(this.#size); this.#ask(); }), io = new IntersectionObserver(l => { this.#seen = l.at(-1).isIntersecting; this.#last = 0; if (this.#seen) { this.#stale = true; this.#ask(); } }); ro.observe(c); io.observe(c); this.#off.push(() => { ro.disconnect(); io.disconnect(); });
+    const ro = new ResizeObserver(() => { this.#fit(); if (this.#asleep) return; this.#shoot(this.#size); this.#ask(); }), io = new IntersectionObserver(l => { this.#seen = l.at(-1).isIntersecting; this.#last = 0; if (this.#seen) { this.#stale = true; this.#ask(); } }); ro.observe(c); io.observe(c); this.#off.push(() => { ro.disconnect(); io.disconnect(); });
     on(document, 'visibilitychange', () => { this.#last = 0; this.#stale = true; this.#ask(); }); this.#set();
     for (const n of ['pointermove', 'pointerdown']) on(window, n, e => { if (e.pointerType === 'mouse' || this.space) { this.#aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; if (this.space) this.#ask(); } }); on(document.documentElement, 'pointerleave', () => { this.#aim = [0, 0]; }); for (const n of ['pointerup', 'pointercancel']) on(window, n, e => { if (this.space && e.pointerType !== 'mouse') this.#aim = [0, 0]; }); // in space the pointer, or the finger, is a lamp; without one it goes its own way
     on(window, 'deviceorientation', e => { if (this.space || e.gamma === null) return; const q = this.#level ??= [e.gamma, e.beta]; this.#aim = [e.gamma, e.beta].map((a, i) => { q[i] += (a - q[i]) * 0.01; return clamp((a - q[i]) / 18, -1, 1); }); }); // where the phone is held becomes level after a while
-    on(this.#calm, 'change', () => this.#ask()); on(c, 'webglcontextrestored', () => { this.#skies.clear(); this.#fresh = true; this.#ask(); }); // the reflections were only on the graphics card: they are painted again
+    on(this.#calm, 'change', () => this.#ask()); on(c, 'webglcontextrestored', async () => { await again().catch(() => {}); if (this.#dead) return; this.#skies.clear(); this.#fresh = true; this.#ask(); }); // the reflections were only on the graphics card: they are painted again
     on(c, 'pointerdown', e => { if (!this.#drag || e.button) return; this.#held = [e.clientX, e.clientY, ...this.#pull]; c.setPointerCapture(e.pointerId); });
     on(c, 'pointermove', e => { const h = this.#held; if (!h) return; this.#pull = [clamp(h[2] + (e.clientX - h[0]) * 0.006, -1.1, 1.1), e.pointerType === 'mouse' ? clamp(h[3] + (e.clientY - h[1]) * 0.005, -0.5, 0.7) : 0]; this.#ask(); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) on(c, n, () => { this.#held = null; this.#ask(); });
@@ -772,7 +783,9 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
     return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('No picture'))), type, quality));
   }
   // for the loading screen: draws the canvas as it will be at v, d, so that everything in that picture is on the graphics card. The next go() puts the page's own place back
-  async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#dark = dark; this.#shoot(this.#size); this.#dark = DUSK; }
+  async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#dark = dark; this.#shoot(this.#size, this.#place, this.#asleep ? TINY : 1); this.#dark = DUSK; }
+  // the loading screen is about to go: the page's own place, at once and in full
+  wake() { if (!this.#asleep) return; this.#asleep = false; if (this.whole && this.#walk.has(this.#to[0])) { [this.#v, this.#d] = this.#to; this.#jump = 0; this.#shoot(this.#size); } this.#ask(); }
   // where the whole watch stands on the page: left, top, right, bottom in parts of the canvas. The tests ask
   bounds() {
     const c = this.#cam, b = [9, 9, -9, -9], p = new THREE.Vector3(); this.#w.updateMatrixWorld(true); c.updateMatrixWorld(true);
