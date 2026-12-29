@@ -2,7 +2,7 @@
 <html lang="en-GB"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#a9c0cc">
-<title>Marlstone Rise. A glass tower of flats in Manchester</title><meta name="description" content="A concept 42-storey tower, drawn into the real Manchester city centre. See it go up, pick a floor and walk inside a flat.">
+<title>Marlstone Rise. A glass tower of flats in Manchester</title><meta name="description" content="A concept 42-storey tower, drawn into the real Manchester city centre. Pick a floor, walk inside a flat, or watch it being built.">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/big-shoulders.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css"><link rel="stylesheet" href="home.css">
@@ -10,22 +10,25 @@
 <script type="module" src="loading.js"></script>
 <script type="module" src="home.js"></script>
 </head><body>
-<script>{ // back from a flat: its last picture stands here until the tower is ready to carry on from it
+<script>{ document.documentElement.classList.add('picking', 'dusky'); // it opens on the finished tower
+  // back from a flat: its last picture stands here until the tower is ready to carry on from it
   try { const v = JSON.parse(sessionStorage.getItem('leave')); if (v && /walk\.html/.test(document.referrer + (performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ? 'walk.html' : '')) && performance.getEntriesByType('navigation')[0]?.type !== 'reload' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(v.shot)) { const i = new Image(); i.id = 'shot'; i.alt = ''; i.src = v.shot; document.body.append(i); document.documentElement.classList.add('flying'); } } catch { /* storage off */ }
 }</script>
-<div id="loading" role="progressbar" aria-label="Loading Marlstone Rise" aria-valuemin="0" aria-valuemax="100" data-most="8"><i class="rise"></i><p><span>Floor</span> <b data-to="42">0</b></p><p>Marlstone Rise</p></div>
-<a class="skip" href="#flats">Skip to the flats</a>
+<div id="loading" role="progressbar" aria-label="Loading Marlstone Rise" aria-valuemin="0" aria-valuemax="100" data-most="3"><i class="rise"></i><p><span>Floor</span> <b data-to="42">0</b></p><p>Marlstone Rise</p></div>
+<a class="skip" href="#flats">To the flats</a>
 <header class="top glass"><a class="logo" href="index.html" aria-current="page">Marlstone Rise</a><nav aria-label="Main"><a href="#flats">Flats</a><a href="#specification">Specification</a><a href="#visit">Visit</a></nav></header>
 <main>
 <div class="world">
   <div id="flats" tabindex="-1"></div>
   <div class="stage">
-    <img class="poster" src="img/hero.webp" alt="" width="2400" height="1000">
-    <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown as it is built. The left and right arrow keys turn it"></canvas>
+    <picture><source media="(max-aspect-ratio: 1/1)" srcset="img/hero-tall.webp"><img class="poster" src="img/hero.webp" alt="" fetchpriority="high"></picture>
+    <canvas id="building" role="img" aria-label="Marlstone Rise in 3D among the towers of central Manchester, shown lit for the evening. The left and right arrow keys turn it"></canvas>
     <div class="count" aria-hidden="true"><b>G</b><span>Ground</span><p class="hint glass"><svg viewBox="0 0 48 22"><ellipse cx="24" cy="11" rx="20" ry="7"/><path d="M9 20.500l-4-4.500 6-1M39 20.500l4-4.500-6-1"/><circle r="2.600"/></svg>Drag to turn&nbsp;it</p></div>
     <nav class="lift glass" aria-label="The film, chapter by chapter"><i class="car"></i><input id="floor" type="range" min="0" max="42" aria-label="Floor" disabled></nav>
-    <button type="button" class="play glass" data-now="play" aria-label="Play the film"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500 19 12 8 19.500z"/><path class="again" d="M12 5.500a6.500 6.500 0 1 1-6.200 4.500M12 1.800v7.400L7.200 5.500z"/></svg></button>
-    <section class="step glass"><h1>A glass tower in Manchester city centre</h1><p>Forty-two storeys, a short walk from Deansgate. Watch it go up, turn it round, then pick a floor and walk inside.</p><div class="go"><a class="main" href="#flats">Pick a flat</a><button class="second" data-start>See it built</button></div></section>
+    <button type="button" class="play glass" data-now="play" aria-label="Play the film"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500 19 12 8 19.500z"/></svg></button>
+    <button type="button" class="back glass">Back to the finished&nbsp;tower</button>
+    <button type="button" class="watch glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.500 19 12 8 19.500z"/></svg><span><b>Watch it being&nbsp;built</b><b hidden>Getting it&nbsp;ready</b></span></button>
+    <section class="step glass"><h1>A glass tower in Manchester city centre</h1><p><span>Forty-two storeys, a short walk from Deansgate. </span>Pick a floor<span> on the tower</span> and walk inside. <span>Drag to turn it.</span></p></section>
     <section class="step glass"><h2>First it is measured and drawn</h2><p>151.6 metres to the tip. The shorter side stops at 125.4 to carry a garden.</p></section>
     <section class="step glass"><h2>It stands on forty-eight piles</h2><p>They are bored deep, then tied together by three metres of concrete.</p></section>
     <section class="step glass"><h2>The core goes first</h2><p>Lifts and stairs, cast inside a rig that climbs one storey at a time.</p></section>
@@ -52,7 +55,7 @@
   <dl></dl>
 </section>
 <section id="visit" aria-labelledby="visit-title">
-  <img src="img/hero.webp" alt="" loading="lazy" width="2400" height="1000">
+  <img src="img/day.webp" alt="" loading="lazy" width="2400" height="1000">
   <div class="glass"><h2 id="visit-title">Come and stand in one</h2><p>The show flat is a studio on floor 3. Tell us which flat you like and when you are free.</p><address></address></div>
   <form class="glass" novalidate>
     <label>Your name<input name="name" autocomplete="name" required></label>

@@ -14,7 +14,7 @@ const HALL = { lounge: [...LOBBY.lounge, [13.4, BACK]], reception: [[13.4, BACK]
 const front = (x) => (x < 13.4 ? edge(LOBBY.lounge, x) : x < 20.6 ? DOOR : x < 26 ? 8.6 : edge(LOBBY.post, x)); // where the hall ends towards the street
 
 // a level sheet of any outline in the light map. `grid`: the point its picture is counted from
-function sheet(k, room, pts, y, mat, up, density = 1, grid = [MID, DOOR], hole) {
+export function sheet(k, room, pts, y, mat, up, density = 1, grid = [MID, DOOR], hole) {
   const x = pts.map((p) => p[0]), z = pts.map((p) => p[1]), [x0, x1, z0, z1] = [min(...x), max(...x), min(...z), max(...z)]; k.mat(mat);
   const o = up ? [x0 - grid[0], grid[1] - z1] : [x0 - grid[0], z0 - grid[1]], at = ([a, b]) => new THREE.Vector2(a - x0, up ? z1 - b : b - z0), S = new THREE.Shape(pts.map(at)); if (hole) S.holes.push(new THREE.Path(hole.map(at))); const g = new THREE.ShapeGeometry(S);
   const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) + o[0], U.getY(i) + o[1]);
@@ -24,7 +24,7 @@ const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 // the face of the core, dark, behind the ribs
 function wall(k, room, x0, x1, y0, y1) { k.room = room; k.plane(x1 - x0, y1 - y0, 'gap', new THREE.Matrix4().makeRotationY(PI).setPosition(x1, y0, BACK), [], 0.5); }
 // long pieces with an open section: prof is a line of points [a, b], the solid on its left; at(a, b, t) says where a point of it lies, t along the length. Few points, so hundreds of them are cheap
-function bars(k, mat, list, len, seg, prof) {
+export function bars(k, mat, list, len, seg, prof) {
   const pos = [], nor = [], uv = [], idx = [], A = new THREE.Vector3(), B = new THREE.Vector3(), O = new THREE.Vector3();
   for (const { at, u = 0, v = 0, L = len } of list) {
     const n = max(1, round(L / seg)); O.set(...at(0, 0, 0)); let s = u;
@@ -38,7 +38,7 @@ function bars(k, mat, list, len, seg, prof) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return k.add(g, mat);
 }
 // half-round ribs of wood along a line on the floor, the solid on its left, a narrow groove between them
-function ribbed(k, mat, pts, y0, h, pitch = 0.045) {
+export function ribbed(k, mat, pts, y0, h, pitch = 0.045) {
   const P = [], D = [0]; for (const [i, p] of pts.entries()) if (i) D.push(D[i - 1] + hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])); const L = D.at(-1), N = round(L / pitch), rows = max(2, round(h / 0.24)), r = L / N / 2, R = rng(N);
   const on = (s) => { let i = 1; while (i < D.length - 1 && D[i] < s) i++; const t = (s - D[i - 1]) / (D[i] - D[i - 1]), [a, b] = [pts[i - 1], pts[i]], l = D[i] - D[i - 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[1] - a[1]) / l, (a[0] - b[0]) / l]; };
   for (let i = 0; i < N; i++) { const at = R() * 5, up = R() * 5; for (const f of [0, 0.07, 0.11, 0.19, 0.32, 0.5, 0.68, 0.81, 0.89, 0.93, 1]) { const [x, z, nx, nz] = on(min(L, (i + f) * L / N)), d = f < 0.08 || f > 0.92 ? 0 : r * sqrt(max(0, 1 - ((f - 0.5) / 0.43) ** 2)); P.push([x + nx * d, z + nz * d, at + f * L / N, up]); } }
@@ -47,7 +47,7 @@ function ribbed(k, mat, pts, y0, h, pitch = 0.045) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return k.add(g, mat);
 }
 // a board of any outline (clockwise seen from above: x to the right, z towards you), t thick, its edge rounded, its curves smooth and its corners sharp
-function tabletop(k, mat, pts, y0, t, bev = 0.006) {
+export function tabletop(k, mat, pts, y0, t, bev = 0.006) {
   const fine = []; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], n = max(1, round(hypot(q[0] - p[0], q[1] - p[1]) / 0.2)); for (let j = 0; j < n; j++) fine.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); });
   const n = fine.length, N = fine.map((p, i) => { const q = fine[(i + 1) % n], l = hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / l, (p[0] - q[0]) / l]; }); // of the side that starts at i
   const pos = [], nor = [], uv = [], idx = [], rim = [], put = (x, y, z, a, b, c, u, v) => (pos.push(x, y, z), nor.push(a, b, c), uv.push(u, v), pos.length / 3 - 1);
@@ -71,7 +71,7 @@ function tiles(k, room, x0, y0, cols, rows, z) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); k.add(g, 'tile');
 }
 const turnBox = (g) => { const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getY(i), U.getX(i)); return g; }; // the grain of a wide board runs along it
-const plank = (k, w, h, d, mat, x, y, z, bev = 0.004, seg = 0.25) => k.add(turnBox(cbox(w, h, d, bev, seg)), mat, x, y + h / 2, z);
+export const plank = (k, w, h, d, mat, x, y, z, bev = 0.004, seg = 0.25) => k.add(turnBox(cbox(w, h, d, bev, seg)), mat, x, y + h / 2, z);
 
 // ---- curtain wall ----
 // one panel of glass between two points; the hall lies to the left of the way from a to b. Slim posts with a deep back, a rail at the head of the doors, a grille in the floor along it
@@ -183,11 +183,11 @@ function lanterns(k) {
     k.add(lathe([[0, prof[0][1] + 0.012], [prof[0][0], prof[0][1] + 0.012], ...prof, [0, prof.at(-1)[1]]], 64), 'globe', 0, y, 0); k.add(new THREE.TorusGeometry(prof[0][0], 0.004, 8, 40), 'skirt', 0, y + prof[0][1], 0, P2); k.add(cyl(prof[0][0] + 0.003, 0.008, 40), 'skirt', 0, y + prof.at(-1)[1], 0);
     k.add(cyl(0.0035, H + 0.28 - y - 0.93 * r, 8), 'skirt', 0, (H + 0.28 + y + 0.93 * r) / 2, 0); k.add(cyl(0.05, 0.022, 32), 'soffit', 0, H + 0.27, 0); k.lamp(0, y, 0, 20 * r * r, '#ffd2a0', r * 0.6); k.lamps.at(-1).bare = 1; k.lamps.at(-1).inside = r * 1.03; }, false);
 }
-const lampOn = (k, x, y, z, power = 1.1) => k.at(x, y, z, 0, () => { k.add(lathe([[0, 0], [0.066, 0], [0.07, 0.004], ...soft([[0.07, 0.012], [0.088, 0.06], [0.096, 0.125], [0.082, 0.19], [0.046, 0.24], [0.019, 0.27], [0.013, 0.31]])], 56), 'lampBase', 0, 0, 0); k.add(cyl(0.013, 0.03, 20), 'bronze', 0, 0.322, 0); k.add(cyl(0.02, 0.012, 28, 0.036), 'bronze', 0, 0.341, 0); /* the socket keeps the bulb off the foot */ k.add(cyl(0.13, 0.21, 56, 0.105, true), 'shade', 0, 0.4, 0); k.add(new THREE.SphereGeometry(0.03, 16, 12), 'glow', 0, 0.38, 0); k.lamp(0, 0.38, 0, power, '#ffc98f', 0.03); });
+export const lampOn = (k, x, y, z, power = 1.1) => k.at(x, y, z, 0, () => { k.add(lathe([[0, 0], [0.066, 0], [0.07, 0.004], ...soft([[0.07, 0.012], [0.088, 0.06], [0.096, 0.125], [0.082, 0.19], [0.046, 0.24], [0.019, 0.27], [0.013, 0.31]])], 56), 'lampBase', 0, 0, 0); k.add(cyl(0.013, 0.03, 20), 'bronze', 0, 0.322, 0); k.add(cyl(0.02, 0.012, 28, 0.036), 'bronze', 0, 0.341, 0); /* the socket keeps the bulb off the foot */ k.add(cyl(0.13, 0.21, 56, 0.105, true), 'shade', 0, 0.4, 0); k.add(new THREE.SphereGeometry(0.03, 16, 12), 'glow', 0, 0.38, 0); k.lamp(0, 0.38, 0, power, '#ffc98f', 0.03); });
 const soft = (pts, n = 26) => new THREE.SplineCurve(pts.map(V)).getPoints(n).map((p) => [p.x, p.y]); // a turned profile without corners
 // one leaf or leaflet: rows of three points along a line that sinks towards its tip, the middle a little lower than the rims
-const green = () => ({ P: [], U: [], I: [] }), UP = new THREE.Vector3(0, 1, 0);
-const planted = (k, { P, U, I }, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); k.add(g, mat); };
+export const green = () => ({ P: [], U: [], I: [] }), UP = new THREE.Vector3(0, 1, 0);
+export const planted = (k, { P, U, I }, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); k.add(g, mat); };
 function blade({ P, U, I }, o, dir, n, l, w, rows, droop, fold) {
   const side = new THREE.Vector3().crossVectors(dir, n).normalize(), q = new THREE.Vector3(), put = (t, a, b) => { q.copy(o).addScaledVector(dir, l * t).addScaledVector(UP, -droop * l * t * t).addScaledVector(side, a).addScaledVector(n, b); P.push(q.x, q.y, q.z); U.push(a, l * t); }, base = P.length / 3;
   for (const [t, f] of rows) if (f) for (const c of [-1, 0, 1]) put(t, c * f * w / 2, c ? 0 : -fold * f * w); else put(t, 0, 0);

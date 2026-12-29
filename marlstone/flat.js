@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { FLATS, HEIGHT, holesOn } from './layouts.mjs';
 import { FURNISH } from './furnish.js';
+import { dress } from './decor.js';
 
 const P2 = Math.PI / 2;
 export const TILE = { // metres covered by one repeat
   laminate_floor_02: 1.7, laminate_floor_03: 2.08, herringbone_parquet: 3.4, wood_floor: 1.7, oak_veneer_01: 1.83, white_oak_veneer: 0.9,
   rough_linen: 0.27, velour_velvet: 0.28, poly_wool_herringbone: 0.27, stretch_poplin: 0.29, terry_cloth: 0.37,
-  wood_floor_deck: 1.8, white_stucco: 1.4, clay_plaster: 2.4, linen_folds: 1.3, Tiles107: 1.2, Tiles138: 1.2, Tiles133A: 0.9, Tiles141: 1.4,
+  wood_floor_deck: 1.8, white_stucco: 1.4, clay_plaster: 2.4, linen_folds: 1.3, bed_folds: 1.3 / 2.64, Tiles107: 1.2, Tiles138: 1.2, Tiles133A: 0.9, Tiles141: 1.4,
   Tiles074: 1.2, Tiles101: 1.0, Marble012: 1.6, Marble016: 1.6, Carpet014: 0.8, Carpet016: 0.8, Carpet015: 0.8, Fabric062: 0.4, Fabric030: 0.4, Metal009: 0.5, lobby_floor: 3.6, lobby_terrazzo: 2.4, lobby_tile: 1.04,
 };
 // Paint, paper and cloth are never pure white: above a middle grey a colour is eased down and warmed, or daylight leaves it no shade to show. Pictures of wood, stone and tile carry their own colour
@@ -90,7 +91,7 @@ export function pleats(w, h, r, folds = Math.round(w / 0.085), amp = 0.035) {
 }
 
 export class Kit {
-  constructor(id, assets) {
+  constructor(id, assets, floor) {
     this.id = id; this.flat = FLATS[id.replace(/-b$/, '')]; this.second = id.endsWith('-b'); this.assets = assets; this.dry = !assets;
     this.style = FURNISH[id].style; this.mats = { ...MATS, ...this.style.mats };
     for (const [n, d] of Object.entries(this.mats)) if (n !== 'ceiling' && !d.metal && !d.emissive && !d.transparent && (!d.tex || CLOTH.test(d.tex))) this.mats[n] = { ...d, color: ease(d.color || '#ffffff') };
@@ -100,9 +101,11 @@ export class Kit {
       if (d.metal) { if (d.rough > 0.2) this.mats[n] = { ...d, nr: 'Metal009', n: 0.5, k: 1 }; } else if (d.rough >= 0.93) this.mats[n] = { ...d, tex: 'clay_plaster', n: n === 'ceiling' ? 0.25 : 0.4, rough: 1 }; // painted plaster: the marks of the trowel, a slow drift in tone
       else if (d.rough >= 0.4 && d.rough < 0.7) this.mats[n] = { ...d, nr: 'white_stucco', n: 0.12, k: 4 }; // sprayed lacquer
     }
+    this.hung = 0; this.wear(floor);
     this.models = new Set(); this.tex = new Set(); this.nr = new Set(); this.m = new THREE.Matrix4(); this.room = null;
     this.vx = new Map(); this.lm = []; this.solo = []; this.solids = []; this.lamps = []; this.mirrors = []; this.box = null; this.rnd = rng(7 + id.replace(/-b$/, '').length * 13);
   }
+  wear(floor) { const d = dress(this.id, floor); Object.assign(this.mats, d); return Object.keys(d); } // pictures and bed linen of this floor. Gives the names of what changed
   mat(n) { const d = this.mats[n]; if (!d) throw new Error('no material ' + n); if (d.tex) this.tex.add(d.tex); if (d.nr) this.nr.add(d.nr); return n; }
   // run fn in a local frame. Anything it builds becomes one obstacle unless solid is false.
   at(x, y, z, ry, fn, solid = true) {
@@ -150,7 +153,8 @@ export class Kit {
       const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) if (q.geometry.attributes[n]) g.setAttribute(n, q.geometry.attributes[n]);
       g.setIndex(q.geometry.index); const M = W.clone().multiply(q.matrixWorld);
       this.box?.union(q.geometry.boundingBox.clone().applyMatrix4(M));
-      const swap = o.mats?.[q.material.name] ?? o.mats?.['*']; if (swap) this.mat(swap);
+      const swap = o.mats?.[q.material.name] ?? o.mats?.['*'], uv = o.cut?.[q.material.name]; if (swap) this.mat(swap);
+      if (uv) { const a = q.geometry.attributes.uv, b = new Float32Array(2 * a.count); for (let i = 0; i < a.count; i++) b.set(uv(a.getX(i), a.getY(i)), 2 * i); g.setAttribute('uv', new THREE.BufferAttribute(b, 2)); } // its place on a cloth that dresses several parts
       this.solo.push({ g, M, room: this.room, mat: swap || null, src: q.material, tint: o.tint });
     }
   }

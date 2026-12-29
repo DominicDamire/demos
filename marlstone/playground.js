@@ -136,7 +136,7 @@ function LEAF() {
 }
 
 // ---------------------------------------------------------------- what stands there. s: solid, w: wires, f: leaves
-const C = { frame: '#3f6d66', clay: '#8a5a4b', sea: '#4b726a', ochre: '#9d845a', buff: '#b19d80', rope: '#80503f', steel: '#c2c4c4', dark: '#3a3f3d', kerb: '#bcb4a5', wood: '#978465' };
+const C = { frame: '#3f6d66', clay: '#8a5a4b', sea: '#4b726a', ochre: '#9d845a', buff: '#b19d80', rope: '#80503f', hemp: '#d2c3a0', /* the climbing net: it stands against brick, trees and sky */ steel: '#c2c4c4', dark: '#3a3f3d', kerb: '#bcb4a5', wood: '#978465' };
 const pole = (s, path, r = 0.05, colour = C.frame) => s.look(colour, PLAIN, 0.45).tube(path, r, r > 0.04 ? 14 : 10, 'cut');
 const foot = (s, x, z, r, y = 0) => s.look('#2e3231', PLAIN, 0.7).tube([[x, y - 0.08, z], [x, y + 0.036, z]], r + 0.016, 18, 'cut');                     // the dark sleeve a post stands in
 const bolt = (s, x, y, z) => s.look('#7d807f', STEEL, 0.4, 0.9).tube([[x, y, z], [x, y + 0.012, z]], 0.012, 6, 'cut');
@@ -184,8 +184,8 @@ function hills(s) { // the ground itself where it swells. The colour comes from 
 function net(s, w) { // a mast, four corner ropes and rings of rope between them, each hanging a little
   const top = 2.46; pole(s, [[0, -0.05, 0], [0, 1, 0], [0, top, 0]], 0.07); s.look('#2e3231', PLAIN, 0.7).tube([[0, -0.05, 0], [0, 0.036, 0]], 0.09, 20, 'cut'); s.look('#6a6c6a', STEEL, 0.4, 0.9).tube([[0, top - 0.09, 0], [0, top - 0.02, 0]], 0.1, 16).tube([[0, top + 0.0, 0], [0, top + 0.05, 0]], 0.03, 10);
   const R = 1.5, foot = i => { const a = i / 8 * PI * 2; const q = i % 2 ? 0.8 : 1; return [cos(a) * R * q, 0.04, sin(a) * R * q]; }, on = (i, t) => { const a = foot(i % 8), b = [cos(i / 8 * PI * 2) * 0.09, top - 0.06, sin(i / 8 * PI * 2) * 0.09], p = lerp(a, b, t); p[1] -= 0.06 * sin(PI * t); return p; };
-  for (let i = 0; i < 8; i++) { w.run(Array.from({ length: 13 }, (_, j) => on(i, j / 12)), i % 2 ? 0.008 : 0.011, C.rope); if (i % 2 === 0) { const f = foot(i); s.look('#55574f', STEEL, 0.5, 0.8).tube([[f[0], -0.02, f[2]], [f[0], 0.05, f[2]]], 0.03, 8); } else { const f = foot(i); s.look('#55574f', STEEL, 0.5, 0.8).tube([[f[0], -0.02, f[2]], [f[0], 0.05, f[2]]], 0.022, 8); } }
-  for (let k = 1; k < 7; k++) { const t = k * 0.142; for (let i = 0; i < 8; i++) { w.run(sag(on(i, t), on(i + 1, t), 0.05 * (1 - t), 6), 0.008, C.rope); const p = on(i, t); s.look(C.frame, PLAIN, 0.5).tube([[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.02, p[2]]], 0.02, 6); } }
+  for (let i = 0; i < 8; i++) { w.run(Array.from({ length: 13 }, (_, j) => on(i, j / 12)), i % 2 ? 0.008 : 0.011, C.hemp); if (i % 2 === 0) { const f = foot(i); s.look('#55574f', STEEL, 0.5, 0.8).tube([[f[0], -0.02, f[2]], [f[0], 0.05, f[2]]], 0.03, 8); } else { const f = foot(i); s.look('#55574f', STEEL, 0.5, 0.8).tube([[f[0], -0.02, f[2]], [f[0], 0.05, f[2]]], 0.022, 8); } }
+  for (let k = 1; k < 7; k++) { const t = k * 0.142; for (let i = 0; i < 8; i++) { w.run(sag(on(i, t), on(i + 1, t), 0.05 * (1 - t), 6), 0.008, C.hemp); const p = on(i, t); s.look(C.frame, PLAIN, 0.5).tube([[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.02, p[2]]], 0.02, 6); } }
 }
 function sandpit(s) { // stones set in an oval, and a heap of sand in the middle
   const [, , a, b] = PLAY.sand, at = (t, q) => [cos(t) * (a - q), sin(t) * (b - q)], N = 18, w = 0.3;

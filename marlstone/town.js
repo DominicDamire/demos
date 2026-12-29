@@ -7,7 +7,8 @@ export const A = { x0: -17, x1: -1, z0: -14, z1: 8, top: 42, belt: 27, k: 0 }, B
 export const RAD = 5;
 // the window that belongs to each flat: a bay of three panels between two fins, on the side the flat faces. x, z: the middle of the glass. side: the bearing it faces, from the tower's own south.
 // panels: its numbers in ring(). No flat is on a garden floor of its own blade, or above it (layouts.mjs)
-export const bayOf = id => {
+export const bayOf = (id, n) => { // n: the floor, which only the gardens ask for
+  if (id === 'garden') return n < 20 ? { b: B, x: 9, z: B.z1 + 0.3, side: 0, panels: [1, 0] } : { b: A, x: -9, z: A.z0 - 0.3, side: PI, panels: [1, 0] }; // the free end of the shorter block, and of the taller one on the other side. Open to the edge: no wall in front, no panel of its own
   if (id === 'lobby') return { b: B, x: 0, z: 14.3, side: 0, panels: [1, 0] }; // the middle of the doors, and no panel is its own; the 30 cm are the wall in front of a flat, which the lobby has not
   if (id === 'playground') return { b: A, x: -6, z: -30, side: PI, panels: [1, 0] }; // PLAY in playground.js, looked at from the north. No panel is its own
   const south = b => ({ b, x: b.x0 + RAD + 2.25, z: b.z1, side: 0, panels: [0, 2] });

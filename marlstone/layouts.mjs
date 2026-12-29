@@ -140,10 +140,27 @@ Object.defineProperty(FLATS, 'lobby', { value: {
 // The playground is a place like the lobby, but under the open sky and made by code (playground.js): no walls, no windows, no pictures of its own. box: what has to be seen of it from above, its middle is 0, 0 and z is south. yard.js walks in it
 Object.defineProperty(FLATS, 'playground', { value: { name: 'Playground', short: 'Playground', size: 471, w: 30, d: 20, high: 2.6, open: true, box: { x0: -15.6, x1: 15.6, z0: -10.6, z1: 10.6 }, floors: [0], rooms: [], openings: [] } });
 
+// A sky garden is the free end of a block, round the corners and open to the air, two storeys high. There are two and they are the same room: the north end of the taller block (27) is the south end of the shorter one (14) turned half round.
+// Metres: x along the edge, 0 at the left corner as you look out, z from the edge into the building. skyEdge: a line d metres inside that edge, from the back wall round to the back wall
+export const SKYROOM = { w: 16, d: 10, r: 5, bed: 0.8, rail: 0.86, high: 6.2, mid: 2.93, ledge: 1.8, columns: [[5, 1.5], [11, 1.5], [2.53, 2.53], [13.47, 2.53], [1.5, 5], [14.5, 5]] }; // bed: how wide the planted trough at the edge is, mid: the underside of the planted ledge over it. All as tower.js draws it
+export const skyEdge = (d, n = 8) => { const { w, r, d: back } = SKYROOM, q = r - d, arc = (x, a) => Array.from({ length: n + 1 }, (_, i) => { const t = a + i / n * Math.PI / 2; return [x + q * Math.cos(t), r + q * Math.sin(t)]; }); return [[d, back], ...arc(r, Math.PI), ...arc(w - r, -Math.PI / 2), [w - d, back]]; };
+{ const { w, d, rail: e, high, columns } = SKYROOM, a = 5.2, b = 10.8, x = w - e;
+  Object.defineProperty(FLATS, 'garden', { value: {
+    name: 'Sky garden', short: 'Garden', size: 123 /* inside the rail: data.mjs checks it */, w, d, high, floors: GARDENS.filter((n) => !GARDENS.includes(n - 1)), columns: columns.map(([x, z]) => [x < a ? 'benches' : x > b ? 'trees' : 'table', x, z]), line: skyEdge(0),
+    rooms: [
+      room('table', 'Long table', a, e, b, d, { view: [8, 8.7, 8, 0, -0.07] }),
+      room('benches', 'Benches', e, e, a, d, { view: [4.7, 8.6, 1.6, 2.2, -0.05] }),
+      room('trees', 'Trees', b, e, x, d, { view: [11.2, 8.7, 14.2, 2.4, -0.02] }),
+    ],
+    openings: [run('z', [0, e], w / 2, 10), run('x', [0, e], 7.2, 5), run('x', [x, w], 7.2, 5), open('x', [a, a], 5.6, 8.6, high), open('x', [b, b], 5.6, 8.6, high)],
+    start: [8, 8.7, 0],
+  } }); }
+
 export const FLOORS = Object.values(FLATS).flatMap((f) => f.floors); // every floor with flats, from the bottom
-export const flatOn = (n) => Object.keys(FLATS).find((id) => FLATS[id].floors.includes(n)); // undefined for the lobby and the gardens
+export const flatOn = (n) => Object.keys(FLATS).find((id) => FLATS[id].floors.includes(n)); // undefined for what everybody shares
 // Neighbours are furnished differently: on odd floors these flats have a second arrangement with colours, light and pictures of its own, <id>-b in furnish.js and in every file name
 export const setOf = (id, n) => (['studio', 'one-bed'].includes(id) && n % 2 ? id + '-b' : id);
+export const pageOf = (id, n) => setOf(id, n) + (id === 'garden' && n !== FLATS.garden.floors[0] ? '-' + n : ''); // what walk.html has to be loaded anew for: the two gardens are one set, but they look out of opposite ends of the tower, and the shadows of the town are worked out once
 export const frontOf = (f) => f.openings.find((o) => o.glaze && o.axis === 'z' && (f.high || o.at[0] < 0.01) && o.c > f.rooms[0].x0 && o.c < f.rooms[0].x1); // the glass you come in through: the main room's, or the doors of the lobby
 export const nearest = (n, on = FLOORS) => on.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 

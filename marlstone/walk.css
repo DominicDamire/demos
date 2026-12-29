@@ -27,6 +27,7 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 .plan rect { fill: transparent; stroke: var(--ink); stroke-width: .07; }
 .plan g { cursor: pointer; } .plan g:hover rect { fill: #fff; } .plan g.on rect { fill: var(--accent); }
 .plan g.out rect { stroke-dasharray: .22 .16; }
+.plan .edge { fill: none; stroke: var(--ink); stroke-width: .07; pointer-events: none; }
 .plan .gap { stroke: #ecf3f5; stroke-width: .2; } .plan .pane { stroke: #5f8ea5; stroke-width: .16; }
 .plan .me { fill: var(--ink); pointer-events: none; } .plan .cone { fill: var(--ink); opacity: .3; pointer-events: none; }
 .hint { position: absolute; left: calc(var(--m) * 2 + var(--rail)); bottom: var(--m); margin: 0; padding: .7rem 1.1rem; transition: opacity .4s; }
@@ -47,6 +48,7 @@ main { position: fixed; inset: 0; } button { font: inherit; color: inherit; }
 #still { transition: opacity .45s linear, scale .7s cubic-bezier(.3, 0, .3, 1); } .peek #still { opacity: 0; } .peek #still.shot { scale: 1.5; } /* flown in: the last frame goes on through the glass and dissolves into the room */
 #still { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 2.1; min-width: 100%; max-width: none; object-fit: cover; transform: translateX(-50%); }
 #still[src*="-tall"] { aspect-ratio: .75; } #still.shot { aspect-ratio: auto; width: 100%; }
+.elsewhere :is(#still:not(.shot), #peek) { filter: blur(18px); } .elsewhere #still:not(.shot) { transform: translateX(-50%) scale(1.2); } .elsewhere #peek { transform: scale(1.2); } /* pictures from another floor, with other linen. Grown so that the soft edge of the blur is off the window */
 #still + div { width: min(300px, calc(100vw - 48px)); position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 14px 18px; border-radius: 14px; background: rgb(255 255 255 / .82); }
 #still + div .lt { margin: 0 0 .7rem; font-size: 1.5rem; }
 .lt { margin: 0 0 1.2rem; font: 700 clamp(2.4rem, 7vw, 5rem)/.95 var(--font-head); text-wrap: balance; }
