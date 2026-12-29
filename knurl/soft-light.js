@@ -12,12 +12,14 @@ const { min, max, sin, cos, asin, sqrt, ceil, floor, PI } = Math;
 
 // A picture of all directions, w x h linear rgba, rows from the bottom up, as K directions and their light, the strongest first. The light adds up to all of it.
 // Half of the pull is the light, half is even: a mirror has to know what is hidden in the dark places too
-export function gather(px, w, h, K) {
-  const P = []; let sum = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = ((y + 0.5) / h - 0.5) * PI, a = ((x + 0.5) / w - 0.5) * 2 * PI, s = cos(e) * PI / h * 2 * PI / w, o = (y * w + x) * 4, c = [px[o] * s, px[o + 1] * s, px[o + 2] * s], l = c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07; sum += l; P.push({ d: [cos(e) * cos(a), sin(e), cos(e) * sin(a)], c, l, s }); }
-  let C = Array.from({ length: K }, (_, i) => { const y = 1 - (2 * i + 1) / K, r = sqrt(1 - y * y); return { d: [r * cos(i * 2.39996), y, r * sin(i * 2.39996)] }; });
+export function gather(px, w, h, K) { // flat lists and no small arrays: the same sums in the same order, so the same bits, in a fraction of the time
+  const n = w * h, X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), R = new Float64Array(n), G = new Float64Array(n), B = new Float64Array(n), L = new Float64Array(n), A = new Float64Array(n); let sum = 0;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const e = ((y + 0.5) / h - 0.5) * PI, a = ((x + 0.5) / w - 0.5) * 2 * PI, s = cos(e) * PI / h * 2 * PI / w, o = i * 4; R[i] = px[o] * s; G[i] = px[o + 1] * s; B[i] = px[o + 2] * s; sum += L[i] = R[i] * 0.21 + G[i] * 0.72 + B[i] * 0.07; X[i] = cos(e) * cos(a); Y[i] = sin(e); Z[i] = cos(e) * sin(a); A[i] = s; }
+  let C = Array.from({ length: K }, (_, i) => { const y = 1 - (2 * i + 1) / K, r = sqrt(1 - y * y); return { d: [r * cos(i * 2.39996), y, r * sin(i * 2.39996)] }; }); const D = new Float64Array(K * 3), S = new Float64Array(K * 6);
   for (let round = 0; round < 15; round++) {
-    const N = C.map(() => ({ d: [0, 0, 0], c: [0, 0, 0] })); for (const p of P) { let b = 0, m = -2; C.forEach(({ d }, i) => { const v = d[0] * p.d[0] + d[1] * p.d[1] + d[2] * p.d[2]; if (v > m) { m = v; b = i; } }); const k = p.l + p.s * sum / 4 / PI; for (let j = 0; j < 3; j++) { N[b].d[j] += p.d[j] * k; N[b].c[j] += p.c[j]; } }
-    C = N.map((n, i) => { const l = Math.hypot(...n.d); return { d: l ? n.d.map(v => v / l) : C[i].d, c: n.c }; });
+    C.forEach(({ d }, i) => D.set(d, i * 3)); S.fill(0);
+    for (let p = 0; p < n; p++) { const x = X[p], y = Y[p], z = Z[p]; let b = 0, m = -2; for (let i = 0; i < K; i++) { const v = D[i * 3] * x + D[i * 3 + 1] * y + D[i * 3 + 2] * z; if (v > m) { m = v; b = i; } } const k = L[p] + A[p] * sum / 4 / PI; b *= 6; S[b] += x * k; S[b + 1] += y * k; S[b + 2] += z * k; S[b + 3] += R[p]; S[b + 4] += G[p]; S[b + 5] += B[p]; }
+    C = C.map((was, i) => { const d = [S[i * 6], S[i * 6 + 1], S[i * 6 + 2]], l = Math.hypot(...d); return { d: l ? d.map(v => v / l) : was.d, c: [S[i * 6 + 3], S[i * 6 + 4], S[i * 6 + 5]] }; });
   }
   return C.map(({ d, c }) => ({ d, c, l: c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07 })).sort((a, b) => b.l - a.l);
 }
@@ -62,6 +64,8 @@ vec2 softLight(vec3 p, vec3 g, vec3 n, vec3 r, float tight){
     const r = this.#r, s = this.#scene, c = this.#cam, { x, y, z, w: R } = this.uniforms.uSoftAt.value, d = this.#want[i], X = this.#X, Y = this.#Y, D = this.uniforms.uSoftD.value[i], S = this.#S, v = [i % this.#cols * S, floor(i / this.#cols) * S, S, S]; D.set(d.x, d.y, d.z, D.w); X.set(1, 0, 0).addScaledVector(d, -d.x); if (X.lengthSq() < 0.05) X.set(0, 1, 0).addScaledVector(d, -d.y); X.normalize(); Y.crossVectors(d, X); this.uniforms.uSoftX.value[i].copy(X);
     c.matrixWorld.makeBasis(X, Y, d).setPosition(x, y, z).premultiply(this.#root.matrixWorld); c.matrixWorldInverse.copy(c.matrixWorld).invert(); Object.assign(c, { left: -R, right: R, bottom: -R, top: R, near: -1.5 * R, far: 1.5 * R }); c.updateProjectionMatrix(); this.#sheet.viewport.set(...v); this.#sheet.scissor.set(...v); r.setRenderTarget(this.#sheet); r.render(s, c);
   }
+  // Starts the program of the shadow pictures, so that the first of them need not wait for it
+  warm() { const r = this.#r, keep = r.getRenderTarget(); r.setRenderTarget(this.#sheet); r.compile(this.#root, this.#cam, this.#scene); r.setRenderTarget(keep); }
   // Looks for what has moved and draws those shadow pictures again, a few a frame, the strongest lamp in every one. all: every one now, for a still. Says how many it drew
   update(all = false) {
     if (!this.#light) return 0; const root = this.#root, was = this.#was, M = this.#M, into = this.uniforms.uSoftIn.value; root.updateWorldMatrix(true, true); into.copy(root.matrixWorld).invert();

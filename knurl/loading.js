@@ -1,7 +1,7 @@
 // The loading screen: #loading in index.html, its look is in home.css. It stays until everything the scroll will show has been made and drawn once,
 // so that nothing is left to make in the middle of a scroll. It has a script tag of its own, so it moves while home.js and three.js are still on their way. After data-most seconds the page opens as it is, and the rest is made while it is read.
 const box = document.querySelector('#loading'), num = box?.querySelector('[data-to]'), MOST = (box?.dataset.most ?? 0) * 1000, KEYS = [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
-const sleep = ms => new Promise(ok => setTimeout(ok, ms)), frame = () => Promise.race([new Promise(requestAnimationFrame), sleep(120)]); // a hidden tab has no frames
+const sleep = ms => new Promise(ok => setTimeout(ok, ms)), pause = () => new Promise(ok => { const c = new MessageChannel; c.port1.onmessage = ok; c.port2.postMessage(0); }); // the browser gets its turn, and nobody waits for a frame
 let over = !box || getComputedStyle(box).display === 'none' || performance.now() > MOST, goal = 0.3, shown = 0, last = 0;
 const under = over ? [] : [...document.body.children].filter(e => e !== box && !e.inert), late = over ? Promise.resolve() : sleep(MOST - performance.now());
 
@@ -20,7 +20,7 @@ export const loading = {
   to(part) { goal = Math.max(goal, part); }, // the work that starts now ends here, 0 to 1
   until(work) { return Promise.race([Promise.resolve(work).catch(e => console.warn('Loading:', e)), late]); }, // the work, or the end of the time
   async each(places, draw) { // one picture for each place in the scroll
-    const from = goal; for (const [i, p] of places.entries()) { if (over) return; goal = from + (0.98 - from) * (i + 1) / places.length; try { await draw(p); } catch (e) { console.warn('Loading:', e); return; } await frame(); }
+    const from = goal; for (const [i, p] of places.entries()) { if (over) return; goal = from + (0.98 - from) * (i + 1) / places.length; try { await draw(p); } catch (e) { console.warn('Loading:', e); return; } await pause(); }
   },
   async done(canvas) { // canvas: the graphics card finishes what it was given before the page opens
     if (over) return; const gl = canvas?.getContext('webgl2');
