@@ -21,9 +21,11 @@ export const STOPS = LONG.length - 1, SCROLL = FROM.at(-1), partOf = stop => FRO
 export const stopAt = part => { const y = Math.min(1, Math.max(0, part)) * SCROLL; let i = 0; while (i < STOPS - 1 && y >= FROM[i + 1]) i++; return i + (y - FROM[i]) / LONG[i + 1]; };
 export const chapter = stop => stop <= WORLD ? stop : Math.max(WORLD, stop - SIX + 1), stopOf = ch => ch <= WORLD ? ch : ch + SIX - 1, inWorld = stop => stop >= WORLD && stop < WORLD + SIX, flavourAt = stop => Math.min(SIX - 1, Math.max(0, stop - WORLD));
 
-export const TABLE = ['Energy', 'Sugars', 'Salt', 'Caffeine']; // nobody has measured this drink, so the label says [placeholder] beside each
-// The four things the back of the can points at, top of the label first: [place on the label, headline, amount, line].
-export const facts = f => [['fruit', f.facts[0][0], '[placeholder] % juice', f.facts[0][2]], ['kick', f.facts[1][0], 'Amount [placeholder]', f.facts[1][2]], ['sugars', 'Sugar', '[placeholder] g in 100 ml', 'Real sugar. We put it where you can find it.'], ['caffeine', 'Caffeine', '[placeholder] mg in 100 ml', 'The reason you are here. Not for children.']];
+// Nobody has measured this drink, so neither the label nor the page gives a figure. What is true is what is in it, and where it stands: a list of ingredients runs from the most to the least.
+export const table = f => [['Energy', 'Plenty'], ['Sugars', 'Real'], ['Salt', f.list.includes('sea salt') ? 'From the sea' : 'None added'], ['Caffeine', 'High']];
+const rank = (f, what) => { const all = f.list.slice(0, -1).split(', '), n = all.indexOf(what.replace(',', '')) + 1; return `${n}${['', 'st', 'nd', 'rd'][n] ?? 'th'} of ${all.length} on the list`; };
+// The four things the back of the can points at, top of the label first: [place on the label, headline, its place among the ingredients, line].
+export const facts = f => [['fruit', f.facts[0][0], rank(f, f.facts[0][1]), f.facts[0][2]], ['kick', f.facts[1][0], rank(f, f.facts[1][1]), f.facts[1][2]], ['sugars', 'Sugar', rank(f, 'sugar'), 'Real sugar. We put it where you can find it.'], ['caffeine', 'Caffeine', rank(f, 'caffeine'), 'The reason you are here. Not for children.']];
 
 // The crate: twelve places, each the number of a flavour or null. Two are left for you.
 export const CANS = 12;
@@ -42,3 +44,24 @@ const LETTERS = ['M0 0H36V96L62 0H100L67 120L100 240H62L36 144V240H0Z', 'M0 0H34
 export const WORD = { letters: LETTERS, step: 113, wide: 552, high: 240 };
 // The mark: one tooth of the grip seen from above, a pyramid with four faces, one of them lit.
 export const TOOTH = ['M0 -70L0 0L-50 0Z', 'M0 -70L50 0L0 0Z', 'M50 0L0 70L0 0Z', 'M0 70L-50 0L0 0Z'];
+
+// Cans that stand side by side, each a weight on springs. The one under the finger rises and leans to it, the ones beside it are shoved, give way and rock back. Lengths in can widths (half a can is 1), `at`: where each can stands.
+const FEEL = [[120, 9.5], [150, 9], [90, 9], [150, 9], [150, 11]]; // stiffness and damping of: lift, tilt to us, turn, lean, step aside
+export class Sway {
+  cans = []; at = []; on = -1; aim = [0, 0]; held = false; busy = false;
+  constructor(n) { this.cans = Array.from({ length: n }, () => ({ s: [0, 0, 0, 0, 0], v: [0, 0, 0, 0, 0] })); }
+  touch(i, aim = [0, 0], held = false) { // i: the can, -1 for none. aim: where on it, -1 to 1 across and up
+    if (i >= 0 && (i !== this.on || (held && !this.held))) { const k = held ? 1 : 0.55; this.cans[i].v[0] += 6 * k; this.knock(i, k); }
+    this.on = i; this.aim = aim; this.held = held; this.busy = true;
+  }
+  #from(i, j) { const a = this.at[i], b = this.at[j]; if (!a || !b || i === j) return null; const x = b[0] - a[0], z = b[2] - a[2], d = Math.hypot(x, (b[1] - a[1]) * 0.6, z); return d > 4.8 || Math.hypot(x, z) < 0.5 ? null : [x / d, z / d, Math.min(1, (2.2 / d) ** 2)]; }
+  knock(i, k) { this.cans.forEach((c, j) => { const f = this.#from(i, j); if (!f) return; c.v[1] += f[1] * f[2] * k * 0.7; c.v[3] -= f[0] * f[2] * k * 0.95; c.v[4] += f[0] * f[2] * k * 0.6; }); }
+  step(time, calm) {
+    const { on, aim, held } = this; let busy = false;
+    const want = this.cans.map((c, j) => { if (j === on) return [held ? 1.05 : 0.5, aim[1] * 0.06, aim[0] * 0.34, -aim[0] * 0.07, 0]; const f = on < 0 ? null : this.#from(on, j); return f ? [0, f[1] * f[2] * 0.03, 0, -f[0] * f[2] * 0.03, f[0] * f[2] * 0.06] : [0, 0, 0, 0, 0]; });
+    if (calm) this.cans.forEach((c, j) => { c.v.fill(0); c.s = c.s.map((s, n) => { const to = n ? 0 : want[j][0] * 0.4, d = (to - s) * (1 - Math.exp(-time * 30)); if (Math.abs(to - s) < 0.002) return to; busy = true; return s + d; }); });
+    else for (let left = Math.min(time, 0.1); left > 1e-6; left -= 1 / 120) { const dt = Math.min(left, 1 / 120); busy = false; this.cans.forEach((c, j) => { for (let n = 0; n < 5; n++) { const far = want[j][n] - c.s[n]; c.v[n] += (far * FEEL[n][0] - c.v[n] * FEEL[n][1]) * dt; c.s[n] += c.v[n] * dt; if (Math.abs(far) + Math.abs(c.v[n]) > 0.002) busy = true; }
+      if (c.s[0] < 0) { const hit = -c.v[0]; c.s[0] = 0; c.v[0] = hit * 0.3; if (hit > 2.5) { this.knock(j, hit * 0.09); c.v[3] += (j % 2 ? 1 : -1) * hit * 0.05; } } }); } // set down again: it bounces a little, and the others feel it
+    return this.busy = busy;
+  }
+}

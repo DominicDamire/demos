@@ -12,9 +12,9 @@ const big = $('.fit'), name = big.firstElementChild, under = $('.two b');
 function fit() { // the name fills its column, whatever the flavour is called
   big.style.fontSize = '100px'; big.style.fontSize = `${Math.min(big.parentElement.clientWidth / name.offsetWidth * 100, H * (W < H * 0.85 ? 0.13 : 0.27)).toFixed(1)}px`;
 }
-let clear = [], crack; function widths() { // where the words of each flavour end, in the scene's own measure: no fruit floats behind them
+let clear = [], crack; function widths() { // where the words of each flavour end, and their top and bottom, in the scene's own measure: no fruit floats behind them
   const said = [name.textContent, under.textContent], tall = W < H * 0.85, end = e => { const r = document.createRange(); r.selectNodeContents(e); return (r.getBoundingClientRect().right - stage.getBoundingClientRect().left - W / 2) / H * 10; };
-  crack = tall ? undefined : Math.max(...$$('.s8 h2 b').map(end)); clear = tall ? [] : FLAVOURS.map(f => { name.textContent = f.name; under.textContent = f.taste; fit(); return Math.max(end(name), end(under)); }); [name.textContent, under.textContent] = said;
+  crack = tall ? undefined : Math.max(...$$('.s8 h2 b').map(end)); clear = tall ? [] : FLAVOURS.map(f => { name.textContent = f.name; under.textContent = f.taste; fit(); return [name, under].map(e => { const { top, bottom } = box(e); return [end(e), (H / 2 - top) / H * 10, (H / 2 - bottom) / H * 10]; }); }); [name.textContent, under.textContent] = said;
 }
 function room() { // the words are laid out by the page. The cans take the height they leave
   if (!scene) return; const tall = W < H * 0.85, y = px => (H / 2 - px) / H * 10, head = box($('header')).bottom, tab = box($('.tabs ul')).top, low = q => Math.min(...$$(q).map(e => box(e).top));
@@ -60,21 +60,27 @@ const choose = i => { way = Math.sign(i - now) || 1; if (!scene) return words(i)
 const step = d => choose(((scene ? flavourAt(stop) : now) + d + N) % N); // from the flavour on its way down, not the one it is about to knock out: two quick presses are two steps
 tabs.forEach((b, i) => { b.style.setProperty('--f', FLAVOURS[i].a); b.addEventListener('click', () => choose(i)); });
 $('.prev').addEventListener('click', () => step(-1)); $('.next').addEventListener('click', () => step(1));
-const picking = () => scene && p > RING - 0.4 && p < WORLD + 0.4, ring = () => p < RING + 0.5, end = () => scene && p > LAST - 0.1;
-addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && picking() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); step(d); } });
+const picking = () => scene && p > RING - 0.4 && p < WORLD + 0.4, ring = () => p < RING + 0.5, end = () => scene && p > LAST - 0.1, row = () => scene && Math.abs(p - ROW) < 0.3;
+addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && picking() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); step(d); }
+  // the line-up and the crate: the arrows walk from can to can, Enter or the space bar presses the one that is up
+  if ((!row() && !end()) || e.metaKey || e.ctrlKey || e.altKey) return; const many = end() ? CANS : 10, has = i => !end() || crate[i] !== null; if (d) { e.preventDefault(); for (let k = 0; k < many; k++) { key = key < 0 ? (d > 0 ? 0 : many - 1) : (key + d + many) % many; if (has(key)) { scene.feel(key); return; } } }
+  if (key >= 0 && has(key) && (e.key === 'Enter' || e.key === ' ') && (e.target === document.body || e.target === stage || e.target.tagName === 'CANVAS')) { e.preventDefault(); if (!e.repeat) end() ? take(key) : scene.feel(key, undefined, true); } });
+addEventListener('keyup', e => { if (key >= 0 && row() && (e.key === 'Enter' || e.key === ' ')) scene.feel(key); });
+let key = -1;
 // drag the cans, or push them sideways on a trackpad: they follow, and settle on the nearest
 const pitch = () => W * (W < H * 0.85 ? 0.5 : 0.24), spot = e => [e.clientX / W * 2 - 1, 1 - e.clientY / H * 2]; let held = null, grip = null, speed = 0, moved = 0, rest = 0, first = null;
 const push = d => { first ??= [ring(), now]; if (first[0]) scene.drag(d); else { scene.tug = clamp(scene.tug + d, -0.6, 0.6); scene.ask(); } }; // among the cans the whole ring turns. A can that stands in its world only leans, and gives way to the next
 function letGo(flick = 0, keep = true) { if (!first) return; const [turned, from] = first, d = scene.tug + flick; first = null; scene.tug = 0; const i = turned ? scene.drop(flick) : Math.abs(d) > 0.2 ? clamp(from - Math.sign(d), 0, N - 1) : from; if (i === from) scene.ask(); else if (keep) choose(i); else scene.pick(from); }
-stage.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button, a, .shelf')) return; if (end()) grip = [e.clientX, 0]; else if (picking()) { held = [e.clientX, e.timeStamp]; speed = moved = 0; clearTimeout(rest); } else return; stage.setPointerCapture(e.pointerId); stage.classList.add('held'); });
+stage.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button, a, .shelf')) return; key = -1; if (end() || row()) { grip = [e.clientX, e.clientX, e.clientY, false]; scene.over(...spot(e), true); } else if (picking()) { held = [e.clientX, e.timeStamp]; speed = moved = 0; clearTimeout(rest); } else return; stage.setPointerCapture(e.pointerId); stage.classList.add('held'); });
 stage.addEventListener('pointermove', e => {
-  if (grip) { const d = e.clientX - grip[0]; grip = [e.clientX, grip[1] + Math.abs(d)]; if (grip[1] > 6) scene.spin(d / Math.min(W, 900) * 2.6); }
+  if (grip) { const d = e.clientX - grip[0]; grip[0] = e.clientX; if (!grip[3] && Math.hypot(e.clientX - grip[1], e.clientY - grip[2]) > (e.pointerType === 'mouse' ? 8 : 14)) grip[3] = true; if (grip[3] && end()) scene.spin(d / Math.min(W, 900) * 2.6); scene.over(...spot(e), true); } // the can under the finger is up, and the finger can walk on to the next. A hand that only trembles has not dragged
   else if (held) { const d = e.clientX - held[0], t = Math.max(1, e.timeStamp - held[1]); if (d) { speed = speed * 0.5 + d / t * 0.5; held = [e.clientX, e.timeStamp]; moved += Math.abs(d); way = -Math.sign(d); push(d / pitch()); } }
-  else if (e.pointerType === 'mouse' && scene) { scene.look(...spot(e)); const on = !e.target.closest('button, a, .shelf'); stage.classList.toggle('tap', on && end() && scene.over(...spot(e)) >= 0); stage.classList.toggle('grab', on && (end() || picking())); }
+  else if (e.pointerType === 'mouse' && scene) { scene.look(...spot(e)); const on = !e.target.closest('button, a, .shelf'); key = -1; stage.classList.toggle('tap', on && (end() || row()) && scene.over(...spot(e)) >= 0); if (!on) scene.over(null); stage.classList.toggle('grab', on && (end() || picking())); }
 });
+stage.addEventListener('pointerleave', () => { if (!grip) scene?.over(null); });
 for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, e => {
   if (!grip && !held) return; stage.classList.remove('held'); const up = n === 'pointerup';
-  if (grip) { const tap = up && grip[1] <= 6; grip = null; if (tap) { const i = scene.over(...spot(e)); if (i >= 0) take(i); if (e.pointerType !== 'mouse') scene.over(null); } return; }
+  if (grip) { const tap = up && !grip[3] && end(); grip = null; const i = scene.over(...(up ? spot(e) : [null])); if (tap && i >= 0) take(i); if (e.pointerType !== 'mouse') scene.over(null); return; }
   const flick = up && e.timeStamp - held[1] < 90 ? speed * 130 / pitch() : 0, tap = up && moved < 6; held = null; if (tap && ring()) { if (first) scene.drop(); first = null; choose((now + scene.onto(...spot(e)) + N) % N); } else letGo(flick, up);
 });
 stage.addEventListener('wheel', e => { if (!picking() || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); way = Math.sign(e.deltaX); push(clamp(-e.deltaX / pitch(), -0.6, 0.6)); clearTimeout(rest); rest = setTimeout(letGo, 110); }, { passive: false });
@@ -96,7 +102,8 @@ function count(note = '') { // the page, the words and the 3D crate all show the
 }
 const pack = (next, note) => { if (next === crate) return false; crate = next; scene?.pack(crate); count(note); return true; }, NAME = f => FLAVOURS[f].name;
 const put = f => { if (!pack(add(crate, f), `${NAME(f)} in.${packed(crate) === CANS - 1 ? ' That’s the lot.' : ''}`)) count('No room. Lift one out first.'); }, take = i => pack(lift(crate, i), `${NAME(crate[i])} out.`);
-lots.forEach((l, i) => { l.style.setProperty('--f', FLAVOURS[i].a); l.querySelector('.less').addEventListener('click', () => { const at = crate.lastIndexOf(i); if (at >= 0) take(at); }); l.querySelector('.more').addEventListener('click', () => put(i)); });
+lots.forEach((l, i) => { l.style.setProperty('--f', FLAVOURS[i].a); l.querySelector('.less').addEventListener('click', () => { const at = crate.lastIndexOf(i); if (at >= 0) take(at); }); l.querySelector('.more').addEventListener('click', () => put(i));
+  l.addEventListener('focusin', e => { if (end() && e.target.matches(':focus-visible')) scene.feel(crate.lastIndexOf(i)); }); l.addEventListener('focusout', () => scene?.feel(-1)); }); // by keyboard, the can a button would take is the one that is up
 $('.mix').addEventListener('click', () => pack(mixed(), 'Your problem now.')); $('.none').addEventListener('click', () => pack(packed(crate) ? crate.map(() => null) : crate, 'Empty. Start again.'));
 order.addEventListener('click', () => count(order.getAttribute('aria-disabled') === 'true' ? `Not yet. ${CANS - packed(crate)} to go.` : 'Not for sale. This is a concept, so nothing was ordered or paid.')); count();
 

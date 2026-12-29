@@ -1,6 +1,6 @@
 // The crate at the end of the film: a black steel carrier for twelve cans, with the grip of the can cut into its sides and turned into its handles, and the weight of the cans in it. The weight is from our own earlier drink page. Loaded after the first picture.
 import * as T from './vendor/three.module.min.js';
-import { WORD } from './data.mjs';
+import { WORD, Sway } from './data.mjs';
 import { HALF, tooth, GRIP } from './shapes.js';
 import { mark } from './label.js';
 const { PI, sin, cos, min, max, abs, exp } = Math, clamp = (v, a, b) => min(b, max(a, v));
@@ -53,30 +53,31 @@ const steel = (m, hue, soot, lamps) => { m.customProgramCacheKey = () => 'steel'
 // ---- weight. Each place has a can or none; a can falls, bounces once, and nudges its neighbours and the crate
 const DROP = 9, G = 62;
 export class Crate {
-  cans = Array.from({ length: 12 }, () => ({ f: null, h: 0, v: 0, late: 0, lean: [0, 0], push: [0, 0], lift: 0 })); gone = []; turn = 0; #turnTo = 0; #sink = 0; #sinking = 0; #rock = [0, 0]; #rocking = [0, 0]; #settled = true; over = -1; group = new T.Group; #inverse = new T.Matrix4;
+  cans = Array.from({ length: 12 }, () => ({ f: null, h: 0, v: 0, late: 0, lean: [0, 0], push: [0, 0], lift: 0 })); gone = []; turn = 0; #turnTo = 0; #sink = 0; #sinking = 0; #rock = [0, 0]; #rocking = [0, 0]; #settled = true; sway = new Sway(12); group = new T.Group; #inverse = new T.Matrix4;
   constructor({ hue, soot, lamps, landed }) {
-    this.landed = landed; const ink = new T.CanvasTexture(print()); ink.anisotropy = 8;
+    this.landed = landed; this.sway.at = SLOTS; const ink = new T.CanvasTexture(print()); ink.anisotropy = 8;
     this.box = new T.Mesh(rack(), steel(new T.MeshStandardMaterial({ map: ink }), hue, soot, lamps)); this.box.frustumCulled = false; this.group.add(this.box);
   }
   pack(want, calm) { let late = 0; want.forEach((f, i) => { const c = this.cans[i]; if (c.f === f) return; if (c.f !== null && !calm) this.gone.push({ f: c.f, i, h: c.h + c.lift, v: 6, late: want.every(x => x === null) ? late++ * 0.035 : 0 });
-    const fresh = c.f === null || !calm; Object.assign(c, { f, h: f === null || calm ? 0 : DROP, v: -9, late: f === null || calm ? 0 : late++ * 0.055 + (c.f === null ? 0 : 0.16), lift: 0 }); if (f !== null && fresh) this.#settled = calm; }); }
-  get busy() { return !this.#settled || this.gone.length > 0 || abs(this.#turnTo - this.turn) > 0.0005 || abs(this.#sinking) > 0.002 || abs(this.#rocking[0]) + abs(this.#rocking[1]) > 0.0005 || this.cans.some(c => c.h || abs(c.push[0]) + abs(c.push[1]) > 0.0005); }
+    const fresh = c.f === null || !calm; Object.assign(c, { f, h: f === null || calm ? 0 : DROP, v: -9, late: f === null || calm ? 0 : late++ * 0.055 + (c.f === null ? 0 : 0.16), lift: 0 }); this.sway.cans[i].s.fill(0); this.sway.cans[i].v.fill(0); if (f === null && this.sway.on === i) this.sway.on = -1; if (f !== null && fresh) this.#settled = calm; }); }
+  get busy() { return this.sway.busy || !this.#settled || this.gone.length > 0 || abs(this.#turnTo - this.turn) > 0.0005 || abs(this.#sinking) > 0.002 || abs(this.#rocking[0]) + abs(this.#rocking[1]) > 0.0005 || this.cans.some(c => c.h || abs(c.push[0]) + abs(c.push[1]) > 0.0005); }
   spin(by) { this.#turnTo = clamp(this.#turnTo + by, -0.95, 0.95); }
   #hit(i, speed) { const x = i % 4, z = i >> 2, k = speed / 32; this.landed?.(i, k); this.#sinking -= k * 1.5; this.#rocking[0] += (z - 1) * k * 0.16; this.#rocking[1] -= (x - 1.5) * k * 0.12;
     this.cans.forEach((c, j) => { const dx = j % 4 - x, dz = (j >> 2) - z, d = Math.hypot(dx, dz); if (!d || d > 1.5 || c.f === null) return; c.push[0] += dz / d * k * 0.6 / d; c.push[1] -= dx / d * k * 0.6 / d; if (!c.h) { c.h = 0.001; c.v = k * 1.5; } }); }
   step(time, calm) { // exact enough in steps of 1/120 s
-    if (calm) { this.turn = this.#turnTo; for (const c of this.cans) { c.h = c.lift = 0; c.lean = [0, 0]; } this.gone.length = 0; return; }
+    this.sway.step(time, calm); this.cans.forEach((c, i) => { c.lift = this.sway.cans[i].s[0]; });
+    if (calm) { this.turn = this.#turnTo; for (const c of this.cans) { c.h = 0; c.lean = [0, 0]; } this.gone.length = 0; return; }
     this.turn += (this.#turnTo - this.turn) * (1 - exp(-time * 14));
     for (let left = min(time, 0.1); left > 1e-6; left -= 1 / 120) { const dt = min(left, 1 / 120); let still = true;
-      this.cans.forEach((c, i) => { if (c.f === null) return; for (const j of [0, 1]) { c.push[j] += (-c.lean[j] * 420 - c.push[j] * 13) * dt; c.lean[j] = clamp(c.lean[j] + c.push[j] * dt, -0.03, 0.03); } c.lift += ((this.over === i ? 0.32 : 0) - c.lift) * (1 - exp(-dt * 16));
+      this.cans.forEach((c, i) => { if (c.f === null) return; for (const j of [0, 1]) { c.push[j] += (-c.lean[j] * 420 - c.push[j] * 13) * dt; c.lean[j] = clamp(c.lean[j] + c.push[j] * dt, -0.03, 0.03); }
         if ((c.late -= dt) > 0) { still = false; return; } if (!c.h) return; still = false; c.v -= G * dt; c.h += c.v * dt; if (c.h > 0) return; const speed = -c.v; c.h = speed > 5 ? 1e-4 : 0; c.v = speed > 5 ? speed * 0.24 : 0; if (speed > 12) this.#hit(i, speed); });
       if (still && !this.#settled) { this.#settled = true; if (this.cans.every(c => c.f !== null)) { this.#sinking -= 3.4; this.cans.forEach((c, i) => { c.push[1] += (i % 2 ? 1 : -1) * 0.4; }); this.landed?.(-1, 1.4); } } // the last one is in: the whole crate settles
       this.#sinking += (-this.#sink * 330 - this.#sinking * 17) * dt; this.#sink += this.#sinking * dt; for (const j of [0, 1]) { this.#rocking[j] += (-this.#rock[j] * 300 - this.#rocking[j] * 15) * dt; this.#rock[j] += this.#rocking[j] * dt; } }
     for (const c of this.gone) if ((c.late -= time) <= 0) { c.v += 95 * time; c.h += c.v * time; } this.gone = this.gone.filter(c => c.h < 20);
   }
   place(x, y, size, turn) { const g = this.group, s = this.#sink * 0.6; g.position.set(x, y, 0); g.rotation.set(this.#rock[0], turn + this.turn, this.#rock[1]); g.scale.set(size * (1 - s * 0.05), size * (1 + s * 0.12), size * (1 - s * 0.05)); g.updateMatrixWorld(true); }
-  seat(i, h, position, turn) { const s = SLOTS[i]; position.set(s[0], s[1] + h, s[2]).applyMatrix4(this.group.matrixWorld); const c = this.cans[i]; turn.setFromEuler(EU.set(c.lean[0], 0, c.lean[1])).premultiply(this.group.quaternion); return turn.multiply(QT.setFromAxisAngle(UP, -0.1 + 0.4 * sin(i * 2.4 + 0.6))); } // the faces look out of the crate, no two the same way
-  pick(ray) { // which can a finger is on: walk along the ray through the layer where the cans stand up
-    const r = R.copy(ray).applyMatrix4(this.#inverse.copy(this.group.matrixWorld).invert()), top = FLOOR + HALF * 2; for (let y = top; y > LOW * 0.75; y -= 0.12) { const t = (y - r.origin.y) / r.direction.y, x = r.origin.x + r.direction.x * t, z = r.origin.z + r.direction.z * t; const i = SLOTS.findIndex((s, i) => this.cans[i].f !== null && Math.hypot(x - s[0], z - s[2]) < 1); if (i >= 0) return i; } return -1; }
+  seat(i, h, position, turn) { const s = SLOTS[i]; const c = this.cans[i], [, tilt, twist, lean, aside] = this.sway.cans[i].s; position.set(s[0] - sin(lean) * HALF + aside * 0.5, s[1] + h, s[2] + sin(tilt) * HALF).applyMatrix4(this.group.matrixWorld); turn.setFromEuler(EU.set(c.lean[0] + tilt, twist, c.lean[1] + lean)).premultiply(this.group.quaternion); return turn.multiply(QT.setFromAxisAngle(UP, -0.1 + 0.4 * sin(i * 2.4 + 0.6))); } // the faces look out of the crate, no two the same way
+  pick(ray) { // which can a finger is on, and where on it: walk along the ray through the layer where the cans stand up
+    const r = R.copy(ray).applyMatrix4(this.#inverse.copy(this.group.matrixWorld).invert()), top = FLOOR + HALF * 2; for (let y = top; y > LOW * 0.75; y -= 0.12) { const t = (y - r.origin.y) / r.direction.y, x = r.origin.x + r.direction.x * t, z = r.origin.z + r.direction.z * t; const i = SLOTS.findIndex((s, i) => this.cans[i].f !== null && Math.hypot(x - s[0], z - s[2]) < 1); if (i >= 0) return [i, [clamp(x - SLOTS[i][0], -1, 1), clamp(SLOTS[i][2] - z, -1, 1)]]; } return [-1]; }
 }
 const EU = new T.Euler, QT = new T.Quaternion, UP = new T.Vector3(0, 1, 0), R = new T.Ray;
