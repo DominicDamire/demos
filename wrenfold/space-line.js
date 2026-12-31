@@ -31,7 +31,7 @@ const RINGS = {
 };
 const ICE = {
   id: 'thin-ice', name: 'The Thin Ice', size: [41, 47, 20], look: { case: 'thin-ice', dial: 'thin-ice', marks: 'thin-ice', hands: 'ice blue', shape: 'thin-ice', metal: 'steel', strap: 'smooth rubber' },
-  world: 'Over the ice of Europa, with Jupiter behind it.', what: 'Cool off-white ceramic and a strap of smooth grey-blue rubber, 41 mm.', side: 'The bezel is cut in twelve flat faces, one for every hour. The body is ceramic, polished to half its gloss. Only what you touch is steel: the crown, the back and the buckle.',
+  world: 'Standing on the ice of Europa, a moon of Jupiter.', what: 'Cool off-white ceramic and a strap of smooth grey-blue rubber, 41 mm.', side: 'The bezel is cut in twelve flat faces, one for every hour. The body is ceramic, polished to half its gloss. Only what you touch is steel: the crown, the back and the buckle.',
   face: 'The dial is a crust of ice as on Europa, in relief: long cracks with a ridge on either side, stained brown by salt. The small seconds turn where the ice is thin and the dark water shows.', night: 'The hour marks and the hands are filled with paint that keeps light, and some of it lies deep in the cracks. They shine where a light has just been.', end: 'Smooth rubber in grey and blue. Made one at a time in Clerkenwell.',
   glow: { uMarks: [14.45, 16.25, 0.42, 0.78], uHour: [4.7, 8.3, 0.5], uMinute: [4.7, 12.3, 0.36] }, open: 13.6, mirror: 0.9, cards: { caseTop: 0.2, caseSide: 0.16 },
 };
@@ -92,12 +92,11 @@ const work = {
   lume: { glsl: `gS=.8; { vec2 g=vP.xy; float a=n2(g*7.)*.6+n2(g*17.+3.)*.4, w=clamp(1.3-fwidth(g.x)*9.,0.,1.); normal=normalize(normal+normalMatrix*vec3(n2(g*8.)-.5,n2(g.yx*8.+5.)-.5,0.)*.22*w); diffuseColor.rgb*=.80+.16*n2(g*1.1+9.)+.22*(a-.5)*w;
   if(uGlow>0.){ bool mark=vP.z<.4; float wide=vP.z>.75?uMinute.z:mark?uMarks.z:uHour.z, q=clamp(abs(g.x)/wide,0.,1.), dome=sqrt(1.-.92*q*q); vec2 h=mark?vSoft.xy:g+3.; float coat=(.74+.40*n2(h*.9+4.))*(.90+.20*n2(h*.31+8.))*(1.+.34*(a-.5)*w);
   totalEmissiveRadiance+=uGlow*mix(LUME*.42,vec3(.46,.98,.79),dome*dome)*mix(.42,1.,dome)*coat*(mark?lit(vSoft.xy):held(vSoft.xy)); } }` },
-  // half-gloss ceramic, off-white: few and small pores, a tone that drifts between grey and blue, a gloss that hands have not worn evenly. uKind 1: the bezel, whose twelve edges are rubbed a little brighter; -1: no pores
-  glaze: { pars: SEA + 'uniform float uKind;', glsl: `{ gS=.45; vec2 g=abs(vN0.z)>.6?vP.xy:abs(vN0.y)>.6?vP.xz:vP.yz; float px=fwidth(g.x)+fwidth(g.y), w=clamp(1.3-px*7.,0.,1.), broad=n2(vP.xy*.23+vP.z*.31+3.), mid=n2(g*1.3+7.), r=length(vP.xy), wear=0.;
-  normal=normalize(normal+normalMatrix*(vec3(n2(g*2.1),n2(g.yx*2.1+5.),.5)-.5)*.012+normalMatrix*(vec3(n2(g*13.),n2(g.yx*13.+5.),.5)-.5)*.018*w);
-  vec2 q=mat2(.83,.56,-.56,.83)*g*2.3, i=floor(q), o=q-i-.5-(vec2(h2(i+3.),h2(i+8.))-.5)*.7; float size=mix(.03,.10,pow(h2(i+5.),4.)), pore=step(.87,h2(i))*step(-.5,uKind)*smoothstep(size+px*1.6,size*.4,length(o))*clamp(1.4-px*5.,0.,1.);
-  if(uKind>.5){ float a=abs(fract(atan(vP.x,vP.y)/.5235988)-.5)*.5235988*r; wear=max(smoothstep(.22,.04,a)*step(18.3,r),max(smoothstep(.07,.0,abs(vP.z-1.12)),smoothstep(.05,.0,abs(vP.z-2.44)))*step(.02,vN0.z))*(.35+.65*smoothstep(.3,.7,mid)); }
-  diffuseColor.rgb*=mix(vec3(.78,.85,.91),vec3(1.03,1.02,1.01),broad*.7+mid*.3)*(1.-.30*pore)*(1.+.24*wear); roughnessFactor=clamp(roughnessFactor+.12*(broad-.5)+.05*(mid-.5)-.08*wear+.3*pore,.05,1.);
+  // zirconia, off-white and dense: a glassy skin over a body that light enters a little way, so its shade is never hard. No pores and no worn edges: it does not wear. uKind 1: the bezel, whose slopes are polished like glass and whose upright sides are satin, as the body is; 2: polished; -1: the slope round the dial
+  glaze: { pars: SEA + 'uniform float uKind;', glsl: `{ gS=.3; gQ=.7; gN=.022; vec2 g=abs(vN0.z)>.6?vP.xy:abs(vN0.y)>.6?vP.xz:vP.yz; float px=fwidth(g.x)+fwidth(g.y), w=clamp(1.3-px*7.,0.,1.), broad=n2(vP.xy*.23+vP.z*.31+3.), hand=n2(g*vec2(.9,.35)+7.); bool glass=uKind>1.5||uKind>.5&&vN0.z>.25; if(uKind>-.5) gBox=glass?22.:5.;
+  if(glass){ normal=normalize(normal+normalMatrix*(vec3(n2(g*.55),n2(g.yx*.55+5.),.5)-.5)*.022); roughnessFactor=.07+.05*hand*hand; } /* lapped flat, but by hand: what it mirrors bends a little */
+  else normal=normalize(normal+normalMatrix*(vec3(n2(g*13.),n2(g.yx*13.+5.),n2(g*13.+11.))-.5)*.05*w);
+  diffuseColor.rgb*=mix(vec3(.94,.975,1.),vec3(1.02,1.01,.99),broad); if(uKind>-.5) metalnessFactor=.1; // it bends light twice as much as glass and so mirrors more than paint does: 10 parts of 100, not 4
   if(uGlow>0.&&vSoft.z>.1&&vSoft.z<2.2&&length(vSoft.xy)<17.1) totalEmissiveRadiance+=uGlow*LUME*spill(vSoft.xy)*.55*(diffuseColor.rgb*.6+.01); }` },
   // the crust of Europa: the picture as for `ground`, but its third number is salt: 0 clean ice, 1 deep in a crack. Where it lies low the ice is clear: there one looks through it, past white sheets of old fractures, into dark water, and what hangs deeper moves less
   ice: { pars: SEA + 'uniform sampler2D uGround;', glsl: `{ gS=.25; if(vN0.z>.1){ vec2 g=vP.xy/28.8+.5; vec4 G=texture2D(uGround,g); vec2 s=(G.rg*2.-1.)*1.6; float px=fwidth(vP.x)+fwidth(vP.y), w=clamp(1.4-px*12.,0.,1.), fine=clamp(1.4-px*26.,0.,1.), clear=smoothstep(.245,.165,G.a), salt=G.b;
@@ -356,9 +355,9 @@ function* faces({ mesh }, home, shell, mat) {
   mesh(turned([[17.3, 0.32], [18.25, 0.32], [18.25, 1], [19.4, 1], [19.4, 0.02]], 200), shell, home); mesh(turned([[18.1, 2.44], [18.06, 2.5], [18.0, 2.555], [17.93, 2.59], [17.86, 2.6]], 200), shell, home);
 }
 function* thinIce(kit, k, { ground }) {
-  const { mesh, group, metal } = kit, matt = { metalness: 0 }, fired = (n, color, rough, kind) => metal(`${k}-${n}`, color, rough, 'glaze', { more: matt, uniforms: { uKind: { value: kind } } }), shell = fired('shell', 0x8f989c, 0.31, 0), facet = fired('facet', 0x8f989c, 0.2, 1), slope = fired('slope', 0x1a2a35, 0.42, -1), rim = fired('rim', 0x7f8d97, 0.16, 0);
+  const { mesh, group, metal } = kit, matt = { metalness: 0 }, fired = (n, color, rough, kind) => metal(`${k}-${n}`, color, rough, 'glaze', { more: matt, uniforms: { uKind: { value: kind } } }), shell = fired('shell', 0xa8a8a5, 0.3, 0), facet = fired('facet', 0x9b9b98, 0.3, 1), slope = fired('slope', 0x1a2a35, 0.42, -1), rim = fired('rim', 0xa8a8a5, 0.16, 2);
   const steel = metal(`${k}-steel`, 0xc4ccd2, 0.13, 'frame', { card: [0.3, 1.2, 0, 0] }), pale = metal(`${k}-pale`, 0xc3cccf, 0.45, 'frame', { more: matt }), navy = metal(`${k}-navy`, 0x122a3d, 0.34, 'frame', { more: matt }), blue = metal(`${k}-blue`, 0x2c5f88, 0.45, 'frame', { more: matt }), lume = metal(`${k}-lume`, 0x41799f, 0.62, 'blue lume', { more: { ...matt, emissive: 0x0c2036 } });
-  yield* hull(kit, k, { shell, rim, accent: blue, words: [['The Thin Ice', 2.7, 1.5], ['Wrenfold London', 1.35, -2.4]], flank: 0.5, reach: LOW_HOOD, tube: 0.65, crown: 0.95, bezel: top => faces(kit, top, shell, facet) });
+  yield* hull(kit, k, { shell, rim, accent: blue, words: [['The Thin Ice', 2.7, 1.5], ['Wrenfold London', 1.35, -2.4]], flank: 0.5, reach: LOW_HOOD, tube: 0.65, crown: 0.95, satin: true, bezel: top => faces(kit, top, shell, facet) });
   // the dial: ice on a brass plate. The name is let into it
   const dial = group(`plate-${k}`, 'dial'), crust = metal(`${k}-ice`, 0x96a2aa, 0.43, 'ice', { more: matt, uniforms: { uGround: { value: ground.map } } });
   const high = (x, y) => { const r = hypot(x, y); return mix(min(ground.at(x, y), mix(0.02, HIGH, smooth(1.4, 2.2, r))), -0.1, smooth(13.45, 14, r)); }; yield* land({ mesh, mat: { brass: kit.mat.brass, steel } }, dial, crust, high);

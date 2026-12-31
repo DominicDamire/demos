@@ -9,13 +9,13 @@ export const WATCH = { movement: 30, beats: 18000, going: 48, water: 50, jewels:
 
 // The watches for sale. size: across, from end to end, and the strap at the case, in mm. look: what watch.js draws, the names are in LOOKS there
 export const WATCHES = [
-  { id: 'yard', name: 'The Yard', price: 6800, size: [38, 44, 20], short: 'Round and slim, wire lugs, onion crown', line: 'Morning light on polished steel.', dial: 'Silver, printed figures', hands: 'Blued steel', case: 'Round, polished steel', strap: 'Chestnut calf',
+  { id: 'yard', name: 'The Yard', price: 6800, size: [38, 44, 20], short: 'Round and slim, wire lugs, onion crown', line: 'Dusk light on polished steel.', dial: 'Silver, printed figures', hands: 'Blued steel', case: 'Round, polished steel', strap: 'Chestnut calf',
     look: { case: 'round', dial: 'silver', marks: 'figures', hands: 'blue', shape: 'leaf', metal: 'steel', strap: 'chestnut' } },
   { id: 'night-post', name: 'The Night Post', price: 7200, size: [41, 46, 20], short: 'Cushion case, turning bezel, guarded crown', line: 'The colour of the tunnel under the sorting office.', dial: 'Midnight blue, markers that glow', hands: 'Steel, filled to glow', case: 'Steel cushion, turning bezel', strap: 'Black calf',
     look: { case: 'cushion', dial: 'midnight', marks: 'glow', hands: 'steel', shape: 'baton', metal: 'steel', strap: 'black' } },
   { id: 'reservoir', name: 'The Reservoir', price: 7200, size: [39.5, 46.4, 26], short: 'Eight sides, case and bracelet in one line', line: 'Still water under brick arches.', dial: 'Bottle green, engraved like rings on water', hands: 'Polished steel', case: 'Eight-sided, brushed steel', strap: 'Steel bracelet',
     look: { case: 'octagon', dial: 'green', marks: 'batons', hands: 'steel', shape: 'dauphine', metal: 'steel', strap: 'bracelet' } },
-  { id: 'lamplighter', name: 'The Lamplighter', price: 15900, size: [34, 48.4, 17], short: 'Stepped gold case, shaped like a lantern', line: 'Opal globes, lit one after another.', dial: 'Cream, figures along the frame', hands: 'Blued steel', case: 'Stepped 18ct yellow gold', strap: 'Dark brown calf',
+  { id: 'lamplighter', name: 'The Lamplighter', price: 15900, size: [34, 48.4, 17], short: 'Stepped gold case, shaped like a lantern', line: 'Lamps on wet stone, lit one after another.', dial: 'Cream, figures along the frame', hands: 'Blued steel', case: 'Stepped 18ct yellow gold', strap: 'Dark brown calf',
     look: { case: 'lantern', dial: 'cream', marks: 'deco', hands: 'blue', shape: 'moon', metal: 'gold', strap: 'brown' } },
 ];
 export const measure = ({ size: [w, h], look }) => look.case === 'lantern' ? `${w} by ${h} mm` : `${w} mm`;

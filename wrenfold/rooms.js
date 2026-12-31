@@ -1,8 +1,8 @@
 // The four sets the watches stand in, and the ground between them. Millimetres, like the watch: these are small sets on a table, photographed.
 // They light themselves: every surface has its own shader with the lamps of its room written in, so the watch's own light and shadows never touch them.
-// The walk is Clerkenwell from the pavement down: a yard in the morning, the mail tunnel under it, the covered reservoir beside that, and the lamp store behind the reservoir's last arch.
+// The walk is Clerkenwell from the pavement down: a market lane at dusk, the mail tunnel under it, the covered reservoir beside that. The last one, the wet square of the Lamplighter, lies behind the reservoir's last arch, and far from London.
 import * as THREE from './vendor/three.module.min.js';
-import { TAU, clamp, mix, smooth, slab, turned } from './shapes.js';
+import { TAU, clamp, mix, smooth, slab } from './shapes.js';
 import { HANGS, STANDS, SIZE } from './cases.js';
 import { letter } from './letters.js';
 import { baked, files, whole, block as plinth, SLIM, STONE } from './stands.js';
@@ -43,22 +43,12 @@ gl_FragColor.rgb+=(h2(gl_FragCoord.xy)-.5)/170.;`;
 // ---------------------------------------------------------------- small helpers
 const block = (x0, x1, y0, y1, z0, z1, b = 0.6) => slab([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], z0, z1, b);
 const sheet = (w, h, x, y, z, rx = 0, ry = 0) => new THREE.PlaneGeometry(w, h).rotateX(rx).rotateY(ry).translate(x, y, z);
-function shared(list) { // [geometry, tag] into one mesh with an index: a point is worked out once and not for each of its six triangles
-  const g = new THREE.BufferGeometry(), t = [], ix = []; for (const [q, tag = 0] of list) { const at = t.length; for (const i of q.index?.array ?? Array(q.attributes.position.count).keys()) ix.push(at + i); for (let i = 0; i < q.attributes.position.count; i++) t.push(tag); }
-  for (const n of ['position', 'normal']) { const a = new Float32Array(t.length * 3); let k = 0; for (const [q] of list) { a.set(q.attributes[n].array, k); k += q.attributes[n].array.length; } g.setAttribute(n, new THREE.BufferAttribute(a, 3)); }
-  g.setAttribute('tag', new THREE.Float32BufferAttribute(t, 1)); g.setIndex(ix); list.forEach(([q]) => q.dispose()); return g;
-}
 function merge(list) { // [geometry, tag] into one mesh; tag tells a part from its neighbour
   list = list.map(e => { const [g, t = 0] = Array.isArray(e) ? e : [e]; return [g.index ? g.toNonIndexed() : g, t]; }); const n = list.reduce((s, [g]) => s + g.attributes.position.count, 0);
   const p = new Float32Array(n * 3), q = new Float32Array(n * 3), t = new Float32Array(n); let k = 0;
   for (const [g, tag] of list) { p.set(g.attributes.position.array, k * 3); q.set(g.attributes.normal.array, k * 3); t.fill(tag, k, k += g.attributes.position.count); g.dispose(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setAttribute('tag', new THREE.BufferAttribute(t, 1)); return g;
 }
-const quadPass = (renderer, w, h, fragment, uniforms) => { // light that never changes is worked out once and kept as a picture
-  const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: fragment, depthTest: false, toneMapped: false })); m.frustumCulled = false;
-  renderer.setRenderTarget(t); renderer.render(m, new THREE.Camera()); renderer.setRenderTarget(null); m.geometry.dispose(); m.material.dispose(); return t;
-};
-
 // dust in the light: n specks in a box round a place, each on a slow path of its own
 function motes(k, n, box, at, size, colour) {
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647, p = [], q = []; for (let i = 0; i < n; i++) { const c = box.map(b => (r() - 0.5) * b), o = r(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.push(...c); q.push(x, y, o); } }
@@ -68,114 +58,50 @@ function motes(k, n, box, at, size, colour) {
     fragmentShader: `varying vec3 vC; uniform float uDim, uLamp; void main(){ gl_FragColor=vec4(${v(colour)}*max(0.,vC.z)*smoothstep(1.,0.,length(vC.xy))*uDim${k.u.uLamp ? '*uLamp' : ''},1.);\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; k.group.add(m);
 }
 
-// ---------------------------------------------------------------- the yard: stock brick and York stone in the morning, the sun over the left shoulder, a plane tree somewhere above. Blued letters, like the hands
+// ---------------------------------------------------------------- the yard: a market lane in the City at dusk, the shops lit, granite underfoot. Blued letters, like the hands
 const VIEW = `
 uniform sampler2D uBake, uView; vec3 view(vec3 d, float lod){ return (exp2(textureLod(uView,vec2(.5+atan(d.x,-d.z)*.15915494,.5+asin(clamp(d.y,-1.,1.))*.31830989),lod).rgb*15.0335)-1.)/64.; }`; // the room itself, all round, as the metal shows it
-const YARD = STONE + VIEW + `
-const vec3 SUN=vec3(-.52,.6,.608); uniform sampler2D uShare, uLeaf;
-float disc(vec3 P){ vec3 q=P-uPiece; q-=SUN*(q.z/SUN.z); vec2 a=abs(q.xy)-vec2(9.6,27.); return mix(.10,1.,smoothstep(-1.4,1.7,min(length(q.xy)-19.6,max(a.x,a.y)))); } // the shadow of the piece
-// two boughs along the sun, a near one and one high up. So far from the wall a leaf has no edge any more: the sun draws round spots. Both move in the wind
-float leaves(vec3 P){ vec2 p=(P.xy-SUN.xy*(P.z/SUN.z))/165.; float gust=.6+.4*sin(uTime*.31); vec2 s=gust*.010*vec2(sin(uTime*.83+p.y*7.),.6*sin(uTime*.61+p.x*8.+1.)); float near=texture2D(uLeaf,p+s,2.6).r, high=texture2D(uLeaf,p*.61+.37+s.yx*.8+gust*.01*sin(uTime*.37),3.4).r; return mix(1.,mix(.22,1.,near)*mix(.45,1.,high),smoothstep(.36,.62,n2(p*1.7+vec2(3.4,1.2)))); }`;
-// the tree: leaves on twigs, drawn once. Black is shade. It repeats without a seam
-function canopy() {
-  const S = 1024, c = Object.assign(document.createElement('canvas'), { width: S, height: S }), x = c.getContext('2d', { willReadFrequently: true }); let n = 11; const r = () => (n = n * 16807 % 2147483647) / 2147483647; x.fillStyle = '#fff'; x.fillRect(0, 0, S, S); x.fillStyle = x.strokeStyle = '#000'; // no x.filter here: a blur on every leaf crashes the graphics process
-  const tiled = draw => { for (const i of [-S, 0, S]) for (const j of [-S, 0, S]) { x.save(); x.translate(i, j); draw(); x.restore(); } };
-  for (let b = 0; b < 17; b++) { let px = r() * S, py = r() * S, a = 0.5 + r() * 1.1; const twig = [[px, py]], on = [];
-    for (let k = 0; k < 11; k++) { a += (r() - 0.5) * 0.5; px += cos(a) * 25; py += sin(a) * 25; twig.push([px, py]); on.push([px, py, a + (k % 2 ? 1 : -1) * (0.6 + r() * 0.5), 27 + r() * 20, 0.25 + r() * 0.17]); }
-    tiled(() => { x.lineWidth = 2.6; x.beginPath(); twig.forEach(p => x.lineTo(...p)); x.stroke(); for (const [X, Y, t, l, w] of on) { x.save(); x.translate(X, Y); x.rotate(t); x.beginPath(); x.moveTo(3, 0); x.bezierCurveTo(l * 0.3, -l * w * 1.5, l * 0.75, -l * w, l * 1.12, 0); x.bezierCurveTo(l * 0.75, l * w, l * 0.3, l * w * 1.5, 3, 0); x.fill(); x.restore(); } }); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+// The yard, the tunnel and the square are photographs (bake; who took them and their licences: README), thrown from where the eye rests on to what stands there. So each is right to the dot from there, and near things still pass far ones when the camera moves
+const SHOT = VIEW + `
+uniform vec2 uCut; uniform vec3 uPost; vec3 shot(vec3 P){ vec3 e=P-vec3(0.,0.,165.); if(P.y<-36.9&&e.z>-83.) e.z=-166.-e.z; /* nearer than the picture begins, the ground runs on turned round */
+  vec2 q=(e.xy*165./max(-e.z,.01)-vec2(-130.,-75.))/vec2(260.,131.), r=vec2((q.x-uCut.x)/uCut.y,q.y), o=max(abs(r-.5)-.5,0.); return texture2D(uBake,1.-abs(1.-mod(r,2.)),min(6.,o.y*110.)).rgb*exp(-2.2*o.x*uCut.y-5.*o.y); }
+float near(vec3 P, float r){ return (1.-.30*exp(-length(max(abs(P.xz-uBlock.xy)-uBlock.zw,0.))*.11))*(1.-.78*exp(-max(length(P.xz-uPost.xz)-r,0.)*.9))*(1.-.3*exp(-max(length(P.xz-uPost.xz)-r,0.)*.16)); } // the sky is wide and soft: round what stands on the ground it gets dark slowly
+vec3 dusk(vec3 N, vec3 V, vec3 alb, float ro, float me){ vec3 F=mix(vec3(.04),alb,me); F+=(1.-F)*pow(1.-max(dot(N,V),0.),5.)*(1.-ro); return alb*(1.-me)*view(N,6.)+view(reflect(-V,N),1.+ro*5.)*F; } /* the light of the photograph itself, for what is not in it */`;
+const POSTED = VERT.replace('void main(){', 'uniform vec3 uPost; void main(){').replace('position,1.', 'position+uPost,1.'); // what stands beside the piece is moved nearer to it, and further back, in an upright window
+// ground, two walls through two places each (x, z), and the far end. The walls run round into the far end in a wide bend: in a sharp corner the lens finds shade (CORNERS in watch.js) and draws an upright line on the photographed sky
+function street(F, left, right, E) {
+  const T = 600, N = 184, at = ([[a, b], [c, d]], z) => a + (z - b) * (c - a) / (d - b), l = at(left, E), r = at(right, E), b = (r - l) * 0.4;
+  const bend = (w, x, to) => Array.from({ length: 25 }, (_, i) => { const t = i / 24, p = (1 - t) * (1 - t), q = 2 * t * (1 - t); return [p * at(w, E + b) + q * x + t * t * to, p * (E + b) + (1 - p) * E]; });
+  const line = [[at(left, N), N], ...bend(left, l, l + b), ...bend(right, r, r - b).reverse(), [at(right, N), N]], walls = line.slice(1).map(([x, z], i) => { const [u, v] = line[i]; return [[u, F, v], [x, F, z], [x, T, z], [u, T, v]]; });
+  const make = list => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...a, ...c, ...d]), 3)); g.computeVertexNormals(); return g; }; return [make(walls), make([[[-700, F, N], [700, F, N], [700, F, E], [-700, F, E]]])];
 }
-// The yard is a photograph of a London mews (bake/yard2.py; who took it and its licence: README), thrown from where the eye rests on to what stands there: the ground, a wall on either side and the far end. So it is right to the dot from there, and near things still pass far ones when the camera sinks
-function mews() {
-  const F = -37, T = 600, E = -915, left = z => -92 - 0.227 * (z - 32.9), right = z => 71.4 - 0.2637 * (z - 10.1), p = [], N = 165, wall = x => [[x(N), F, N], [x(E), F, E], [x(E), T, E], [x(N), T, N]];
-  for (const [a, b, c, d] of [wall(left), wall(right), [[-300, F, N], [500, F, N], [500, F, E], [-300, F, E]], [[-100, F, E], [500, F, E], [500, T, E], [-100, T, E]]]) p.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g.translate(0, 0, -STAND);
+// a room that is a photograph: its pictures, and the whole one as soon as a phone is turned on its side. slice: which part of it the file for phones is, where it begins and how wide (bake prints it)
+function* photo(k, name, slice, wide, tall) {
+  const { light, top, rest: [view] } = k.baked; light.anisotropy = 8; k.keep(light, top, view); const u = Object.assign(k.u, { uBake: { value: light }, uView: { value: view }, uCut: { value: new THREE.Vector2(...(SLIM ? slice : [0, 1])) }, uPost: { value: new THREE.Vector3(...wide) } }); for (const t of [light, view, top]) { k.r.initTexture(t); yield; }
+  let asked = !SLIM; k.fit = (w, h) => { u.uPost.value.set(...(upright(w, h) ? tall : wide)); if (asked || w / h <= 0.7) return; asked = true; whole(name).then(t => { t.anisotropy = 8; k.keep(t); k.r.initTexture(t); u.uBake.value = t; u.uCut.value.set(0, 1); }).catch(() => { asked = false; }); };
 }
-// ---- What is no picture: a few leaves of the plane tree, grit, moss and grass round the stone, and the setts right before the camera, which come into sight when it sinks. As large as they are in the photograph
-const SLICE = [0.453857421875, 0.39990234375]; // which part of the picture yard-s.webp is: where it begins, how wide (bake/yard2.py prints it)
-const STREET = YARD + `uniform vec2 uTurn, uCut; uniform sampler2D uCast;
-vec4 shot(vec3 P, float flat_){ vec3 e=P-vec3(0.,0.,165.); e.xz=vec2(e.x*uTurn.x+e.z*uTurn.y,e.z*uTurn.x-e.x*uTurn.y); if(flat_>.5&&e.z>-83.) e.z=-166.-e.z; /* nearer than the picture begins, the ground runs on turned round: under the setts */
-  vec2 q=(e.xy*165./max(-e.z,.01)-vec2(-130.,-75.))/vec2(260.,131.); return vec4(texture2D(uBake,vec2((q.x-uCut.x)/uCut.y,q.y)).rgb*2.,texture2D(uShare,q).r); } // the photograph there, and how much of its light is sun
-vec3 day(vec3 N, vec3 alb, float sun){ return alb*(vec3(1.35,1.02,.72)*max(dot(N,SUN),0.)*sun+vec3(.35,.40,.46)*(.6+.4*N.y)+vec3(.17,.12,.08)*(.5-.5*N.y)); } // the same light for what is not in the photograph
-vec3 lost(vec3 P){ vec2 g=(P.xz-vec2(10.,-10.))/vec2(120.,100.)+.5; return vec3(1.-.9*textureLod(uCast,g,1.).r,1.-.62*textureLod(uCast,g,2.6).g,1.-.92*textureLod(uCast,g,3.4).b); } // the shadows of the small things, the dark where they touch the ground, the shadow of the stone
-const vec3 GRIT=vec3(.47,.385,.29);`;
-const NEAR = [102, 114]; // from here on, mm before the eye, the setts are real
-// one sett: worn round at the edges. Its middle lies at 0, its top at 1
-function sett() {
-  const p = [], ix = [], ring = (a, y, c = 0.2) => p.push(a - c, y, -a, a, y, -a + c, a, y, a - c, a - c, y, a, -a + c, y, a, -a, y, a - c, -a, y, -a + c, -a + c, y, -a); ring(0.5, -1.5); ring(0.485, 0.45); ring(0.43, 0.85, 0.17); ring(0.3, 0.98, 0.12); p.push(0, 1.04, 0);
-  for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) { const a = r * 8 + i, b = r * 8 + (i + 1) % 8; if (r < 3) ix.push(a, a + 8, b, b, a + 8, b + 8); else ix.push(a, 32, b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+const lathe = (n, line) => new THREE.LatheGeometry(line.map(q => new THREE.Vector2(...q)), n);
+function* yard(k) {
+  yield* photo(k, 'yard', [0.300048828125, 0.39990234375], [44, -37, 3], [31, -37, -50]); const [walls, ground] = street(-37, [[-55, 48], [-71, -390]], [[68, 48], [66, -290]], -700);
+  k.add(walls, 'vec3 c=shot(vP)*GAIN;', LANE, { sides: true }); yield;
+  k.add(ground, 'vec3 c=shot(vP)*GAIN*beside(vP)*near(vP,2.2);', LANE, { sides: true }); yield;
+  // an iron bollard, as the City sets them along its kerbs: black paint over a hundred years of black paint
+  const iron = k.add(lathe(56, [[0, 0], [2.35, 0], [2.4, 0.25], [2.4, 2.3], [2.25, 2.6], [2.05, 2.75], [2.0, 3.1], [1.82, 3.5], [1.74, 4.2], [1.5, 19.6], [1.52, 19.9], [1.78, 20.15], [1.86, 20.45], [1.78, 20.75], [1.5, 21], [1.42, 21.3], [1.4, 22.5], [1.55, 22.8], [1.9, 23.05], [1.98, 23.35], [1.9, 23.65], [1.5, 23.95], [1.2, 24.2], [1.24, 24.5], [1.5, 25], [1.62, 25.7], [1.55, 26.4], [1.25, 27.05], [0.75, 27.5], [0.3, 27.68], [0, 27.7]]), `float h=vP.y+37., a=atan(vP.x-uPost.x,vP.z-uPost.z), run=fbm(vec2(a*1.1,h*.22)), chip=smoothstep(.70,.74,fbm(vec2(a*4.+4.,h*1.7))+.12*smoothstep(5.,0.,h));
+    N=normalize(N+(vec3(n2(vec2(a*2.,h*.9)),n2(vec2(a*2.+9.,h*.9)),n2(vec2(a*2.+19.,h*.9)))-.5)*.07); vec3 alb=mix(vec3(.020,.021,.023),vec3(.060,.040,.030),chip*.7)*(.8+.4*run); vec3 c=dusk(N,V,alb,.62+.15*run,0.)*vec3(.92,1.,1.12)*1.6*mix(.25,1.,smoothstep(0.,3.,h))*(1.-.35*smoothstep(3.,0.,h));`, LANE); iron.material.vertexShader = POSTED; yield;
+  plinth(k, 'yard', '', { level: 'mix(vec3(.46,.41,.37),vec3(.80,.73,.65),smoothstep(-37.,-31.5,vP.y))' });
+  k.word({ text: 'YARD', big: 17.5, z: -48, deep: 5 }, LANE, `
+    float face=smoothstep(.6,.9,abs(N.z)), worn=n2(vP.xy*.35)*.6+n2(vP.xy*2.1)*.4; N=normalize(N+face*vec3((n2(vP.xy*.05)-.5)*.10,(vP.y-38.)*.030+(n2(vP.xy*.05+5.)-.5)*.10,0.)); // cut from thick sheet, blued like the hands, and a little hollow: the top of a letter shows the ground, its foot the sky
+    float roll=n2(vec2(vP.x*5.,vP.y*.22))*.6+n2(vec2(vP.x*13.,vP.y*.5+4.))*.4-.5, heat=n2(vP.xy*.075+2.); vec3 R=reflect(-V,normalize(N+vec3(roll*.05*face,0.,0.))), alb=mix(vec3(.034,.050,.125),mix(vec3(.020,.042,.122),vec3(.052,.040,.118),smoothstep(.45,.95,heat)*.35),face)*(.90+.12*worn+.30*roll*face); // the fire leaves it deep blue, towards violet where it was hotter, and the lines of the rolling show
+    vec3 m=view(R,2.4+worn), c=m*alb*2.7*mix(1.,.62+.62*smoothstep(47.,30.,vP.y),face)+lit(N,V,vec3(-.35,.66,.66),alb*2.4,.34+.10*worn,1.)*vec3(.90,.92,1.)*1.1+alb*vec3(.24,.26,.30);`);
 }
+const LANE = STONE + SHOT + 'const float GAIN=1.35;';
+
 const dice = s => () => (s = s * 16807 % 2147483647) / 2147483647;
-// a dry leaf: of a plane tree with five lobes, or a plain oval one. Its uv say where on the leaf a point lies
-function leaf(r, plane) {
-  const R = 7, A = 56, p = [], u = [], ix = [], [c1, c2, c3, bend] = [r() * TAU, r() * TAU, 0.10 + r() * 0.12, r() * 0.5 - 0.1], lobes = [[0, 1], [0.95, 0.86], [-0.95, 0.88], [1.95, 0.5], [-1.95, 0.52]];
-  for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) {
-    const a = i / A * TAU - PI, q = j / R; let l; if (plane) { l = 0.30; for (const [m, h] of lobes) { const d = abs(a - m); l = max(l, h * max(0, 1 - (d / 0.62) ** 1.5)); } l = max(l, 0.36 - 0.2 * max(0, abs(a) - 2.4)) * (1 + 0.07 * (i % 4 < 2 ? 1 : -1) * (l > 0.4 ? 1 : 0.3)); } else l = (0.86 / Math.hypot(cos(a), sin(a) / 0.56)) * (1 + 0.18 * max(0, cos(a)) ** 9) * (1 + 0.025 * (i % 2 ? 1 : -1));
-    const e = q * l, x = e * cos(a), z = e * sin(a), rib = plane ? abs(sin(a * 1.62)) : min(1, abs(z) * 5);
-    p.push(x, c3 * e * (0.25 + 0.95 * e) + 0.07 * e * rib + 0.10 * e * e * sin(2 * a + c1) + 0.05 * e * sin(5 * a + c2) + 0.5 * bend * max(0, x) ** 2, z); u.push(x, z); if (j < R && i < A) { const n = j * (A + 1) + i; ix.push(n, n + 1, n + A + 1, n + 1, n + A + 2, n + A + 1); }
-  }
-  let n = p.length / 3; const s = plane ? 0 : -0.84; for (let i = 0; i < 8; i++) { const t = i / 7, x = s - t * 0.85, w = 0.022 + 0.018 * t ** 6, y = 0.02 + 0.32 * t * t * (c3 + 0.4), z = 0.16 * sin(t * 2 + c1) * t; for (const [dy, dz] of [[w * 1.4, 0], [-w * 0.6, w], [-w * 0.6, -w]]) { p.push(x, y + dy, z + dz); u.push(9, 9); } if (i) for (let m = 0; m < 3; m++) { const a = n + (i - 1) * 3 + m, b = n + (i - 1) * 3 + (m + 1) % 3; ix.push(a, b, a + 3, b, b + 3, a + 3); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
-}
-const LEAVES = [[23.9, 3.4, 2.5, 2.5, 1], [28.3, -1.6, 0.5, 2.0, 0], [-21.4, -4.4, 4.0, 2.4, 1], [-24.6, 3.6, 1.1, 1.7, 0], [-8.5, 9.5, 5.4, 2.1, 1], [36.5, 13.5, 3.5, 2.3, 1], [-33, -26, 0.4, 2.4, 1], [39, -33, 2.0, 2.2, 1], [-41, 11, 5.9, 1.9, 0], [14.5, 21, 1.9, 1.8, 0], [51, -8, 4.4, 2.2, 1]]; // right, before, how it is turned, how large, of a plane tree. The first one stirs in the wind
-const STIRS = [23.9, 3.4];
-function* litter() { // all in one: grit 0, leaves 1, grass 2, moss 3, the leaf that stirs 5. After the point: what makes each of them different
-  const r = dice(4711), list = [], F = -37, up = new THREE.Vector3(0, 1, 0), put = (g, tag) => { if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); list.push([g.index ? g.toNonIndexed() : g, tag]); };
-  for (const [i, [x, z, a, s, plane]] of LEAVES.entries()) { const g = leaf(r, plane).scale(s, s, s).rotateX((r() - 0.5) * 0.3).rotateZ((r() - 0.5) * 0.24).rotateY(a); g.computeBoundingBox(); g.translate(x, F + 0.03 - g.boundingBox.min.y * 0.9, z); put(g, (i ? 1 : 5) + (plane ? 0 : 0.5) + r() * 0.49); if (i % 3 === 2) yield; }
-  const foot = () => { const e = r(); return e < 0.45 ? [[-15.5, -6, 3.5, 17][floor(r() * 4)] + (r() + r() + r() - 1.5) * 5, 0.4 + r() * r() * 2.6] : e < 0.7 ? [-18.8 - r() * r() * 2.4, -r() * 28] : e < 0.92 ? [22.9 + r() * r() * 2.6, -r() * 28] : [mix(-34, 46, r()), mix(-26, 30, r())]; }; // where the wind and the broom leave it: along the stone
-  for (let i = 0; i < 74; i++) { const [x, z] = foot(), s = 0.07 + 0.36 * r() ** 4, g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, n = g.attributes.normal, seed = r() * 40; for (let j = 0; j < p.count; j++) { const [a, b, c] = [p.getX(j), p.getY(j), p.getZ(j)], w = 1 + 0.20 * sin(a * 3.1 + seed) + 0.17 * sin(b * 4.3 + c * 2.7 + seed * 1.7); p.setXYZ(j, a * w, b * w, c * w); n.setXYZ(j, a, b, c); } const own = n.clone(); g.computeVertexNormals(); for (let j = 0; j < p.count; j++) { V1.fromBufferAttribute(g.attributes.normal, j).multiplyScalar(0.8).add(V2.fromBufferAttribute(own, j)).normalize(); g.attributes.normal.setXYZ(j, V1.x, V1.y, V1.z); }
-    g.scale(s * (1 + r() * 0.5), s * (0.55 + r() * 0.3), s).rotateY(r() * 6).translate(x, F + s * 0.32, z); put(g, r() * 0.98); if (i % 16 === 15) yield; }
-  for (const [x, z, n, tall] of [[-18.3, 0.7, 15, 3.1], [-15.9, 0.8, 7, 1.7], [23.1, -4.6, 13, 2.6], [23.0, -16, 9, 2.2], [11.2, 0.75, 8, 1.6], [-19.2, -19, 11, 2.8], [-27.5, 13, 6, 1.4], [30.5, 7.4, 6, 1.3]]) for (let i = 0; i < n; i++) { // grass: narrow blades that bend over
-    const a = r() * TAU, l = tall * (0.45 + 0.55 * r()), w = 0.07 + 0.05 * r(), lean = 0.25 + r() * 0.75, X = x + (r() - 0.5) * 1.5, Z = z + (r() - 0.5) * 0.7, p = [], u = [], at = t => [X + cos(a) * lean * l * t * t, F - 0.1 + l * (t - 0.32 * lean * t * t), Z + sin(a) * lean * l * t * t], side = t => w * (1 - t ** 2.2);
-    for (let j = 0; j < 5; j++) { const [s, t] = [j / 5, (j + 1) / 5], [A, B] = [at(s), at(t)], q = (P, m, v) => { p.push(P[0] - sin(a) * m * side(v), P[1], P[2] + cos(a) * m * side(v)); u.push(v, m); }; q(A, -1, s); q(B, 1, t); q(A, 1, s); if (j < 4) { q(A, -1, s); q(B, -1, t); q(B, 1, t); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.computeVertexNormals(); put(g, 2 + r() * 0.98); } yield;
-  for (let i = 0; i < 58; i++) { const e = i / 58, [x, z] = e < 0.4 ? [mix(-18, -3, r() ** 1.4), 0.35 + r() * 0.35] : e < 0.55 ? [mix(9, 22, r()), 0.35 + r() * 0.3] : e < 0.8 ? [22.75 + r() * 0.35, mix(-24, -1, r())] : [-18.75 - r() * 0.3, mix(-26, -1, r())], s = 0.22 + 0.42 * r() * r(); // moss: low cushions in the corner between stone and street
-    const g = new THREE.IcosahedronGeometry(1, 2), n = g.attributes.normal, p = g.attributes.position; for (let j = 0; j < p.count; j++) { n.setXYZ(j, p.getX(j), p.getY(j) * 1.6, p.getZ(j)); const w = 1 + 0.16 * sin(p.getX(j) * 7 + i) * sin(p.getZ(j) * 8 + i * 2) + 0.10 * sin(p.getY(j) * 11 + i); p.setXYZ(j, p.getX(j) * w, p.getY(j) * w, p.getZ(j) * w); } g.scale(s * (1 + r()), s * 0.5, s * 0.8).rotateY(e < 0.55 ? (r() - 0.5) * 0.4 : 1.57).translate(x, F, z); put(g, 3 + r() * 0.98); if (i % 16 === 15) yield; }
-  const g = merge(list.map(([q, t]) => [q.clone(), t])), uv = new Float32Array(g.attributes.position.count * 2); let o = 0; for (const [q] of list) { uv.set(q.attributes.uv.array, o); o += q.attributes.uv.array.length; q.dispose(); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
-}
 // what the sun and the sky do not reach on the ground: drawn once, looking along the sun (red the small things, blue the stone) and straight down (green)
-function shades(r, small, stone, along = 'vec2(-.52,.608)/.6', down = '37.') {
+function shades(r, small, stone, along, down) {
   const t = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), scene = new THREE.Scene(), all = [[small, [1, 0, 0], 1], [small, [0, 1, 0], 0], [stone, [0, 0, 1], 1]].map(([g, colour, sun]) => new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { colour: { value: new THREE.Vector3(...colour) }, sun: { value: sun } }, // one program for the three
     vertexShader: `uniform float sun; void main(){ vec3 p=position; p.xz-=${along}*max(p.y+${down},0.)*sun; gl_Position=vec4((p.xz-vec2(10.,-10.))/vec2(60.,50.),0.,1.); }`, fragmentShader: 'uniform vec3 colour; void main(){ gl_FragColor=vec4(colour,1.); }' })));
   for (const o of all) { o.frustumCulled = false; scene.add(o); } scene.background = new THREE.Color(0); r.setRenderTarget(t); r.render(scene, new THREE.Camera()); r.setRenderTarget(null); all.forEach(o => o.material.dispose()); return t;
-}
-function* yard(k) {
-  const { light, top, block: stone, rest: [share, view] } = k.baked, tree = canopy(); yield; light.anisotropy = 8; k.keep(light, top, share, view, tree); const u = Object.assign(k.u, { uBake: { value: light }, uShare: { value: share }, uLeaf: { value: tree }, uView: { value: view }, uTurn: { value: new THREE.Vector2(1, 0) }, uCut: { value: new THREE.Vector2(...(SLIM ? SLICE : [0, 1])) }, uCast: { value: null } }); for (const t of [light, share, tree, view, top]) { k.r.initTexture(t); yield; }
-  const small = yield* litter(), dark = shades(k.r, small, stone); k.keep(dark); u.uCast.value = dark.texture; yield;
-  // walls, paving and sky carry their finished light. uShare: how much of it is sun, so that the tree, the piece and what lies about can take that part away
-  const place = mews(), set = k.add(place.clone(), `float down=step(.5,abs(N.y)); vec4 s=shot(vP,down); vec3 c=s.rgb, dark=down>.5?lost(vP):vec3(1.); c*=1.-s.a*(1.-mix(1.,leaves(vP),(1.-down)*smoothstep(-150.,-40.,vP.z))*disc(vP)*min(dark.x,dark.z));
-    if(down>.5){ if(vP.z>45.){ float d=165.-vP.z+(n2(vP.xz*.45)-.5)*7., bare=smoothstep(${NEAR[1].toFixed(1)},${NEAR[0].toFixed(1)},d), moss=smoothstep(.66,.80,n2(vP.xz*.21+3.)+.22*n2(vP.xz*1.7)-.08); vec3 g=GRIT*(.45+.5*fbm(vP.xz*2.6)+.35*n2(vP.xz*9.)); g=mix(g,vec3(.150,.155,.060)*(.6+.9*n2(vP.xz*6.)),moss*.85); c=mix(c,g*.95,bare); } c*=beside(vP)*dark.y; }`, STREET, { sides: true }); yield;
-  // the setts before the camera: rows across the street, no two alike. Where the photograph takes over they sink into it and take its colour
-  const r = dice(97), rows = []; for (let d = 4, odd = 0; d < NEAR[1] + 6; odd++) { const deep = 2.1 + r() * 0.5; for (let x = -(12 + d * 0.8) - r() * 4; x < 12 + d * 0.8;) { const w = 2.7 + r() * 1.7; rows.push([x + w / 2, STAND - d - deep / 2 + (r() - 0.5) * 0.16, w - 0.28 - r() * 0.14, deep - 0.25 - r() * 0.14, 0.22 + r() * 0.15 - 0.66 * smooth(NEAR[0] - 3, NEAR[1] + 3, d + (r() - 0.5) * 9), (r() - 0.5) * 0.05, (r() - 0.5) * 0.10, (r() - 0.5) * 0.07, r()]); x += w; } d += deep; }
-  yield; const one = sett(); one.setAttribute('tag', new THREE.InstancedBufferAttribute(new Float32Array(rows.map(q => q[8])), 1)); one.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(66), 2));
-  const plain = k.add(one, `float d=165.-vP.z, t=smoothstep(${(NEAR[0] - 5).toFixed(1)},${(NEAR[1] - 2).toFixed(1)},d+(fract(vTag*7.3)-.5)*8.), h=vP.y+37., grain=fbm(vP.xz*3.1+vTag*50.), speck=n2(vP.xz*13.+vTag*9.);
-    vec3 own=mix(mix(vec3(.292,.238,.198),vec3(.358,.300,.248),fract(vTag*13.7)),vec3(.285,.250,.224),step(.80,vTag)); own*=.66+.5*grain+.24*speck; N=normalize(N+.42*vec3(n2(vP.xz*2.3+vTag*30.)-.5,0.,n2(vP.xz*2.3+vTag*30.+17.)-.5)); float sun=disc(vP)*smoothstep(-.16,.12,h);
-    vec3 c=day(N,own,sun)*mix(.62,1.,smoothstep(-.12,.2,h))+lit(N,V,SUN,vec3(.04),.52+.2*grain,0.)*vec3(1.35,1.02,.72)*sun*.9; c=mix(c,GRIT*(.8+.4*grain),.85*smoothstep(.2,.03,h)); vec4 s=shot(vP,1.); c=mix(c,s.rgb,t);`, STREET);
-  plain.material.vertexShader = VERT.replace('n=mat3(instanceMatrix)*n;', 'mat3 im=mat3(instanceMatrix); n=im*(n/vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])));'); // they are flat: a stretched shape needs its normals the other way round
-  const setts = new THREE.InstancedMesh(one, plain.material, rows.length); setts.castShadow = setts.receiveShadow = false; setts.frustumCulled = false; k.group.remove(plain); k.group.add(setts); yield;
-  const lie = new THREE.Object3D(), lay = a => rows.forEach(([x, z, w, l, h, rx, ry, rz], i) => { const X = x, Z = z - STAND; lie.position.set(X * cos(a) + Z * sin(a), -37 + h * 0.5 - 0.15, -X * sin(a) + Z * cos(a) + STAND); lie.rotation.set(rx, ry + a, rz); lie.scale.set(w, max(0.05, 0.15 + h * 0.5), l); lie.updateMatrix(); setts.setMatrixAt(i, lie.matrix); });
-  // leaves, grit, grass, moss
-  const lies = k.add(small, `float kind=floor(vTag), own=fract(vTag); if(kind>4.) kind=1.; float sun=disc(vP); vec3 c, alb;
-    if(kind<.5){ alb=mix(vec3(.17,.145,.12),vec3(.34,.29,.235),own*own)*(.7+.6*n2(vP.xz*7.+vP.y*5.)); c=day(N,alb,sun)*mix(.5,1.,smoothstep(-37.05,-36.8,vP.y)); }
-    else if(kind<1.5){ bool plane=own<.5; float hue=fract(own*2.); vec2 p=vU; float edge_, rib=0., a=atan(p.y,p.x), l=length(p), side; vec2 ax=vec2(1.,0.);
-      if(plane){ float m=a>.475?(a>1.45?1.95:.95):a<-.475?(a<-1.45?-1.95:-.95):0.; ax=vec2(cos(m),sin(m)); } float along=dot(p,ax), off=abs(p.x*ax.y-p.y*ax.x); rib=smoothstep(.030,.008,off/(1.25-.6*along)); float v=fract((along-off*.85)*(plane?6.5:7.5)+(plane?0.:.3)); rib=max(rib,.62*smoothstep(.13,.02,abs(v-.5))*smoothstep(.55,.2,off)); edge_=smoothstep(.35,1.,l);
-      alb=mix(mix(vec3(.33,.185,.085),vec3(.40,.285,.135),smoothstep(.1,.6,hue)),vec3(.225,.130,.075),smoothstep(.45,.9,hue)); float blot=n2(p*3.1+own*70.)*.6+n2(p*9.+own*30.)*.4; alb*=.62+.72*blot; alb=mix(alb,alb*vec3(.55,.46,.42),smoothstep(.45,.9,edge_*.7+blot*.45)); alb=mix(alb,alb*1.35+vec3(.05,.035,.012),rib*.75); if(vU.x>5.) alb=vec3(.27,.15,.07);
-      N=normalize(N+.35*rib*vec3(ax.y,0.,-ax.x)*sign(p.y+.001)+.3*vec3(n2(p*11.+own*9.)-.5,0.,n2(p*11.+own*9.+5.)-.5)); float thin=max(dot(-N,SUN),0.); if(!gl_FrontFacing) alb=mix(alb,vec3(dot(alb,vec3(.4)))*vec3(1.1,.95,.75),.35)*1.12; c=day(N,alb,sun)+alb*alb*vec3(2.4,1.7,.8)*thin*sun+lit(N,V,SUN,vec3(.04),.45,0.)*vec3(1.35,1.02,.72)*sun*.6; }
-    else if(kind<2.5){ alb=mix(vec3(.10,.150,.030),vec3(.235,.235,.075),own*.7+.4*vU.x*vU.x)*(.8+.35*step(0.,vU.y)); c=day(N,alb,sun)*mix(.35,1.,smoothstep(0.,.45,vU.x))+alb*vec3(.8,.85,.3)*max(dot(-N,SUN),0.)*sun; }
-    else { float f=n2(vP.xz*16.+own*20.)*.6+n2(vec2(vP.x*33.,vP.y*33.+vP.z*31.))*.4; alb=mix(vec3(.060,.076,.024),vec3(.165,.172,.058),f*f*1.25+.15*own); N=normalize(N+.9*vec3(f-.5,.2,n2(vP.zx*18.)-.5)); c=day(N,alb,sun)*mix(.45,1.,smoothstep(-37.,-36.7,vP.y)); }`, STREET, { sides: true });
-  // the wind: the grass bends, and one leaf lifts a little on its stalk. The time stands still for whoever asked for less movement
-  lies.material.vertexShader = VERT.replace('void main(){', 'uniform float uTime; void main(){').replace('vP=p.xyz;', `float gust=.6+.4*sin(uTime*.31); gust*=gust; if(tag>4.9){ float a=gust*(.13+.06*sin(uTime*4.7)+.035*sin(uTime*7.9+1.)); vec2 d=vec2(${cos(2.5).toFixed(4)},${(-sin(2.5)).toFixed(4)}); vec3 o=vec3(${STIRS[0].toFixed(2)},-37.,${STIRS[1].toFixed(2)})-vec3(d.x,0.,d.y)*1.9, q=p.xyz-o; float w=dot(q.xz,d), e=w*cos(a)-q.y*sin(a); if(w>0.){ p.xyz=o+vec3(q.x+d.x*(e-w),w*sin(a)+q.y*cos(a),q.z+d.y*(e-w)); } } else if(tag>=2.&&tag<3.) p.xz+=uv.x*uv.x*gust*vec2(.16,-.10)*sin(uTime*2.1+position.x*3.+tag*9.); vP=p.xyz;`);
-  // an upright window sees only a slice of it: there it is turned about the eye until the menu has the sky behind it. A phone turned on its side then needs the whole picture
-  let asked = !SLIM; k.fit = (w, h) => { const a = upright(w, h) ? -clamp(0.187 + (halfHigh(w, h) * w / h - 27.5) * 0.0056, 0.187, 0.25) : 0; u.uTurn.value.set(cos(a), sin(a)); set.geometry.copy(place.clone().rotateY(a).translate(0, 0, STAND)); set.geometry.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(24), 1)); lay(a); setts.instanceMatrix.needsUpdate = true;
-    if (!asked && w / h > 0.7) { asked = true; whole('yard').then(t => { t.anisotropy = 8; k.keep(t); k.r.initTexture(t); u.uBake.value = t; u.uCut.value.set(0, 1); }).catch(() => { asked = false; }); } };
-  plinth(k, 'yard', '');
-  k.word({ text: 'YARD', big: 17.5, z: -48, deep: 5 }, YARD, `
-    float face=smoothstep(.6,.9,abs(N.z)), worn=n2(vP.xy*.35)*.6+n2(vP.xy*2.1)*.4; N=normalize(N+face*vec3((n2(vP.xy*.05)-.5)*.10,(vP.y-38.)*.030+(n2(vP.xy*.05+5.)-.5)*.10,0.)); // cut from thick sheet, blued like the hands, and a little hollow: the top of a letter shows the ground, its foot the sky
-    float roll=n2(vec2(vP.x*5.,vP.y*.22))*.6+n2(vec2(vP.x*13.,vP.y*.5+4.))*.4-.5, heat=n2(vP.xy*.075+2.); vec3 R=reflect(-V,normalize(N+vec3(roll*.05*face,0.,0.))), alb=mix(vec3(.034,.050,.125),mix(vec3(.020,.042,.122),vec3(.052,.040,.118),smoothstep(.45,.95,heat)*.35),face)*(.90+.12*worn+.30*roll*face); // the fire leaves it deep blue, towards violet where it was hotter, and the lines of the rolling show
-   
-    float sun=leaves(vP); vec3 m=view(R,2.4+worn); vec3 c=m*alb*mix(1.3,3.9,smoothstep(.12,.62,dot(m,vec3(.3,.5,.2))))*mix(1.,.62+.62*smoothstep(47.,30.,vP.y),face)+lit(N,V,SUN,alb*2.4,.30+.10*worn,1.)*vec3(1.,.87,.68)*sun*3.4+alb*vec3(.20,.24,.30);`);
-  motes(k, 36, [130, 70, 90], [0, 6, -15], 0.26, [0.60, 0.52, 0.36]);
 }
 
 // ---------------------------------------------------------------- the night post: the Post Office Railway under Mount Pleasant, lamps far off, water between the rails
@@ -210,16 +136,14 @@ function* iron() { // rail 0, what holds it 1, loose bolts 2, grit and rust 3
   const g = merge(list); g.computeVertexNormals(); return g;
 }
 function* night(k) {
-  const { light, top, block: stone, rest: [view] } = k.baked; light.anisotropy = 8; k.keep(light, top, view); const u = Object.assign(k.u, { uLamp: { value: 1 }, uBake: { value: light }, uView: { value: view }, uCut: { value: new THREE.Vector2(...(SLIM ? TUBE_SLICE : [0, 1])) }, uCast: { value: null } }); for (const t of [light, view, top]) { k.r.initTexture(t); yield; }
-  const small = yield* iron(), dark = shades(k.r, small, stone, 'vec2(-.91,1.33)', '38.'); k.keep(dark); u.uCast.value = dark.texture; yield;
+  yield* photo(k, 'night', TUBE_SLICE, [0, 0, 0], [0, 0, 0]); k.u.uLamp = { value: 1 }; const u = k.u, stone = k.baked.block;
+  const small = yield* iron(), dark = shades(k.r, small, stone, 'vec2(-.91,1.33)', '38.'); k.keep(dark); u.uCast = { value: dark.texture }; yield;
   k.add(tube(), `vec3 c=shot(vP); if(vP.y<-37.9){ vec3 s=lost(vP); c*=beside(vP)*s.x*s.y*s.z; } c=mist(c,vP);`, TUNNEL, { sides: true }); yield;
   k.add(small, `float kind=floor(vTag), own=fract(vTag), h=vP.y+38., spot=fbm(vec2(vP.z*.9+own*30.,h*1.7)), fine=n2(vec2(vP.x*3.+vP.z*7.,h*8.+vP.x*5.)); vec3 alb=mix(vec3(.088,.058,.042),vec3(.050,.045,.045),smoothstep(.35,.7,spot))*(.6+.7*fine); float ro=.62, me=.35;
     if(kind<.5){ float worn=smoothstep(1.98,2.06,h)*smoothstep(.62,.5,abs(N.y-1.)+.0)*(.45+.55*smoothstep(.2,.6,n2(vP.xz*vec2(1.1,.12)))); alb=mix(alb,vec3(.36,.37,.39),worn*.9); ro=mix(ro,.26,worn); me=mix(me,1.,worn); N=normalize(N+vec3(n2(vP.xz*vec2(3.,.3))-.5,0.,n2(vP.xz*vec2(2.,.2)+7.)-.5)*.10); }
     else if(kind>2.5) alb=own>.5?vec3(.150,.066,.030)*(.5+.8*fine):vec3(.115,.108,.100)*(.6+.7*fine);
     vec3 way=LAMP-vP, R=reflect(-V,N); float near=2600./(dot(way,way)+2600.); vec3 c=alb*(vec3(.55,.72,.86)*max(dot(N,KEY),0.)*.75+vec3(.10,.125,.15)*(.6+.4*N.y))+(lit(N,V,normalize(way),alb,ro,me)*3.2*near+lit(N,V,normalize(DEEP-vP),alb,ro,me)*.22)*GLOW*uOn+view(R,1.5+ro*6.)*mix(vec3(.03),alb,me)*1.4;
     c*=mix(.35,1.,smoothstep(.0,.7,h))*beside(vP); c*=mix(1.,.45,smoothstep(50.,110.,vP.z)); if(kind<1.5) c=mix(c,shot(vP),smoothstep(-34.,-66.,vP.z)); c=mist(c,vP);`, TUNNEL, { sides: true }); yield;
-  // a phone turned on its side needs the whole picture
-  let asked = !SLIM; k.fit = (w, h) => { if (asked || w / h <= 0.7) return; asked = true; whole('night').then(t => { t.anisotropy = 8; k.keep(t); k.r.initTexture(t); u.uBake.value = t; u.uCut.value.set(0, 1); }).catch(() => { asked = false; }); };
   plinth(k, 'night', 'uniform float uLamp;', { level: 'uLamp' });
   // The water that stands on the floor, between the rails. This sheet only adds what the water mirrors, and is not there where it is dry
   k.add(sheet(130, 150, 10, -37.9, 15, -PI / 2), `vec2 p=vP.xz, h=vec2(.6,0.), a1=(p-vec2(31.,27.))/vec2(12.,17.), a2=(p-vec2(-15.,34.))/vec2(10.,15.); float u=p.x-.32*p.y, strip=max(smoothstep(10.5,7.,abs(u-21.5)),smoothstep(9.5,6.,abs(u+25.)));
@@ -301,59 +225,42 @@ float mine(vec3 P, vec3 V){ vec3 q=P-uPiece+vec3(-V.x,V.y,-V.z)*(P.z-uPiece.z)/m
   k.mirror = -36; motes(k, 40, [120, 60, 90], [0, 12, -45], 0.32, [0.55, 0.66, 0.55]);
 }
 
-// ---------------------------------------------------------------- the lamplighter: a dark lacquered store full of opal globes. They light one after another as you come in
-export const GLOBES = [[0, 4, -98, 36], [-86, 4, -92, 23], [67, -5, -98, 20], [-150, 22, -124, 30], [156, -4, -90, 19], [-46, -14, -132, 14], [40, -14, -130, 12]];
-const LIT = [0.78, 0.55, 0.66, 0.45, 0.6, 0.72, 0.5]; // when each of them is lit, on the way in
-const LAMPS = STONE + `
-uniform sampler2D uBake, uRelief; uniform vec3 uThree; uniform vec4 uG[7]; uniform float uL[7]; const vec3 FIRE=vec3(1.,.72,.43);
-vec3 warm(vec3 P, vec3 N, vec3 V, vec3 alb, float ro, float me){ vec3 s=vec3(0.); for(int i=0;i<7;i++){ vec3 l=uG[i].xyz-P; float d2=dot(l,l), r=uG[i].w; vec3 L=l/sqrt(d2); float a=max(ro,min(.9,r/sqrt(d2)*.55)); s+=(lit(N,V,L,alb,a,me)+alb*(1.-me)*.10*max(0.,dot(N,L)*.5+.5))*uL[i]*min(1.,r*r/(d2+1.)); } return s*FIRE*3.; }
-vec3 mirrored(vec3 P, vec3 R, float ro){ float all=0., lit_=0.; for(int i=0;i<7;i++){ vec3 o=P-uG[i].xyz; float b=dot(o,R); if(b>0.) continue; float r=uG[i].w, w=r*.08-b*ro, d2=max(dot(o,o)-b*b,0.); if(d2>(r+w)*(r+w)) continue; /* it does not reach this dot */ float k=smoothstep(w,-w,sqrt(d2)-r); all+=k; lit_+=k*uL[i]; } return vec3(.020,.011,.007)+vec3(.035,.022,.016)*smoothstep(-.2,.9,R.y)+vec3(.05,.045,.045)*(all-lit_)+FIRE*vec3(1.5,1.7,2.)*1.25*lit_; }`;
-// the same for wood, which is dull: the seven are first added up to one light. It changes so slowly that the points of a grid, 5 mm apart, are enough to ask for it: the wall and the counter fill the window, and every dot of them asked seven lamps
-const WOOD = LAMPS + `varying vec4 vS; vec3 soft(vec3 N, vec3 V, vec3 alb, float ro){ vec3 S=vS.xyz; float m=length(S); return (lit(N,V,S/max(m,1e-4),alb,ro,0.)*m+alb*.05*max(0.,vS.w+dot(N,S)))*FIRE*3.; }`;
-const GRID = 5, wood = (m, more = '') => { m.material.vertexShader = VERT.replace('void main(){', 'uniform vec4 uG[7]; uniform float uL[7]; uniform vec3 uEye; varying vec4 vS; ' + KIT.match(/vec3 lit\([^]*?\n[^]*?\n/)[0] + 'void main(){').replace('vP=p.xyz;', 'vP=p.xyz; vS=vec4(0.); for(int i=0;i<7;i++){ vec3 l=uG[i].xyz-vP; float d2=dot(l,l); vS+=vec4(l*inversesqrt(d2),1.)*uL[i]*min(1.,uG[i].w*uG[i].w/(d2+1.)); } ' + more); m.renderOrder = 1; }; // drawn after the rest, so that nothing is worked out behind the globes
-// what is the same for a whole globe, or changes evenly over it, is worked out at its points and not in every dot
-const each = (m, names, code) => { m.material.vertexShader = VERT.replace('void main(){', `uniform vec4 uG[7]; uniform float uL[7]; uniform vec3 uEye; uniform float uTime; ${names} void main(){`).replace('vP=p.xyz;', `vP=p.xyz; vec4 g=uG[int(tag+.5)]; float on=uL[int(tag+.5)]; ${code}`); };
-const fine = (w, h, x, y, z, rx = 0) => new THREE.PlaneGeometry(w, h, Math.ceil(w / GRID), Math.ceil(h / GRID)).rotateX(rx).translate(x, y, z);
-// the brass feet, turned on a lathe: how far from the middle, how high, in parts of the globe's own size. Small ones stand on the same foot, only lower
-function* feet() {
-  const list = [], F = -38; for (const [x, y, z, r] of GLOBES) { const rim = y - r * 0.87 - F, s = min(1, (rim - r * 0.2) / (r * 0.24)), up = h => rim - (0.52 - h) * r, low = h => h * r * s;
-    const line = [[0, 0], [0.655, 0], [0.665, 0.012], [0.665, 0.032], [0.65, 0.045], [0.61, 0.05], [0.595, 0.062], [0.58, 0.066], [0.46, 0.088], [0.33, 0.12], [0.235, 0.158], [0.205, 0.178], [0.215, 0.186], [0.215, 0.202], [0.175, 0.212], [0.142, 0.235]].map(([a, h]) => [a * r, low(h)]).concat([[0.135, 0.33], [0.155, 0.335], [0.165, 0.348], [0.155, 0.361], [0.165, 0.368], [0.25, 0.382], [0.36, 0.415], [0.46, 0.455], [0.545, 0.505], [0.60, 0.53], [0.612, 0.54], [0.612, 0.572], [0.60, 0.582], [0.53, 0.575]].map(([a, h]) => [a * r, up(h)]));
-    list.push(new THREE.LatheGeometry(line.map(q => new THREE.Vector2(...q)), 72).translate(x, F, z)); // the three screws that hold the glass
-    for (let i = 0; i < 3; i++) { const a = 0.5 + i * TAU / 3 + x; list.push(new THREE.CylinderGeometry(r * 0.012, r * 0.012, r * 0.10, 10).rotateX(PI / 2).translate(0, F + up(0.556), r * 0.60).rotateY(a).translate(x, 0, z), new THREE.CylinderGeometry(r * 0.032, r * 0.032, r * 0.028, 18).rotateX(PI / 2).translate(0, F + up(0.556), r * 0.655).rotateY(a).translate(x, 0, z)); } yield; }
-  return shared(list.map(g => [g]));
-}
-// The picture of the lit wall. In the middle, 300 x 110 mm, its dots lie exactly on those of the photograph, so that nothing gets softer; outside of it, seen only on the way in, there are a quarter as many. Kept as roots: the dark steps stay fine
-const LAID = 'vec2 laid(vec2 p){ vec2 q=vec2(p.x,p.y-17.), m=vec2(150.,55.), i=clamp(q,-m,m); return ((i+(q-i)*.25)*2048./270.+vec2(1422.8,417.748))/vec2(2848.,988.); }';
-function boards(k, live) {
-  const t = new THREE.WebGLRenderTarget(2848, 988, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), g = fine(600, 190, 0, 57, -170), still = live.clone(); g.setAttribute('tag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); k.keep(t); k.u.uWall = { value: t.texture };
-  still.uniforms = { ...k.u, uEye: { value: new THREE.Vector3(0, 0, STAND) }, uMirror: { value: 0 }, uL: { value: GLOBES.map(() => 1) } }; still.depthTest = false; still.vertexShader = live.vertexShader.replace('void main(){', LAID + 'void main(){').replace(/gl_Position=[^;]*;/, 'gl_Position=vec4(laid(p.xy)*2.-1.,0.,1.);'); still.fragmentShader = live.fragmentShader.replace(/gl_FragColor=[^]*/, 'gl_FragColor=vec4(sqrt(clamp(c/.7,0.,1.))+(h2(gl_FragCoord.xy)-.5)/255.,1.); }');
-  const m = new THREE.Mesh(g, still), cam = new THREE.Camera(), r = k.r; m.frustumCulled = false; let card; k.paint = () => { if (card === r.properties) return; card = r.properties; r.setRenderTarget(t); r.render(m, cam); r.setRenderTarget(null); }; // asked for again when the graphics card has lost its pictures
-  k.ready = async () => { r.setRenderTarget(t); const done = r.compileAsync(m, cam); r.setRenderTarget(null); await done; k.paint(); };
-  const wall = k.add(g, 'vec3 c=texture2D(uWall,vU).rgb; c*=c*vTag;', 'uniform sampler2D uWall;', { sides: true }); wall.renderOrder = 1;
-  wall.material.vertexShader = VERT.replace('void main(){', 'uniform vec4 uG[7]; uniform float uL[7]; ' + LAID + 'void main(){').replace('vU=uv;', 'vU=laid(position.xy);').replace('vTag=tag;', 'float on=.014, all=.014; for(int i=0;i<7;i++){ vec3 l=uG[i].xyz-vP; float d2=dot(l,l), e=(max(l.z,0.)*inversesqrt(d2)*1.05+.05)*min(1.,uG[i].w*uG[i].w/(d2+1.)); all+=e; on+=e*uL[i]; } vTag=.7*on/all;');
+// ---------------------------------------------------------------- the lamplighter: a wet square at blue hour. Its lamps light one after another as you come in
+export const GLOBES = [[0, 4, -98, 36], [-86, 4, -92, 23], [67, -5, -98, 20], [-150, 22, -124, 30], [156, -4, -90, 19], [-46, -14, -132, 14], [40, -14, -130, 12]]; // the lamps the gold mirrors (watch.js): where, how large
+const LIT = [0.78, 0.55, 0.62, 0.70]; // when each lantern of the post is lit, on the way in
+const FLAMES = [[0, 40.15, 0], ...[0, 1, 2].map(i => [6.2 * cos(0.35 + i * TAU / 3), 36.7, 6.2 * sin(0.35 + i * TAU / 3)])]; // in the middle of its glass, from the foot of the post
+const SQUARE = SHOT + `
+uniform vec3 uG[4]; uniform float uL[4]; const vec3 FIRE=vec3(1.,.68,.36); const float GAIN=1.25; float shine(){ return dot(vec4(uL[0],uL[1],uL[2],uL[3]),vec4(.25)); }
+vec3 warm(vec3 P, vec3 N, vec3 V, vec3 alb, float ro, float me){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ vec3 l=uG[i]+uPost-P; float d=dot(l,l); s+=lit(N,V,l/sqrt(d),alb,ro,me)*uL[i]*110./(d+12.); } return s*FIRE; } // what the four lanterns give`;
+// the post, after those in the photograph: a stepped foot with eight sides, a turned column, three scrolled arms. iron 0, the panes 1 and up
+function* lamp() {
+  const list = [], put = (g, tag = 0) => list.push([g, tag]), flat = g => { const q = g.toNonIndexed(); q.computeVertexNormals(); return q; };
+  put(flat(lathe(8, [[0, 0], [2.6, 0], [2.6, 2.1], [2.35, 2.5], [2.35, 3.3], [1.95, 3.7], [0, 3.7]])));
+  put(lathe(48, [[1.95, 3.7], [2.05, 4.0], [2.15, 4.35], [2.0, 4.7], [1.55, 5.1], [1.36, 5.8], [1.28, 9.4], [1.4, 9.9], [1.58, 10.2], [1.4, 10.6], [1.1, 11], [0.98, 11.8], [0.92, 14.8], [1.08, 15.3], [1.24, 15.6], [1.02, 16], [0.72, 16.6], [0.78, 17.2], [1.02, 18], [1.0, 18.8], [0.72, 20], [0.6, 20.6], [0.68, 20.9], [0.52, 21.3], [0.42, 31.2], [0.62, 31.5], [0.68, 31.8], [0.5, 32.2], [0.52, 33.8], [0.72, 34.1], [0.5, 34.5], [0.34, 35.6], [0.3, 37], [0.52, 37.3], [0.9, 37.8]])); yield;
+  const spiral = (x, y, r, from, way) => Array.from({ length: 15 }, (_, i) => { const q = i / 14, a = from + way * q * 8, s = r * (1 - 0.8 * q); return new THREE.Vector3(x + cos(a) * s, y + sin(a) * s, 0); }), tube = (line, r, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), n, r, 8), P = q => q.map(([x, y]) => new THREE.Vector3(x, y, 0));
+  for (const i of [0, 1, 2]) { const a = -(0.35 + i * TAU / 3); for (const g of [tube(P([[0.3, 33.3], [1.5, 34], [2.8, 33.2], [3.5, 31.6], [4.7, 30.8], [5.9, 31.5], [6.2, 32.8], [6.2, 34.2]]), 0.24, 48), tube(spiral(2.5, 31.9, 0.95, 0.6, 1), 0.16, 40), tube(spiral(4.75, 32.2, 0.75, -1.2, -1), 0.14, 36), tube(spiral(1.3, 32.4, 0.6, 1.6, -1), 0.13, 30)]) put(g.rotateY(a)); }
+  // the lanterns: six panes in thin bars, wider at the top, a roof with a finial
+  for (const [i, [x, y, z]] of FLAMES.entries()) { const on = g => g.translate(x, y, z), turn = g => g.rotateY(0.3 + i); put(on(turn(flat(new THREE.CylinderGeometry(1.6, 1.02, 3.3, 6, 1, true)))), 1 + i);
+    for (let j = 0; j < 6; j++) { const c = j * TAU / 6, bar = (r0, y0, r1, y1, c1 = c) => new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(r0 * sin(c), y0, r0 * cos(c)), new THREE.Vector3(r1 * sin(c1), y1, r1 * cos(c1))), 1, 0.085, 6); for (const g of [bar(1.03, -1.65, 1.62, 1.65), bar(1.62, 1.65, 1.62, 1.65, c + TAU / 6), bar(1.03, -1.65, 1.03, -1.65, c + TAU / 6)]) put(on(turn(g))); }
+    put(on(turn(flat(lathe(6, [[1.85, 1.6], [1.85, 1.78], [1.2, 2.3], [0.62, 2.6], [0.62, 2.95], [0, 3.1]]))))); put(on(lathe(16, [[0.3, 2.9], [0.4, 3.15], [0.2, 3.4], [0.26, 3.6], [0.12, 3.85], [0, 4.4]]))); put(on(lathe(20, [[0, -2.5], [0.3, -2.45], [0.42, -2.1], [0.95, -1.85], [1.12, -1.72], [1.12, -1.6], [0, -1.6]]))); yield; }
+  return merge(list);
 }
 function* lamplighter(k) {
-  const { light, rest: [relief] } = k.baked; for (const t of [light, relief]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } k.keep(light, relief, k.baked.top); Object.assign(k.u, { uG: { value: GLOBES.map(g => new THREE.Vector4(...g)) }, uL: { value: GLOBES.map(() => 1) }, uThree: { value: new THREE.Vector3(1, 1, 1) }, uBake: { value: light }, uRelief: { value: relief } }); for (const t of [light, relief, k.baked.top]) { k.r.initTexture(t); yield; }
-  // The wall is a real one, photographed with its relief (bake/lamplighter2.py), 270 mm of it and then again. Its light is worked out once, as the visitor sees it who stands before the watch, and kept as a picture; the points of the grid know how much of it each globe gives, so each of them can wake its own part of the wood. Before it runs a real skirting, lit live
-  const skirt = new THREE.ExtrudeGeometry(new THREE.Shape([[0, -38], [-4.6, -38], [-4.6, -30.6], [-4.2, -30], [-3.2, -29.7], [-2.9, -29.2], [-2.7, -28.2], [-1.6, -27.4], [-1.2, -26.6], [0, -26.4]].map(q => new THREE.Vector2(...q))), { depth: 600, steps: 600 / GRID, bevelEnabled: false }).rotateY(PI / 2).translate(-300, 0, -170);
-  const rail = k.add(shared([[skirt, 1]]), `bool rail=vTag>.5; vec2 q=rail?vec2(.18+.04*clamp((vP.y+38.)/12.+(vP.z+165.)*.03,0.,1.),vP.x/270.):vec2(vP.x/270.+.1,(vP.y+27.)/270.); vec3 r=texture2D(uRelief,q).rgb, alb=texture2D(uBake,q).rgb*.30; vec2 n=(r.xy*2.-1.)*1.25; N=normalize(N+(rail?vec3(n.y,n.x,0.)*.5:vec3(n,0.)));
-    float ro=.26+.42*r.b, F=.04+.5*pow(1.-max(dot(N,V),0.),5.); vec3 c=soft(N,V,alb,ro)*1.5+mirrored(vP,reflect(-V,N),.34)*F*.9+alb*vec3(.05,.042,.04); c*=mix(.42,1.,smoothstep(-38.,-24.,vP.y))*mix(1.,.34,smoothstep(38.,96.,vP.y));`, WOOD, { sides: true }); wood(rail); yield; boards(k, rail.material); yield;
-  k.add(yield* feet(), `vec3 brass=vec3(1.,.70,.33)*(.80+.30*fbm(vP.xy*.35+vP.z)); N=normalize(N+(n2(vec2(vP.y*9.,3.))-.5)*vec3(0.,.05,0.)); vec3 R=reflect(-V,N); vec3 c=mirrored(vP,R,.09)*brass*1.05+warm(vP,N,V,brass,.30,1.)*.55+brass*.012; c*=mix(.45,1.,smoothstep(-38.,-36.6,vP.y));`, LAMPS, { sides: true }); yield;
-  plinth(k, 'lamplighter', LAMPS.replace(STONE, ''), { level: '(.12+.88*dot(uThree,vec3(1./3.)))', polish: `float stone=step(vP.y,-34.87)+step(-34.07,vP.y); vec3 seenIn=mix(mirrored(vP,R,.09)*(.86+.28*n2(vP.xz*.35)),vec3(.020,.010,.006),strap); vec3 brass=vec3(1.,.72,.34); c*=mix(1.75,1.,step(-34.87,vP.y))*mix(1.,.34+.40*smoothstep(0.,2.6,max(abs(vP.x-uBlock.x)-uBlock.z+2.7,abs(vP.z-uBlock.y)-uBlock.w+2.7)),step(.9,N.y)*step(vP.y,-34.87)); /* the lower block stands clear of the dark counter; on its top lies the shade of the upper one */
-    c=mix(c+brass*(mirrored(vP,R,.12)*.9+FIRE*(.16+1.1*exp(-pow((vP.x+11.)/7.,2.))+.55*exp(-pow((vP.x-13.)/3.5,2.)))*(.75+.5*n2(vec2(vP.x*.7,vP.y*26.)))*max(N.z,.25)*dot(uThree,vec3(1./3.))),c,stone); /* the brass line shows the lamps behind the visitor */
-    c+=stone*(seenIn*F*.17*mix(.38,1.,step(-34.07,vP.y)) /* the upper block stands in the way */ *mix(1.,t.a,.35*here)+lit(N,V,normalize(vec3(-30.,30.,60.)),vec3(0.),.24,0.)*FIRE*.5*dot(uThree,vec3(1./3.)));` });
-  wood(k.add(fine(600, 354, 0, -38, 7, -PI / 2), `vec2 p=vP.xz; float near=1.; if(p.y<-45.) for(int i=0;i<7;i++){ /* no globe stands nearer than that */ vec2 a=(p-uG[i].xz)/uG[i].w; float d=dot(a,a); if(d<1.7) near*=1.-.6*exp(-max(sqrt(d)-.655,0.)*11.); } vec3 wood=(mix(vec3(.050,.021,.010),vec3(.105,.047,.021),fbm(vec2(p.x*.03,p.y*.6)))*vS.x+vS.y)*FIRE*1.5*near*mix(1.,.15,smoothstep(-70.,40.,p.y)); N=normalize(vec3((n2(p*.11)-.5)*.010,1.,(n2(p*.11+4.)-.5)*.014)); float nv=max(dot(N,V),0.), F=.035+.80*pow(1.-nv,4.6); vec2 bend=N.xz*vec2(.35,.6); vec3 s=seen(vP,bend,1.2).rgb*.55+seen(vP,bend,3.6).rgb*.45; s*=mix(1.,.22,smoothstep(-5.,75.,p.y)); /* it fades towards the visitor, where the words lie on it */ vec3 c=(wood+s*1.35*F)*beside(vP)*mix(.55,1.,under(vP,24.));`, WOOD, { floor: true }), 'vec3 S=vS.xyz, up=vec3(0.,1.,0.), V=normalize(uEye-vP); float m=length(S), shine=lit(up,V,S/max(m,1e-4),vec3(0.),.5,0.).x*m; vS=vec4(max(S.y,0.)+.05*max(0.,vS.w+S.y),shine,0.,0.);'); yield; // flat and dull, so its shine can be asked for at the points as well // it runs on to the water of the reservoir: through the arch no gap is seen between them
-  // opal glass: white glass blown inside clear. Brightest before the flame, dimmer and warmer where one looks along the wall, with the clear skin as a thin line round the edge
-  const own = 'varying vec3 vO; varying vec4 vQ; varying float vR;', glow = 'varying vec3 vO;';
-  each(k.add(shared(GLOBES.map(([x, y, z, r], i) => [new THREE.SphereGeometry(r, 64, 48).translate(x, y, z), i])), `float on=vQ.z, fl=vQ.w; vec3 o=vO; vec2 q=vQ.xy; float nv=clamp(dot(N,V),0.,1.), rr=sqrt(1.-nv*nv);
-    float flame=exp(-dot((q+vec2(0.,.10))*vec2(1.,.86),(q+vec2(0.,.10))*vec2(1.,.86))*3.1), body=pow(nv,.62), cloud=.96+.08*n2(o.xy*2.3+vTag*5.);
-    vec3 glow=(mix(vec3(.50,.255,.105),vec3(.98,.68,.385),body)+vec3(.92,.74,.50)*flame)*fl*cloud*mix(.55,1.,smoothstep(-1.02,-.62,o.y))*mix(.90,1.,smoothstep(1.,.2,o.y)); float w=fwidth(rr)*1.2, skin=smoothstep(.955-w,.965+w,rr), lip=smoothstep(.982-w,.992+w,rr); glow*=1.-.24*skin; glow+=vec3(.26,.17,.09)*lip;
-    vec3 R=reflect(-V,N); float F=.04+.8*pow(1.-nv,4.6); vec3 cold=vec3(0.); if(on<1.) cold=vec3(.060,.053,.048)*(.35+.65*(o.y*.5+.5))*(1.-.4*skin)+warm(vP,N,V,vec3(.42,.38,.34),.4,0.)*.30; vec3 c=mix(cold,glow,on)+mirrored(vP+N*vR*.02,R,.03)*F*mix(.7,.30,on);`, LAMPS + own), own, 'vec3 o=(vP-g.xyz)/g.w, e=normalize(uEye-g.xyz), side=normalize(cross(vec3(0.,1.,0.),e)); vO=o; vR=g.w; vQ=vec4(dot(o,side),dot(o,cross(e,side)),on,.985+.015*sin(uTime*7.+tag*3.)*sin(uTime*3.1+tag));'); yield;
-  // what the lit globes give to the air around them
-  each(k.add(merge(GLOBES.map(([x, y, z, r], i) => [new THREE.CircleGeometry(r * 3.2 / cos(PI / 24), 24).translate(x, y, z + 2), i])), `float d=max(0.,1.-length(vO.xy)); vec3 c=FIRE*vec3(1.,.92,.85)*.05*vO.z*d*d*d;`, LAMPS + glow, { glow: true }), glow, 'vO=vec3((vP.xy-g.xy)/g.w/3.2,on);');
-  k.mirror = -38; k.word({ text: 'LAMPLIGHTER', big: 15.6, z: -40, deep: 4 }, LAMPS, `
-    vec3 alb=vec3(1.,.72,.34); vec3 M=normalize(N+vec3((vP.x)*.0016,.14+(vP.y-30.)*.012,0.)+vec3(0.,(n2(vP.xy*vec2(.05,2.2))-.5)*.07,0.)); vec3 R=reflect(-V,M); float face=smoothstep(.6,.9,N.z); vec3 c=mirrored(vP,R,.12)*alb*1.2+alb*vec3(1.,.72,.42)*face*(.50+.22*fbm(vP.xy*vec2(.05,.4)))*uOn+warm(vP,N,V,alb,.4,1.);`);
-  motes(k, 46, [130, 70, 90], [0, 4, -30], 0.3, [0.8, 0.5, 0.22]);
+  k.u.uG = { value: FLAMES.map(q => new THREE.Vector3(...q)) }; k.u.uL = { value: LIT.map(() => 1) };
+  yield* photo(k, 'lamplighter', [0.322998046875, 0.35400390625], [57, -38, -12], [36, -38, -100]); const [walls, ground] = street(-38, [[-298, -213], [-213, -685]], [[199, -88], [140, -785]], -900);
+  k.add(walls, 'if(uMirror>.5) discard; /* the wet stone in the photograph shows them already */ vec3 c=shot(vP)*GAIN*mix(.16,1.,uOn);', STONE + SQUARE, { sides: true }); yield;
+  // the wet ground. What is not in the photograph is mirrored live, drawn out downwards and broken by the stones, and the post throws its own light
+  k.add(ground, `vec3 s=shot(vP), c=s*GAIN*mix(.16,1.,uOn)*beside(vP)*near(vP,2.6); float wet=smoothstep(.02,.22,dot(s,vec3(.33)))*.55+.45, w=n2(vP.xz*.55); vec3 l=uPost+vec3(0.,37.,0.)-vP; float d=dot(l,l); c+=s*FIRE*shine()*5200./(d+900.)*l.y/sqrt(d)*beside(vP)*near(vP,2.6);
+    vec2 bend=vec2((w-.5)*.012+(n2(vP.xz*1.9)-.5)*.006,(n2(vP.xz*.35+7.)-.5)*.02); float nv=max(dot(N,V),0.), F=.02+.98*pow(1.-nv,5.); vec4 m=vec4(0.); for(int i=0;i<5;i++){ float q=float(i)-2.; m+=seen(vP,bend+vec2(0.,q*.012),2.4)*(.30-.07*abs(q)); } m/=1.08; c=c*(1.-.6*m.a*F)+m.rgb*F*wet*1.5;`, STONE + SQUARE, { floor: true, sides: true }); yield;
+  const post = k.add(yield* lamp(), `float h=vP.y+38., i=vTag-1., f=n2(vP.xy*1.7+vP.z), run=fbm(vec2(vP.x*1.1+vP.z*1.3,h*.4)); vec3 c; if(i<-.5){ N=normalize(N+(vec3(n2(vP.xy*1.5),n2(vP.yz*1.5+9.),n2(vP.zx*1.5+5.))-.5)*.08);
+      vec3 alb=mix(vec3(.030,.036,.030),vec3(.070,.062,.036),smoothstep(.45,.75,run))*(.7+.6*f); c=dusk(N,V,alb,.38+.2*f,0.)*vec3(1.1,.95,.75)*mix(.2,1.,uOn)+warm(vP,N,V,alb,.36,.25)*2.; c*=mix(.4,1.,smoothstep(0.,1.6,h)); }
+    else { vec3 g=uG[int(i+.5)]+uPost, e=normalize(uEye-g), o=vP-g; float on=uL[int(i+.5)]; vec3 q=o-e*dot(o,e); float r=dot(q*vec3(1.,.72,1.),q*vec3(1.,.72,1.)); c=on*(vec3(1.,.40,.02)*.8+vec3(1.,.80,.14)*1.3*exp(-r*1.3))*(.94+.1*n2(o.xy*2.3)); }`, STONE + SQUARE, { sides: true }); post.material.vertexShader = POSTED; yield;
+  // damp air round them. It lies behind the whole post, so it cuts through no lantern, and is measured from the flame to the line of sight, so it stays round the flame when the camera moves
+  const air = k.add(merge(FLAMES.map(([x, y], i) => [new THREE.CircleGeometry(20, 32).translate(x, y, -9), i])), 'int i=int(vTag+.5); vec3 eye=uEye; if(uMirror>.5) eye.y=2.*uLevel-eye.y; float d=max(0.,1.-length(cross(uG[i]+uPost-eye,normalize(vP-eye)))/12.); vec3 c=vec3(1.,.58,.24)*uL[i]*(.30*d*d*d+.8*pow(d,5.));', STONE + SQUARE, { glow: true }); air.material.vertexShader = POSTED; yield;
+  plinth(k, 'lamplighter', SQUARE, { level: '(.10+.90*uOn)', polish: `float stone=step(vP.y,-34.87)+step(-34.07,vP.y); vec3 brass=vec3(1.,.72,.34), seenIn=mix(mix(view(R,1.6),vec3(1.,.8,.62)*dot(view(R,1.6),vec3(.33)),.6),vec3(.020,.010,.006),strap)*uOn; c*=mix(1.75,1.,step(-34.87,vP.y))*mix(1.,.34+.40*smoothstep(0.,2.6,max(abs(vP.x-uBlock.x)-uBlock.z+2.7,abs(vP.z-uBlock.y)-uBlock.w+2.7)),step(.9,N.y)*step(vP.y,-34.87)); /* on the top of the lower block lies the shade of the upper one */
+    c=mix(c+brass*view(normalize(R+vec3(0.,.12*(n2(vec2(vP.x*.7,vP.y*26.))-.5),0.)),3.)*1.6*uOn+warm(vP,N,V,brass,.35,1.),c,stone); c+=stone*(seenIn*F*.45*mix(.38,1.,step(-34.07,vP.y)) /* the upper block stands in the way */ *mix(1.,t.a,.35*here)+warm(vP,N,V,vec3(.02),.26,0.));` }); yield;
+  k.mirror = -38; k.word({ text: 'LAMPLIGHTER', big: 15.6, z: -40, deep: 4 }, STONE + SQUARE, `
+    vec3 alb=vec3(1.,.72,.34); vec3 M=normalize(N+vec3((vP.x)*.0016,.14+(vP.y-30.)*.012,0.)+vec3(0.,(n2(vP.xy*vec2(.05,2.2))-.5)*.07,0.)); vec3 R=reflect(-V,M); float face=smoothstep(.6,.9,N.z); vec3 s=view(R,2.6), c=mix(s,vec3(1.,.86,.70)*dot(s,vec3(.33)),.75)*alb*1.2*uOn+alb*vec3(1.,.72,.42)*face*(.62+.24*fbm(vP.xy*vec2(.05,.4)))*uOn+warm(vP,N,V,alb,.4,1.);`);
 }
 
 // ---------------------------------------------------------------- what is between the rooms: Clerkenwell, cut open
@@ -365,7 +272,7 @@ function earth(k) {
     vec2 e=vP.xy-uEye.xy; c*=1.05*exp(-dot(e,e)/2600.)+.06; c+=vec3(.05,.13,.30)*exp(-t/9.)*.7+vec3(.03,.14,.08)*exp(-h/11.)*.8;`, EARTH);
 }
 
-const MAKE = [yard, night, reservoir, lamplighter], NEEDS = [['yard', 'yard-share', 'yard-view'], ['night', 'night-view'], ['reservoir'], ['lamplighter', 'lamplighter-relief']];
+const MAKE = [yard, night, reservoir, lamplighter], NEEDS = [['yard', 'yard-view'], ['night', 'night-view'], ['reservoir'], ['lamplighter', 'lamplighter-view']];
 // ---------------------------------------------------------------- the walk. It keeps the room you are in and its neighbours, and gives the others back
 export class Walk {
   root = new THREE.Group(); lamp = 1; #r; #rooms = [null, null, null, null]; #ground; #busy = false; #size = [1, 1]; #want = 0; #cam = new THREE.PerspectiveCamera(); #dead = false; #heat; #told; #half = null;
@@ -382,7 +289,7 @@ export class Walk {
     if (i < 0) earth(k); else {
       await this.slices(MAKE[i](k)); await this.slices((function* () { for (const c of k.letters) { letter(c, k.spec.deep / 24, 0.009); yield; } })()); await this.slices(this.#set(k));
     }
-    group.position.set(...(i < 0 ? [0, 0, 0] : HOME[i])); group.visible = true; group.traverse(o => { o.frustumCulled = o !== k.type && o.frustumCulled; }); this.root.add(group); await this.#heat(group); if (k.mirror !== null && this.#half) this.#seen(k, ...this.#half); group.visible = false; await k.ready?.(); return k;
+    group.position.set(...(i < 0 ? [0, 0, 0] : HOME[i])); group.visible = true; group.traverse(o => { o.frustumCulled = o !== k.type && o.frustumCulled; }); this.root.add(group); await this.#heat(group); if (k.mirror !== null && this.#half) this.#seen(k, ...this.#half); group.visible = false; return k;
   }
   files(i) { return files(...NEEDS[i]); }
   // the letters of the names still to come, so that nobody waits for them on the way
@@ -425,7 +332,7 @@ export class Walk {
     [...this.#rooms, this.#ground].forEach((k, n) => {
       if (!k) return; const g = n > 3, home = g ? [0, 0, 0] : HOME[n], u = k.u; k.group.visible = dim > 0.004 && (g ? !rest && !along : rest ? n === Math.round(v) : n === i || n === i + 1); if (!k.group.visible) return;
       u.uEye.value.set(eye.x - home[0], eye.y - home[1], eye.z - home[2]); u.uPiece.value.set(piece[0] - home[0], piece[1] - home[1], piece[2] - home[2]); u.uDim.value = dim; u.uTime.value = t;
-      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); const on = u.uL.value = LIT.map((a, j) => smooth(a, a + 0.13, v - 2) * (1 - 0.09 * (1 - cos(t * (0.42 + j * 0.06))))); /* gas breathes */ u.uThree.value.set(on[0], (on[1] + on[3] + on[5]) / 3, (on[2] + on[4] + on[6]) / 3); } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v); if (n === 1) u.uLamp.value = this.lamp;
+      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); u.uL.value = LIT.map((a, j) => smooth(a, a + 0.13, v - 2) * (1 - 0.07 * (1 - cos(t * (0.42 + j * 0.06))))); /* gas breathes */ } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v); if (n === 1) u.uLamp.value = this.lamp;
     });
     return [hangs, yaw];
   }
@@ -438,7 +345,7 @@ export class Walk {
   reflect(scene, cam, W, H) {
     const r = this.#r, c = this.#cam, [w, h] = this.#half = [max(2, W >> 1), max(2, H >> 1)], ground = this.#ground?.group.visible; this.root.updateMatrixWorld(true);
     for (const [n, k] of this.#rooms.entries()) {
-      if (!k || k.mirror === null || !k.group.visible) continue; k.paint?.(); const t = this.#seen(k, w, h);
+      if (!k || k.mirror === null || !k.group.visible) continue; const t = this.#seen(k, w, h);
       if (t.width !== w || t.height !== h) t.setSize(w, h);
       c.projectionMatrix.copy(cam.projectionMatrix); if (n > 0) c.projectionMatrix.elements[9] *= -1; /* from below, the picture is shifted the other way: else the lower part of an upright window lies outside it */ c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.position.set(0, 2 * (this.root.position.y + k.group.position.y + k.mirror), cam.position.z); c.updateMatrixWorld(true);
       k.floors.forEach(m => { m.visible = false; }); if (ground) this.#ground.group.visible = false; k.u.uMirror.value = 1; k.u.uLevel.value = k.mirror; k.u.uSeenM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).multiply(k.group.matrixWorld); k.u.uSeen.value = this.blank;

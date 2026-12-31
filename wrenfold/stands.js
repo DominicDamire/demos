@@ -35,9 +35,9 @@ const picture = (name, light = true) => texture(at(name + '.webp')).then(t => { 
 // everything one room needs, all at once. A phone in a tunnel gets three more tries, further and further apart
 export async function baked(...what) { for (let n = 0; ; n++) try { return await open(...what); } catch (e) { if (n > 2) throw e; await new Promise(go => setTimeout(go, 1000 * 2 ** n)); } }
 const stand = room => `${room}-stand-${PICK[room]}`;
-// The yard and the tunnel are photographs on plain walls, the lamp store a photographed wall: they have no shapes of their own. Of the first two an upright phone gets only the part that it sees. The page asks for the same one early, by the same question (home.html)
+// The yard, the tunnel and the square are photographs on plain walls: they have no shapes of their own. An upright phone gets only the part that it sees. The page asks for the same one early, by the same question (home.html)
 export const UPRIGHT = '(max-aspect-ratio: 7/10)', SLIM = !!globalThis.matchMedia?.(UPRIGHT).matches;
-const flat = room => room !== 'reservoir', sight = room => room + (SLIM && (room === 'yard' || room === 'night') ? '-s' : '');
+const flat = room => room !== 'reservoir', sight = room => room + (SLIM && flat(room) ? '-s' : '');
 export const files = (room, ...more) => [...(flat(room) ? [] : [room + '.bin']), stand(room) + '.bin', ...[sight(room), stand(room), ...more].map(f => f + '.webp')]; // their names
 export const whole = room => picture(room); // for a phone that is turned on its side
 async function open(room, ...more) {
@@ -60,6 +60,6 @@ export const block = (k, room, head, { level = '1.', polish = '' } = {}) => {
   k.add(k.baked.block, `vec4 t=texture2D(uTop,vU); float here=exp(-dot(uPiece.xz,uPiece.xz)/260.); const mat2 T=mat2(${f(Math.cos(turn))},${f(Math.sin(turn))},${f(-Math.sin(turn))},${f(Math.cos(turn))}); vec2 p=T*(vP.xz-uBlock.xy)-vec2(0.,${f(mid)});
     float off=length(max(abs(p)-vec2(${f(half)},${f(flat)}),0.)), touch=1.-here*(.74*exp(-off*.95)+.24*exp(-off*.24)); // the dark line where the strap touches, and how it lets go
     vec3 c=t.rgb*2.*mix(1.,t.a,here)*touch*${level};
-    ${polish && `// the polish. A ray that leaves the stone meets the strap standing on it, or goes on to the globes
+    ${polish && `// the polish. A ray that leaves the stone meets the strap standing on it, or goes on to the square
     vec3 R=reflect(-V,N); vec2 r=T*R.xz; float y=max(vP.y-${f(top)},0.), F=.04+.96*pow(1.-max(dot(N,V),0.),5.), A=r.y*r.y/${f(a * a)}+R.y*R.y/${f(b * b)}, B=p.y*r.y/${f(a * a)}+(y-${f(b)})*R.y/${f(b * b)}, C=p.y*p.y/${f(a * a)}+(y-${f(b)})*(y-${f(b)})/${f(b * b)}-1., D=B*B-A*C, way=(-B-sqrt(max(D,0.)))/A, strap=here*step(0.,D)*step(0.,way)*smoothstep(${f(half + 0.6)},${f(half - 0.8)},abs(p.x+r.x*way))*mix(1.,smoothstep(.3,3.,y+R.y*way),smoothstep(${f(half - 0.8)},${f(half)},abs(p.x))); // beside the strap the reflection lets go softly: no black point runs out from under it
     ${polish}`}`, STONE + head, { sides: true }); };

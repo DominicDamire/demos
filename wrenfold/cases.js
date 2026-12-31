@@ -19,6 +19,11 @@ const step = (a, b, c, d) => [[a, -b], [a, b], [c, b], [c, d], [-c, d], [-c, b],
 const BODY = (() => { const q = [[17, 0], [17, 15.4], [14.3, 15.4], [14.3, 19], [11.4, 19], [11.4, 24.2], [8.7, 24.2], [8.7, 20.9]], up = [...q.slice(1), ...q.slice(1).reverse().map(([x, y]) => [-x, y])]; return [...up, ...up.map(([x, y]) => [-x, -y])]; })();
 const FRAME = step(15.8, 14.2, 13.1, 17.8);
 export const LANTERN = { half: 17, long: 48.4, body: o => poly(shrink(BODY, o)), frame: o => poly(shrink(FRAME, o)), pane: o => shrink(FRAME, 2.2 + o) }; // body: the case, frame: the bezel, pane: the opening. o: how far in from its edge
+// a profile of [how far in, how high], from the outside up and in, whose outer edges are rounded to r, as a polishing wheel leaves them. Beside each round comes one more point, so that the flat stays flat
+export const eased = (line, r = 0.1, k = 3) => line.flatMap((B, i) => {
+  const A = line[i - 1], C = line[i + 1]; if (!A || !C) return [B]; const a = Math.hypot(B[0] - A[0], B[1] - A[1]), c = Math.hypot(C[0] - B[0], C[1] - B[1]), u = [(B[0] - A[0]) / a, (B[1] - A[1]) / a], v = [(C[0] - B[0]) / c, (C[1] - B[1]) / c], turn = Math.atan2(u[1] * v[0] - u[0] * v[1], u[0] * v[0] + u[1] * v[1]); if (turn < 0.2) return [B]; // an inner corner stays sharp
+  const t = Math.min(r * Math.tan(turn / 2), a * 0.4, c * 0.4), at = (d, s) => [B[0] + d[0] * s, B[1] + d[1] * s], P = at(u, -t), Q = at(v, t); return [at(u, -t * 1.15), ...Array.from({ length: k + 1 }, (_, j) => { const q = j / k; return [0, 1].map(n => (1 - q) ** 2 * P[n] + 2 * q * (1 - q) * B[n] + q * q * Q[n]); }), at(v, t * 1.15)];
+});
 // where the ray at angle a, clockwise from twelve, meets a polygon: x, y, and which way that side faces
 export const ray = (pts, a) => { const u = [sin(a), cos(a)]; let best = [1e9]; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], d = [q[0] - p[0], q[1] - p[1]], k = u[0] * d[1] - u[1] * d[0], t = (p[0] * d[1] - p[1] * d[0]) / k, s = (p[0] * u[1] - p[1] * u[0]) / k; if (t > 0 && t < best[0] && s >= -1e-9 && s <= 1 + 1e-9) best = [t, Math.atan2(d[1], -d[0])]; }); return [u[0] * best[0], u[1] * best[0], best[1]]; };
 
