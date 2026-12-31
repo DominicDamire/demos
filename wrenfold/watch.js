@@ -788,6 +788,8 @@ vec3 sky(vec3 d){ float near; vec3 s=globes(d,.045,near); if(d.y>-.02) return s+
   }
   // for the loading screen: draws the canvas as it will be at v, d, so that everything in that picture is on the graphics card. The next go() puts the page's own place back
   async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#dark = dark; this.#shoot(this.#size, this.#place, this.#asleep ? TINY : 1); this.#dark = DUSK; }
+  // for the way to the other page (switch.js): the canvas with a fresh picture in it, to be read at once. Then it rests until now(true)
+  now(on = false) { this.#shoot(this.#size); this.#seen = on; this.#last = 0; if (on) this.#ask(); return this.#canvas; }
   // the loading screen is about to go: the page's own place, at once and in full
   wake() { if (!this.#asleep) return; this.#asleep = false; if (this.whole && this.#walk.has(this.#to[0])) { [this.#v, this.#d] = this.#to; this.#jump = 0; this.#shoot(this.#size); } this.#ask(); }
   // where the whole watch stands on the page: left, top, right, bottom in parts of the canvas. The tests ask

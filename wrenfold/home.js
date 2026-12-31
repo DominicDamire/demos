@@ -70,7 +70,7 @@ loading.to(0.35);
 try {
   const made = new Watch($('#watch'), { v: Math.min(shown, ROOMS), asleep: true }); made.place(...frame.place); await made.ready; loading.to(0.7); await loading.until(made.full);
   await loading.each([...stops(ROOMS, 2).map(v => [v, 0]), [NIGHT, 0, 1], ...stops(LAST - ROOMS).map(d => [ROOMS, d])], at => made.show(...at)); // the whole walk once, behind the loading screen
-  watch = made; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); import('./switch.js'); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
+  watch = made; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done($('#watch')); import('./switch.js').then(s => s.from(watch)); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
 } catch (e) {
   loading.done();
   console.warn('No 3D here, showing pictures instead.', e); watch = undefined; WATCHES.forEach((w, i) => { steps[i].id = w.id; });

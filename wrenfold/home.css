@@ -29,7 +29,6 @@ p { text-wrap: pretty; } ul { list-style: none; padding: 0; }
 @media (max-height: 560px) { :root, :root:has(.space) { --go: 52px; } .go .in, .space .go .in { inset: 0; height: 44px; gap: 10px; } .space .go .in { inset: auto 0 0; } .go .pic { bottom: -26px; } .space .go .pic { top: -30px; } .go .moon { width: 30px; height: 30px; } .go b { font-size: 24px; } .go small { font-size: 15px; } .go svg { width: 18px; height: 18px; } }
 @media (max-height: 560px) and (max-width: 700px) { :root { --go: 84px; } .go .in { inset: 36px 0 auto; } }
 .arrived #loading, .space .early { display: none; } .arrived .space .early { display: block; }
-.flying { background: #7f9dbe; } .flying body, .flying body.space { background: none; } .flying main { background: var(--black); } /* the sky of switch.js lies behind the pages */
 /* near the foot of the page: the other collection, before a piece of its own sky */
 main > #other { position: relative; margin-top: clamp(80px, 11vw, 190px); padding-top: clamp(44px, 5vw, 90px); padding-bottom: clamp(150px, 14vw, 230px); overflow: hidden; background: #020203; isolation: isolate; } main > #other + section { padding-top: clamp(60px, 7vw, 120px); }
 #other::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 156px; background: url(img/limb-down.webp) center / max(100%, 720px) 100%; -webkit-mask: linear-gradient(transparent, #000 36px); mask: linear-gradient(transparent, #000 36px); } .space #other { background: #1d1b19; padding-bottom: clamp(44px, 5vw, 90px); } .space #other::before { content: none; }

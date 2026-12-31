@@ -102,7 +102,7 @@ try {
   // the whole flight once behind the loading screen, then each of the other worlds, so nothing is left to make while it is watched. The last picture is the one the page opens with
   await loading.each([...[1, 2, 2.7, 3.35, 4.3, 5, 6, 7].map(d => [model, d]), ...WATCHES.map((_, i) => [i, 0]).filter(([i]) => i !== model), [1, 6], [model, shown]], at => late || made.show(...at));
   if (late && made.whole) await made.show(model, shown); // the time ran out on another world: back to the chosen one, without a sweep
-  watch = made; orbit = made.space; orbit.gone = gone; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done(canvas); import('./switch.js'); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
+  watch = made; orbit = made.space; orbit.gone = gone; draw(); watch.wake(); watch.drag(true); ask(); body.classList.add('live'); loading.done(canvas); import('./switch.js').then(s => s.from(watch)); watch.full.then(ask, e => console.warn('The movement could not be made.', e));
 } catch (e) {
   loading.done(); console.warn('No 3D here, showing pictures instead.', e); watch = orbit = undefined; removeEventListener('scroll', ask); removeEventListener('resize', fresh); cancelAnimationFrame(raf); raf = 1; body.classList.add('still'); steps.forEach(s => { s.removeAttribute('style'); s.inert = false; });
 }
