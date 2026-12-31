@@ -20,3 +20,5 @@
 - The clouds under the parts, `assets/space-day*.webp`: a photograph from the Space Station, NASA, images.nasa.gov (number in `bake/space.py`), darkened and cropped.
 - three.js r184, MIT. `vendor/`, licence beside it.
 - Ysabeau and Marcellus, SIL Open Font License. `fonts/`, licences beside them.
+
+- NASA does not endorse Wrenfold.
