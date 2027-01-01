@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Calumma, jewellery that was a chameleon</title>
+<meta name="description" content="A bracelet, a ring, earrings and a necklace, each held by a chameleon. Pick the stone and the metal and they change with you. And one gold snake.">
+<meta name="theme-color" content="#16050d">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/caslon.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/view.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="core.mjs">
+<link rel="modulepreload" href="more.js">
+<link rel="modulepreload" href="forge.js">
+<link rel="modulepreload" href="snake.js">
+<link rel="stylesheet" href="calumma.css">
+<script type="module" src="main.js"></script>
+</head>
+<body class="flat" data-stone="emerald"><script src="early.js"></script>
+<a class="skip" href="#end">Skip to the bracelet</a>
+<header><a class="mark" href="#top">Calumma</a><nav aria-label="Main"><a href="#stand">Bracelet</a><a href="#wax">How it is made</a><a href="#materials">Materials</a><a href="#snake">Snake</a><a href="#ring">Ring</a><a href="#earrings">Earrings</a><a href="#necklace">Necklace</a><a href="#size">Size and care</a><details class="menu"><summary>Menu</summary><div><a href="#stand">Bracelet</a><a href="#wax">How it is made</a><a href="#materials">Materials</a><a href="#snake">Snake</a><a href="#ring">Ring</a><a href="#earrings">Earrings</a><a href="#necklace">Necklace</a><a href="#size">Size and care</a></div></details><button type="button" class="ask">Reserve</button></nav></header>
+<main id="top">
+<div id="film"><div class="stage">
+  <div class="ground" aria-hidden="true"><i></i><i></i><b></b></div>
+  <h1 class="name"><span>Calumma</span></h1>
+  <canvas role="img" aria-label="A chameleon that looks at you; as you scroll, its tail curls, turns to gold and becomes a bracelet"></canvas>
+  <div class="stills" aria-hidden="true"><img class="pic top" src="img/pic/hero-emerald.webp" alt="" fetchpriority="high"></div>
+  <i class="shade" aria-hidden="true"></i>
+  <section class="say hero on" data-at="0">
+    <picture><source data-still="hero-s" media="(max-aspect-ratio: 1/1)" srcset="img/hero-s-emerald.webp"><img class="still" data-still="hero" src="img/hero-emerald.webp" alt="A chameleon on a dark branch, looking at you with one gem-like eye" width="1440" height="900" loading="lazy"></picture>
+    <p class="lead">A bracelet that <br>began as a tail.</p>
+  </section>
+  <div class="picks">
+  <fieldset class="stones"><legend>Its stone <b data-stone-name aria-hidden="true">Emerald</b></legend>
+    <label><input type="radio" name="stone" value="emerald" checked autocomplete="off"><i></i><span>Emerald</span></label>
+    <label><input type="radio" name="stone" value="garnet" autocomplete="off"><i></i><span>Garnet</span></label>
+    <label><input type="radio" name="stone" value="sapphire" autocomplete="off"><i></i><span>Sapphire</span></label>
+  </fieldset>
+  <fieldset class="metals"><legend>Its metal <b data-metal-word aria-hidden="true">Yellow gold</b></legend>
+    <label><input type="radio" name="metal" value="gold" checked autocomplete="off"><i></i><span>Yellow</span></label>
+    <label><input type="radio" name="metal" value="rose" autocomplete="off"><i></i><span>Rose</span></label>
+    <label><input type="radio" name="metal" value="silver" autocomplete="off"><i></i><span>Silver</span></label>
+  </fieldset>
+  </div>
+  <p class="turn away" aria-hidden="true">Drag it round</p>
+  <p class="hint away" aria-hidden="true"><span class="fine">Move, and it looks</span><span class="touch">Touch the scales</span><b>Scroll</b></p>
+  <section class="say" data-at="1" id="tail"><h2>It tightens.</h2><p>A chameleon’s tail curls into a flat spiral when it rests.</p></section>
+  <section class="say" data-at="2" id="stand"><img class="still" data-still="stand" src="img/stand-emerald.webp" alt="The gold tail, closed into a ring, stands on a round block of polished green stone" width="1440" height="900" loading="lazy"><h2>Then it holds still.</h2><p>One full turn of gold, from the stone in front to the curled tip.</p></section>
+  <section class="say" data-at="3" id="round"><img class="still" data-still="front" src="img/front-emerald.webp" alt="The bracelet from the front" width="1440" height="900" loading="lazy"><h2>Front</h2><p>One stone, set where the eye would be.</p></section>
+  <section class="say" data-at="4" id="side"><img class="still" data-still="side" src="img/side-emerald.webp" alt="The bracelet from the side, an open ring" width="1440" height="900" loading="lazy"><h2>Side</h2><p>Thick at the stone, thin at the tip.</p></section>
+  <section class="say" data-at="5" id="back"><img class="still" data-still="back" src="img/back-emerald.webp" alt="The bracelet from the back" width="1440" height="900" loading="lazy"><h2>Back</h2><p>Scales outside, smooth where it meets the skin.</p></section>
+  <section class="say" data-at="6" id="stone"><img class="still" data-still="stone" src="img/stone-emerald.webp" alt="The stone up close in its ring of small scales" width="1440" height="900" loading="lazy"><h2 data-stone-name>Emerald</h2><p>Held by rings of small scales, the way a chameleon’s eyelid holds its eye.</p></section>
+  <section class="say end" data-at="7" id="end" tabindex="-1"><h2>The Tail Bracelet</h2><p class="price">£4,800 <small>example price</small></p><p><span data-metal-word>Yellow gold</span>, with <span data-stone-word>an emerald</span>.</p><button type="button" class="main ask" data-piece="bracelet">Reserve</button></section>
+</div></div>
+<div id="making"><div class="stage">
+  <div class="ground" aria-hidden="true"><i></i><b></b></div>
+  <canvas role="img" aria-label="One bracelet being made: wax, a rough casting on its rod, filed and chased scales, the stone going in, the polish"></canvas>
+  <section class="say" data-at="0" id="wax"><img class="still" src="img/wax.webp" alt="The bracelet carved in green wax, on a wax rod, without its stone" width="1440" height="900" loading="lazy"><h2>First, wax.</h2><p>The bracelet is carved at full size in hard green wax, scale by scale.</p></section>
+  <section class="say" data-at="1" id="cast"><img class="still" src="img/cast.webp" alt="The bracelet as rough dull metal, with the casting rod still under it" width="1440" height="900" loading="lazy"><h2>Then metal.</h2><p>Plaster goes round the wax. The wax is melted out, and molten metal runs in through the rod below.</p></section>
+  <section class="say" data-at="2" id="rod"><img class="still" src="img/rod.webp" alt="The rough casting with the rod sawn off" width="1440" height="900" loading="lazy"><h2>The rod comes off.</h2><p>It is sawn through and filed flat. The skin of the casting is dull and rough.</p></section>
+  <section class="say" data-at="3" id="chase"><img class="still" src="img/chase.webp" alt="The same bracelet with every scale filed and its edges cut sharp" width="1440" height="900" loading="lazy"><h2>Filed and chased.</h2><p>Files take off the rough skin. Small steel punches sharpen the edge of every scale.</p></section>
+  <section class="say" data-at="4" id="set"><img class="still" src="img/set.webp" alt="The stone above its seat at the thick end of the bracelet" width="1440" height="900" loading="lazy"><h2>The stone goes in.</h2><p>It drops into its seat, and the rim is pressed down over its edge.</p></section>
+  <section class="say" data-at="5" id="polish"><img class="still" src="img/polish.webp" alt="The finished bracelet, polished" width="1440" height="900" loading="lazy"><h2>Last, the shine.</h2><p>Buffed until it mirrors. The gaps between the scales stay a little dark.</p></section>
+</div></div>
+
+<section id="materials" tabindex="-1"><h2>What it is made of</h2>
+  <div class="ores"><img src="img/near/metals.avif" srcset="img/near/metals-s.avif 1280w, img/near/metals.avif 2560w" sizes="(max-aspect-ratio: 1/1) 300vw, 100vw" alt="One tail in three metals, very close: yellow gold, then rose gold, then silver" width="2560" height="1040" loading="lazy" decoding="async">
+    <dl><div><dt>Yellow gold</dt><dd>Pure gold is soft. Silver and copper make it harder and keep it yellow.</dd></div><div><dt>Rose gold</dt><dd>The same gold with more copper in it. The copper is what makes it blush.</dd></div><div><dt>Silver</dt><dd>The whitest of the three. It darkens in the air, in the gaps first, and can be polished back.</dd></div></dl></div>
+  <div class="gems"><figure><img src="img/near/gem-emerald.avif" srcset="img/near/gem-emerald-s.avif 800w, img/near/gem-emerald.avif 1600w" sizes="(max-aspect-ratio: 1/1) 100vw, 34vw" alt="A green emerald, very close" width="1600" height="1600" loading="lazy" decoding="async"><figcaption><b>Emerald</b> Traces of chromium or vanadium make it green.</figcaption></figure><figure><img src="img/near/gem-garnet.avif" srcset="img/near/gem-garnet-s.avif 800w, img/near/gem-garnet.avif 1600w" sizes="(max-aspect-ratio: 1/1) 100vw, 34vw" alt="A deep red garnet, very close" width="1600" height="1600" loading="lazy" decoding="async"><figcaption><b>Garnet</b> Iron in the crystal gives it its deep red.</figcaption></figure><figure><img src="img/near/gem-sapphire.avif" srcset="img/near/gem-sapphire-s.avif 800w, img/near/gem-sapphire.avif 1600w" sizes="(max-aspect-ratio: 1/1) 100vw, 34vw" alt="A blue sapphire, very close" width="1600" height="1600" loading="lazy" decoding="async"><figcaption><b>Sapphire</b> Iron and titanium make it blue. Only diamond is harder.</figcaption></figure></div>
+</section>
+
+<section id="details"><h2>Come closer</h2>
+  <figure><div><img src="img/near/bezel-emerald.avif" srcset="img/near/bezel-emerald-s.avif 1440w, img/near/bezel-emerald.avif 2880w" data-near="bezel" sizes="(max-aspect-ratio: 1/1) 100vw, 66vw" alt="The green stone in its gold rim, very close" width="2880" height="1800" loading="lazy" decoding="async"></div><figcaption><h3>The rim</h3><p>Pressed over the edge of the stone all the way round. Nothing else holds it.</p></figcaption></figure>
+  <figure><div><img src="img/near/edges.avif" srcset="img/near/edges-s.avif 1440w, img/near/edges.avif 2880w" sizes="(max-aspect-ratio: 1/1) 100vw, 66vw" alt="Polished gold scales, very close" width="2880" height="1800" loading="lazy" decoding="async"></div><figcaption><h3>The edges</h3><p>Each scale is cut free of its neighbours, so each one catches the light by itself.</p></figcaption></figure>
+  <figure><div><img src="img/near/tip.avif" srcset="img/near/tip-s.avif 1440w, img/near/tip.avif 2880w" sizes="(max-aspect-ratio: 1/1) 100vw, 66vw" alt="The curled tip of the tail, very close" width="2880" height="1800" loading="lazy" decoding="async"></div><figcaption><h3>The tip</h3><p>The scales grow small towards the end, and the end curls back on itself.</p></figcaption></figure>
+  <figure><div><img src="img/near/inside.avif" srcset="img/near/inside-s.avif 1440w, img/near/inside.avif 2880w" sizes="(max-aspect-ratio: 1/1) 100vw, 66vw" alt="The smooth inside of the bracelet" width="2880" height="1800" loading="lazy" decoding="async"></div><figcaption><h3>The inside</h3><p>Smooth, where it meets the skin. There is no clasp: slip the open side over your wrist and turn it.</p></figcaption></figure>
+</section>
+
+<section id="snake" tabindex="-1">
+  <div class="turns"><div class="coil">
+    <div class="worn first"><img src="img/snake/blue-00.webp" alt="A living blue viper curled into a ring, its tail under its head, with red eyes" width="1200" height="760" loading="lazy" draggable="false">
+      <div class="told-of"><h2>It began as a viper.</h2><p><i>Trimeresurus insularis</i>, blue all over. It turns to gold scale by scale, from the tail. The head goes last.</p></div></div>
+    <div class="worn"><div class="spin"><img src="img/snake/00.webp" alt="A gold snake closed into a bracelet, its tail running under its head, with red eyes" width="1200" height="760" loading="lazy" draggable="false"><p aria-hidden="true">Drag it round</p></div>
+      <div class="told-of"><h2>The Snake Bracelet</h2><p>One full turn of gold, and the tail runs under the head. Scales outside, smooth belly plates against the skin.</p><p>It comes in yellow gold with garnet eyes only.</p><p class="price">£5,400 <small>example price</small></p><button type="button" class="main ask" data-piece="snake">Reserve</button></div></div>
+  </div></div>
+  <div class="turns"><figure><img src="img/snake/head.webp" alt="The head of the gold snake, very close, with a red eye" width="1600" height="1120" loading="lazy" decoding="async"><figcaption>Each eye is a red garnet with an upright slit.</figcaption></figure></div>
+</section>
+
+<div id="pieces"><div class="stage">
+  <div class="ground" aria-hidden="true"><i></i><b></b></div>
+  <canvas role="img" aria-label="The ring, the earrings and the necklace, which turn as you drag them"></canvas>
+  <div class="posters" aria-hidden="true"></div>
+  <section class="say" data-at="0" id="ring"><img class="still" data-still="ring" src="img/ring-emerald.webp" alt="A gold ring: a chameleon sits on a twig bent into a circle, its tail wound round the twig, a green stone in front of it" width="1440" height="900" loading="lazy"><h2>The Ring</h2><p>It sits on a twig that closes round your finger. The tail holds on behind.</p><p class="price">£2,200 <small>example price</small></p><button type="button" class="main ask" data-piece="ring">Reserve</button></section>
+  <section class="say" data-at="1" id="claws"><h2>Its hands are the claws.</h2><p>Six toes come over the edge of the stone and keep it in.</p></section>
+  <section class="say" data-at="2" id="earrings"><img class="still" data-still="earrings" src="img/earrings-emerald.webp" alt="Two gold earrings: chameleons that hang from a twig by the tail and hold a round stone in their hands" width="1440" height="900" loading="lazy"><h2>The Earrings</h2><p>They hang by the tail, and look at each other.</p><p class="price">£3,100 <small>example price</small></p><button type="button" class="main ask" data-piece="earrings">Reserve</button></section>
+  <section class="say" data-at="3" id="necklace"><img class="still" data-still="necklace" src="img/necklace-emerald.webp" alt="A gold necklace: a chameleon walks along a twig between two chains, its long tail wound into a spiral with a stone in the middle" width="1440" height="900" loading="lazy"><h2>The Necklace</h2><p>It walks along the bar. The tail comes down and winds round the stone.</p><p class="price">£3,900 <small>example price</small></p><button type="button" class="main ask" data-piece="necklace">Reserve</button></section>
+  <div class="picks aside">
+  <fieldset class="stones"><legend>Its stone <b data-stone-name aria-hidden="true">Emerald</b></legend>
+    <label><input type="radio" name="stone2" value="emerald" checked autocomplete="off"><i></i><span>Emerald</span></label>
+    <label><input type="radio" name="stone2" value="garnet" autocomplete="off"><i></i><span>Garnet</span></label>
+    <label><input type="radio" name="stone2" value="sapphire" autocomplete="off"><i></i><span>Sapphire</span></label>
+  </fieldset>
+  <fieldset class="metals"><legend>Its metal <b data-metal-word aria-hidden="true">Yellow gold</b></legend>
+    <label><input type="radio" name="metal2" value="gold" checked autocomplete="off"><i></i><span>Yellow</span></label>
+    <label><input type="radio" name="metal2" value="rose" autocomplete="off"><i></i><span>Rose</span></label>
+    <label><input type="radio" name="metal2" value="silver" autocomplete="off"><i></i><span>Silver</span></label>
+  </fieldset>
+  </div>
+  <p class="turn away" aria-hidden="true">Drag it round</p>
+</div></div>
+<section id="size" tabindex="-1">
+  <div class="gauge">
+    <fieldset class="steps"><legend>What to measure</legend><label><input type="radio" name="step" value="card" checked autocomplete="off"><span>Your screen</span></label><label><input type="radio" name="step" value="finger" autocomplete="off"><span>Your finger</span></label><label><input type="radio" name="step" value="wrist" autocomplete="off"><span>Your wrist</span></label></fieldset>
+    <div class="figure"><svg aria-hidden="true"><g></g></svg><p class="scale"></p></div>
+    <div class="how" data-step="card"><h2>Find your size</h2><p>A page cannot know how large your screen is. Hold a bank card flat against it and slide until the outline is just as wide.</p><label for="card">Outline</label><input id="card" type="range" min="2.6" max="8.2" step="0.01" autocomplete="off"><button type="button" class="main matched">It matches</button></div>
+    <div class="how" data-step="finger" hidden><h2>Your finger</h2><p>Lay a ring that fits you on the circle. Slide until the circle just fills the inside of it.</p><label for="ring-mm">Inside of the ring</label><input id="ring-mm" type="range" min="14" max="22" step="0.1" value="16.5" autocomplete="off"><p class="read" id="ring-out" role="status"></p></div>
+    <div class="how" data-step="wrist" hidden><h2>Your wrist</h2><p>Put a strip of paper round your wrist, mark where it meets, and measure it with a ruler.</p><label for="wrist-cm">Wrist</label><input id="wrist-cm" type="range" min="13" max="21" step="0.5" value="16" autocomplete="off"><label class="loose"><input type="checkbox" id="loose" autocomplete="off"> I like it loose</label><p class="read" id="wrist-out" role="status"></p></div>
+  </div>
+</section>
+<section id="care"><h2>Keep it well</h2>
+  <dl>
+    <div data-metal="gold"><dt>Yellow gold</dt><dd>It does not tarnish. Lukewarm water, mild soap, and a soft brush between the scales.</dd></div>
+    <div data-metal="rose"><dt>Rose gold</dt><dd>The copper in it deepens slowly with the years. Take it off before a pool: chlorine can make it brittle.</dd></div>
+    <div data-metal="silver"><dt>Silver</dt><dd>It darkens in the air. A silver cloth brings it back, and wearing it often keeps it bright.</dd></div>
+    <div data-gem="emerald"><dt>Emerald</dt><dd>Most have fine cracks inside, filled with oil. No hot water, no steam, no ultrasonic bath.</dd></div>
+    <div data-gem="garnet"><dt>Garnet</dt><dd>It can crack if it goes from hot to cold at once. Lukewarm water and a soft cloth.</dd></div>
+    <div data-gem="sapphire"><dt>Sapphire</dt><dd>Only a diamond is harder. Keep it apart, or it will scratch your other pieces.</dd></div>
+  </dl>
+</section>
+</main>
+<footer><p>Calumma is a concept site by 101 Solutions. The brand and the pieces are invented; nothing is for sale, and the sizes and prices are examples. The name is real: Calumma is a genus of chameleons from Madagascar.</p><a href="#top">Back to the eye</a></footer>
+<dialog aria-labelledby="ask-title"><form>
+  <h2 id="ask-title">Reserve <span data-piece-name>the Tail Bracelet</span></h2>
+  <p><span class="as-picked"><span data-metal-word>Yellow gold</span>, with <span data-stone-word>an emerald</span></span><span class="as-made" hidden>Yellow gold, with garnet eyes</span>. <span class="price"><span data-piece-price>£4,800</span> <small>example price</small></span></p>
+  <div class="fit"><label for="round-wrist">Wrist, in centimetres</label><input id="round-wrist" name="wrist" type="number" inputmode="decimal" min="12" max="24" step="0.5" placeholder="16"></div>
+  <p class="told" role="status"></p>
+  <div><button type="submit" class="main">Hold one for me</button><button type="button" class="plain">Close</button></div>
+</form></dialog>
+</body>
+</html>

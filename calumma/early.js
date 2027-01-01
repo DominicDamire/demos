@@ -1,0 +1,2 @@
+// Runs before anything is drawn, so the page never starts as one layout and jumps to the other. No film wanted or possible: the plain page stays.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]flat\b/.test(location.search) && 'WebGL2RenderingContext' in window) document.body.className = 'live' + (location.hash.length > 1 || performance.getEntriesByType('navigation')[0]?.type !== 'navigate' ? ' hold' : '');
