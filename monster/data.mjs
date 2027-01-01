@@ -1,13 +1,13 @@
 // Everything the page, the cans and the tests agree on. A flavour is one entry here: add one before the last and it gets its can, its place in the scroll, its button and its line in the crate.
 // a is the flavour's own colour, b the second colour of its world, say the colour of its second line. coat: the paint of the can and how much bare metal shines through it.
-// look: the drink (colour, how fast that deepens, the light on the right, the pour [turns, thickness, lumps, which way it takes, how torn], the spray [drop, mist, spread], pieces of ice). world: heat, rays, ink, frost, slats or custard; without one it is the grip itself, in the flavour's colour. fruit: whose fruit flies round it.
+// look: the drink (colour, how fast that deepens, the light on the right, the pour [turns, thickness, lumps, which way it takes, how torn], the spray [drop, mist, spread], pieces of ice). world: heat, rays, ink, frost, acid or milk. fruit: whose fruit flies round it.
 // idea: a taste of our own. Only those say what they taste of, and only those have a list of ingredients: facts are the two things in it you can point at, [the words on the page, the same thing in the list, one line]. The last flavour shows its back, so it has to be one of these.
 export const FLAVOURS = [
-  { id: 'classic', name: 'Classic', a: '#9be21c', b: '#e9f7cf', coat: ['#0d0e0d', 0], taste: 'Black can. Green drink.', line: 'One crack and the room turns round.',
+  { id: 'classic', name: 'Classic', a: '#9be21c', b: '#e9f7cf', coat: ['#0d0e0d', 0], world: 'acid', taste: 'Black can. Green drink.', line: 'One crack and the room turns round.',
     look: { drink: '#4fae08', deep: 5, rim: '#4d7a14', ribbon: [1.45, 0.14, 0.9, 21, 0.6], spray: [0.9, 1, 0.9], ice: 3 } },
-  { id: 'white', name: 'White', a: '#d3dad9', b: '#f1f3ee', coat: ['#c3c6c3', 0.45], taste: 'White can. Pale drink.', line: 'Bright, cold, wide awake.',
+  { id: 'white', name: 'White', a: '#d3dad9', b: '#f1f3ee', coat: ['#c3c6c3', 0.45], world: 'milk', taste: 'White can. Pale drink.', line: 'Bright, cold, wide awake.',
     look: { drink: '#a9b7ae', deep: 2.6, body: 0.55, rim: '#7f8f96', ribbon: [1.35, 0.19, 0.9, 28, 0.6], spray: [0.8, 1.4, 1], ice: 3 } },
-  { id: 'red', name: 'Red', a: '#f0202c', b: '#ffd9d2', coat: ['#7d0510', 0.5], taste: 'Red can. Red drink.', line: 'Turn it up until it hums.',
+  { id: 'red', name: 'Red', a: '#f0202c', b: '#ffd9d2', coat: ['#7d0510', 0.5], world: 'heat', taste: 'Red can. Red drink.', line: 'Turn it up until it hums.',
     look: { drink: '#b00312', deep: 6, body: 0.62, rim: '#8a1a1a', ribbon: [1.25, 0.21, 0.8, 19, 0.6], spray: [1, 0.9, 0.85], ice: 3 } },
   { id: 'yuzu', name: 'Yuzu', a: '#ffd900', b: '#eef6ff', coat: ['#0d0e0d', 0], world: 'rays', fruit: 'wince', idea: true, taste: 'Yuzu. Sea salt.', line: 'Sour enough to shut one eye.', list: 'Carbonated water, sugar, yuzu juice, citric acid, sea salt, caffeine, natural flavouring.',
     look: { drink: '#e3b000', deep: 5, rim: '#9c7a10', ribbon: [1.35, 0.12, 0.9, 35, 0.7], spray: [0.9, 0.9, 1], ice: 0 },
