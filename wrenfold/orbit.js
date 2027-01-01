@@ -268,6 +268,7 @@ export class Orbit {
 
   // ---- what rooms.js also has
   get tall() { return this.#tall; }
+  get giants() { return this.#letters; }
   sky(n) { return WORLDS[n].light; }
   size(w, h) { const was = this.#tall; this.#size = [w, h]; this.#tall = upright(w, h); if (this.out && was !== this.#tall) this.out.ball = null; this.#set(); }
   has(v) { return !!this.#pictures[v]; }

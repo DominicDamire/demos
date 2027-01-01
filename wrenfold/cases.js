@@ -53,3 +53,12 @@ export const HANGS = [
 ];
 // how high the middle of the dial is over the ground, so that the strap just touches the stand
 export const rise = look => { const metal = look.strap === 'bracelet', thick = metal ? 1.3 : 1.3 + CASES[look.case].strap[1], l = (metal ? FALL.bracelet : FALL.calf)[1]; return STANDS.high + SIZE * Math.max(...l.map(([y, z]) => (y + thick) * cos(DOWN) + z * sin(DOWN))); };
+// The points of the finished straps that can ever be the lowest while the watch leans and turns: half the width, y, z, the same on both sides. Measured on the built watches to 0.2 mm, before CASES moves the strap; the tests hold them against FALL. lantern: the foot of that case
+const LOWEST = {
+  calf: [[0, -25.4, -3.9], [8.7, -25.5, -4.4], [0, -26.5, -5.2], [8.5, -26.6, -5.8], [9.3, -26.8, -7], [0, -27.7, -7.5], [8.5, -28, -9.1], [0, -28.4, -9.8], [9.5, -27.8, -10.8], [8.4, -28.6, -12.4], [9.4, -28.2, -14.4], [6.9, -28.8, -14.4], [8.4, -28.7, -17.3], [0, -28.8, -18.1], [9.2, -28.1, -19.5], [8.3, -28.4, -20.4], [9, -27.3, -25.3], [7.8, -27.3, -27.4], [0, -26.8, -29.7], [8.5, -26.2, -30.3], [7.7, -26.4, -30.6], [8.7, -24.5, -33.6], [7.6, -24.6, -34.3], [0, -22, -38.1], [7.3, -20.3, -39.9]],
+  bracelet: [[12.4, -26.8, -6.2], [12.5, -28, -7.6], [12.5, -29.7, -10.6], [11.6, -30.6, -15.8], [12, -30.5, -15.8], [11.4, -29.9, -20.8], [10.2, -29.5, -22.4], [10.6, -27.8, -25.5]], lantern: [[11.2, -24.2, -0.9]] };
+// how deep under the middle of the dial the watch reaches, tilted and turned, as a negative number. three.js turns by y, then x
+const depth = (look, tilt, turn) => { const metal = look.strap === 'bracelet', [wide, out, down] = metal ? [1, 0, 0] : CASES[look.case].strap, c = cos(tilt), a = abs(sin(tilt) * sin(turn)), b = sin(tilt) * cos(turn), d = (x, y, z) => y * c - x * a - z * b;
+  return Math.min(...LOWEST[metal ? 'bracelet' : 'calf'].map(([x, y, z]) => d(x * wide, y - out, z + down)), ...(LOWEST[look.case] ?? []).map(p => d(...p))); };
+// A visitor tips the watch about the middle of its dial, and then the strap would go into the stand or leave it. How much higher it has to be, now that it is held like `now` and not like `own` (tilt and turn), so that it rolls on the stand instead
+export const lift = (look, own, now) => depth(look, ...own) - depth(look, ...now);

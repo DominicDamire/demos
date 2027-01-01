@@ -37,11 +37,11 @@ export async function baked(...what) { for (let n = 0; ; n++) try { return await
 const stand = room => `${room}-stand-${PICK[room]}`;
 // The yard, the tunnel and the square are photographs on plain walls: they have no shapes of their own. An upright phone gets only the part that it sees. The page asks for the same one early, by the same question (home.html)
 export const UPRIGHT = '(max-aspect-ratio: 7/10)', SLIM = !!globalThis.matchMedia?.(UPRIGHT).matches;
-const flat = room => room !== 'reservoir', sight = room => room + (SLIM && flat(room) ? '-s' : '');
-export const files = (room, ...more) => [...(flat(room) ? [] : [room + '.bin']), stand(room) + '.bin', ...[sight(room), stand(room), ...more].map(f => f + '.webp')]; // their names
+const flat = room => room !== 'reservoir', shaped = room => !flat(room) || room === 'lamplighter', sight = room => room + (SLIM && flat(room) ? '-s' : '');
+export const files = (room, ...more) => [...(shaped(room) ? [room + '.bin'] : []), stand(room) + '.bin', ...[sight(room), stand(room), ...more].map(f => f + '.webp')]; // their names
 export const whole = room => picture(room); // for a phone that is turned on its side
 async function open(room, ...more) {
-  const own = stand(room), [walls, light, block, top, ...rest] = await Promise.all([flat(room) ? {} : shapes(room), picture(sight(room)), shapes(own), picture(own), ...more.map(m => picture(m, false))]);
+  const own = stand(room), [walls, light, block, top, ...rest] = await Promise.all([shaped(room) ? shapes(room) : {}, picture(sight(room)), shapes(own), picture(own), ...more.map(m => picture(m, false))]);
   return { ...walls, light, block: block.stand, top, rest };
 }
 
