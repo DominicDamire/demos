@@ -3,8 +3,19 @@
 const main = document.querySelector('main'), canvas = main.querySelector('canvas'), drawn = main.querySelector('.drawn'), can = main.querySelector('.can'), bar = main.querySelector('.bar'), film = main.querySelector('video'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let done = 0; const ALL = 7, step = async () => { const p = Math.min(1, ++done / ALL); bar.style.setProperty('--p', p); bar.setAttribute('aria-valuenow', Math.round(p * 100)); await new Promise(ok => setTimeout(ok, 0)); };
 const over = () => { main.classList.add('done'); dispatchEvent(new CustomEvent('strike:over')); }; // the line of cans starts here
-const still = () => { film.remove(); drawn.hidden = false; drawn.src = 'art/still.jpg'; can.hidden = true; main.classList.remove('live'); main.classList.add('still'); bar.setAttribute('aria-valuenow', 100); over(); }; // the last picture of the shot
+const still = (src = 'art/still.jpg') => { film.remove(); drawn.hidden = false; drawn.src = src; can.hidden = true; main.classList.remove('live'); main.classList.add('still'); bar.setAttribute('aria-valuenow', 100); over(); }; // the last picture of the shot
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), first = (...names) => new Promise(ok => { for (const n of names) film.addEventListener(n, () => ok(n), { once: true }); });
+// On a phone the whole shot is one film, the wall and the can too (make/tail.mjs), and only the line of cans is made in 3D, behind it. Two scenes one after the other kept an iPhone on the logo for seconds
+const SEAT = [1, -0.00017, -0.00001, 0, 0.00017, 0.99372, 0.11195, 0, 0, -0.11195, 0.99371, 0, 0.00035, 0.17867, -16.68488, 1]; // where the can stands in the film's last picture, as the eye sees it. tail.mjs prints it
+const upright = Math.min(innerWidth, innerHeight) < 600 && innerWidth / innerHeight <= 0.7; // the film is 0.7 wide: a wider window would cut it off above and below, and the can would stand elsewhere
+async function baked() {
+  let fail; const failed = new Promise(ok => { fail = ok; }), ready = first('canplaythrough'), playing = first('playing').then(() => main.classList.add('paw')), ended = first('ended'), late = wait(8000); film.addEventListener('error', fail); ready.then(() => film.play()).catch(fail); // refused: a phone that saves power plays no film by itself
+  film.addEventListener('progress', () => { const b = film.buffered, p = b.length && film.duration ? b.end(b.length - 1) / film.duration : 0; bar.style.setProperty('--p', p); bar.setAttribute('aria-valuenow', Math.round(p * 100)); });
+  const skip = () => { if (main.classList.contains('paw') && film.duration) film.currentTime = film.duration - 0.05; }; addEventListener('pointerdown', skip); addEventListener('strike:hold', e => { e.detail.seat = SEAT; }, { once: true }); film.src = 'art/open-phone.mp4';
+  await Promise.race([ready, failed, wait(2500)]); main.classList.add('live'); // site.js starts on the line of cans
+  await Promise.race([playing, failed, late]); if (main.classList.contains('paw')) await Promise.race([ended, failed, wait(7000)]); removeEventListener('pointerdown', skip);
+  bar.setAttribute('aria-valuenow', 100); if (main.classList.contains('paw') && !film.error) over(); else still('art/open-phone.jpg');
+}
 async function live() {
   const plays = first('playing', 'error').then(n => { if (n === 'playing') main.classList.add('paw'); }), played = first('ended', 'error'); film.src = `art/paw-${innerWidth / innerHeight < 1.02 ? 'tall' : 'wide'}.mp4`; // the same border as shape() in scene.js. It starts by itself as soon as it can run to its end
   let hurry, cut = false; const hurried = new Promise(ok => { hurry = ok; }), skip = e => { if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return; cut = true; hurry(); }; for (const k of ['pointerdown', 'keydown']) addEventListener(k, skip); // a click before the 3D is there counts as soon as it is
@@ -20,4 +31,4 @@ async function live() {
   if (lost) return; film.classList.add('gone'); setTimeout(() => film.remove(), 200); requestAnimationFrame(frame);
 }
 const able = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };
-if (calm || !able()) still(); else live().catch(e => { console.warn('Can:', e); still(); });
+if (calm || !able()) still(); else (upright ? baked() : live()).catch(e => { console.warn('Can:', e); still(); });

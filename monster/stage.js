@@ -256,7 +256,7 @@ export class Scene {
   constructor(canvas, { calm, step, asleep = false }) { // asleep: behind a loading screen, until wake()
     this.canvas = canvas; this.#calm = calm; this.#asleep = asleep; this.#born = +asleep; this.#step = () => { step?.(); return breathe(); }; this.small = min(screen.width, screen.height) < 700 || innerWidth < 700;
     const r = this.#r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.setClearColor(0, 0); r.debug.checkShaderErrors = location.hash === '#still';
-    this.#cam = new T.PerspectiveCamera(FOV, 1, 1, 90); this.#ratio = min(devicePixelRatio, this.small ? 1.75 : 2);
+    this.#cam = new T.PerspectiveCamera(FOV, 1, 1, 90); this.#ratio = min(devicePixelRatio, 2);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.dispose(); this.onlost?.(); });
     this.ready = this.#make(); this.full = this.ready.then(() => this.#dead || this.#rest());
   }
@@ -347,7 +347,7 @@ export class Scene {
     this.#was = this.#p = p; this.ask();
   }
   // The can of the shot before this one stands at `at` in the window: [left, top, width, height], each 0 to 1. From there it steps into the line, and the others drop in beside it. Without `at` the line stands there at once
-  enter(at) { if (!at || this.#calm.matches) { this.#came = 99; this.ask(); return; } const tip = this.#tall ? 0.08 : 0.12, eye = new T.Matrix4().makeRotationX(-tip).setPosition(0, sin(tip) * FAR, cos(tip) * FAR), k = FAR / -at.elements[14]; at.elements[12] *= k; at.elements[13] *= k; at.elements[14] *= k; at.premultiply(eye); const size = new T.Vector3; at.decompose(V, QT, size); EU.setFromQuaternion(QT, 'ZXY'); this.#entry = [V.x, V.y, V.z, size.y * k, EU.x, EU.y, EU.z]; this.#came = 0; this.#landed = -1; this.#since = 9; this.#pose(); this.#shoot(); this.ask(); } // at: the can as the eye of the shot sees it. The same picture here: as far away as our can, as much larger
+  enter(at) { if (Array.isArray(at)) at = new T.Matrix4().fromArray(at); if (!at || this.#calm.matches) { this.#came = 99; this.ask(); return; } const tip = this.#tall ? 0.08 : 0.12, eye = new T.Matrix4().makeRotationX(-tip).setPosition(0, sin(tip) * FAR, cos(tip) * FAR), k = FAR / -at.elements[14]; at.elements[12] *= k; at.elements[13] *= k; at.elements[14] *= k; at.premultiply(eye); const size = new T.Vector3; at.decompose(V, QT, size); EU.setFromQuaternion(QT, 'ZXY'); this.#entry = [V.x, V.y, V.z, size.y * k, EU.x, EU.y, EU.z]; this.#came = 0; this.#landed = -1; this.#since = 9; this.#pose(); this.#shoot(); this.ask(); } // at: the can as the eye of the shot sees it. The same picture here: as far away as our can, as much larger
   look1(p) { const was = this.#p; this.#p = p; this.#pose(); this.#shoot(); this.#p = was; } // one chapter drawn at once, behind the loading screen
   burst(force = 1, at) { if (this.#calm.matches || !this.#made) return; const [x, y, , s] = this.#at; this.spark.from.value.set(...(at ?? [x, y - s * 0.95, s + 0.2])); this.spark.force.value = force; this.#age = 0; this.thud(force * 0.3); }
   thud(force) { if (this.#calm.matches) return; this.#jolt = 0; this.#shake = force; this.ask(); }
@@ -484,7 +484,7 @@ export class Scene {
     for (const s of [this.#sway, this.#first1]) { if (s.on >= 0 && this.#felt() !== s) s.touch(-1); if (s.busy) { s.step(dt, calm); busy = true; } }
     if (this.#came >= 0 && this.#came < 3) { this.#came += dt; busy = true; while (this.#landed < N - 1 && this.#came >= FELL(this.#landed + 1)) { const k = this.#line(++this.#landed); if (p < 0.5) { const hard = this.#landed ? 0.45 : 0.9; this.burst(hard, [k[0], k[1] - S.HALF * k[3] + 0.1, k[2] + k[3] * 0.7]); this.thud(hard); } } }
     if (this.#crate && p > ROW) { if (this.#crate.sway.on >= 0 && p < LAST - 0.1) this.#crate.sway.touch(-1); this.#crate.step(dt, calm); busy ||= this.#crate.busy; }
-    if (!calm && gone < 0.12) { this.#slow += gone > 0.024 ? 1 : -0.5; this.#slow = max(0, this.#slow); if (this.#slow > 45 && this.#ratio > 1) { this.#ratio = max(1, this.#ratio * 0.8); this.#slow = 0; const i = this.#idle; this.fit(); this.#idle = i; } } // a slow card gets fewer dots
+    if (!calm && gone < 0.12 && (!this.small || this.#crate)) { /* a phone is slow while the rest is still being made. That says nothing about its card, and the dots never come back */ this.#slow += gone > 0.024 ? 1 : -0.5; this.#slow = max(0, this.#slow); const least = this.small ? 1.5 : 1; if (this.#slow > 45 && this.#ratio > least) { this.#ratio = max(least, this.#ratio * 0.8); this.#slow = 0; const i = this.#idle; this.fit(); this.#idle = i; } } // a slow card gets fewer dots
     this.#pose(); this.#shoot(); this.onplaced?.(); if (this.#warm) this.#first(...this.#warm);
     // left alone, the clock runs down and drawing stops until something happens
     if (calm && !busy || (this.#idle > REST && this.#rate < 0.005 && this.#age > 1 && !busy)) this.#last = 0; else this.#next();

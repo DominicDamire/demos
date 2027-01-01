@@ -128,7 +128,7 @@ try {
   const { Scene } = await import('./stage.js'), s = new Scene($('.stage > canvas'), { calm, asleep: true }); s.onlost = () => flat('The graphics card let go.'); s.onwhole = () => upTo(stopOf(ROW)); s.oncrate = () => { upTo(STOPS); body.classList.add('whole'); }; await s.ready;
   if (location.hash === '#still') window.scene = s; scene = s; s.onflavour = words; s.onhit = hit; s.onplaced = point; s.pack(crate); room();
   new IntersectionObserver(([e]) => s.show(e.isIntersecting)).observe(stage); document.addEventListener('visibilitychange', () => s.ask()); let all = false; s.full.then(() => { all = true; }, flat);
-  await over; await Promise.race([s.full.catch(() => {}), wait(1500)]); // the can of the shot answers a finger meanwhile. After that the page opens as it is, and the later parts are made while the first are read
-  if (all && scene) for (let q = 0; q <= LAST; q += 0.5) { s.look1(q); await new Promise(ok => { const c = new MessageChannel; c.port1.onmessage = ok; c.port2.postMessage(0); }); } // every chapter is drawn once unseen, so nothing is left to make in the middle of a scroll
+  await over; if (!s.small) await Promise.race([s.full.catch(() => {}), wait(1500)]); // the can of the shot answers a finger meanwhile. After that the page opens as it is, and the later parts are made while the first are read
+  if (all && scene && !s.small) for (let q = 0; q <= LAST; q += 0.5) { s.look1(q); await new Promise(ok => { const c = new MessageChannel; c.port1.onmessage = ok; c.port2.postMessage(0); }); } // every chapter is drawn once unseen, so nothing is left to make in the middle of a scroll
   handOver();
 } catch (e) { flat(e); }
