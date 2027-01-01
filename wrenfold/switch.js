@@ -5,21 +5,23 @@
 import { SWAP } from './inside.js';
 const HOLD = 0.33, MOST = 15000, FADE = 200; // where it waits in the open watch and how long at most, and how the one plate gives way to the other, in ms
 const space = document.body.classList.contains('space'), there = space ? 'earth.html' : './', links = document.querySelectorAll(`a[href="${there}"]`), framed = window.name === 'other' && parent !== window;
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement, make = (tag, css) => { const e = document.createElement(tag); e.style.cssText = css; document.body.append(e); return e; };
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement, make = (tag, css, name) => { const e = document.createElement(tag); e.style.cssText = css; if (name) e.name = name; document.body.append(e); return e; };
 let coming, frame, busy = false, over = false; // over: the other page is the one that is seen
 export let live;
 
 // what the other page has to know of this one
 const stage = document.querySelector('.stage'), TRIP = 2900; // as in watch.js
 let grown;
+// Only one of these runs at a time: a former one that is only covered comes back when the later one is called off, and the page stays too large.
 // the strip at the edge of the window has stepped back: the picture grows over the whole of it while the camera goes in, and shrinks to its place on the way out. In the middle both pages fill the window alike
-function grow(from, to) { const r = stage.getBoundingClientRect(), k = Math.max(innerHeight / r.height, innerWidth / r.width), full = `translateY(${innerHeight / 2 - r.top - r.height / 2}px) scale(${k})`; grown = stage.animate([{ transform: from ? full : 'none' }, { transform: to ? full : 'none' }], { duration: from === to ? 1 : TRIP * (to ? HOLD : 1 - SWAP[1]), easing: 'cubic-bezier(.45,0,.4,1)', fill: 'forwards' }); }
+function grow(from, to) { shrunk(); const r = stage.getBoundingClientRect(), k = Math.max(innerHeight / r.height, innerWidth / r.width), full = `translateY(${innerHeight / 2 - r.top - r.height / 2}px) scale(${k})`; grown = stage.animate([{ transform: from ? full : 'none' }, { transform: to ? full : 'none' }], { duration: from === to ? 1 : TRIP * (to ? HOLD : 1 - SWAP[1]), easing: 'cubic-bezier(.45,0,.4,1)', fill: 'forwards' }); }
 function shrunk() { grown?.cancel(); grown = null; }
 const side = { far: framed, get live() { return live; }, go: (from, to) => live.pass(framed, from, to), grow, shrunk, words: on => { root.classList.add('passes'); root.offsetWidth; root.classList.toggle('passing', !on); if (on) setTimeout(() => root.classList.remove('passes'), 500); }, title: document.title, get away() { const r = document.querySelector('#watch').getBoundingClientRect(); return live.at.d > 0.02 || Math.abs(r.top) > innerHeight / 4; } };
 export function from(w, home) { live = w; side.home = home; window.side = side; if (framed) live.rest(true); else if (!calm.matches && !navigator.connection?.saveData && !(navigator.deviceMemory < 4)) setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepared), 800); }
 
+// The name has to be there before the frame goes into the page: Chrome does not take a later one over, and the other page, not knowing it is framed, would load a page of its own, and that one again
 const prepared = () => coming ??= new Promise((ok, no) => {
-  frame = make('iframe', 'position:fixed;left:0;top:0;width:100vw;height:100%;border:0;z-index:50;opacity:0;pointer-events:none;background:#020203'); frame.name = 'other'; frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true'); frame.title = space ? 'The watches of the Earth' : 'The watches of Space'; frame.src = there;
+  frame = make('iframe', 'position:fixed;left:0;top:0;width:100vw;height:100%;border:0;z-index:50;opacity:0;pointer-events:none;background:#020203', 'other'); frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true'); frame.title = space ? 'The watches of the Earth' : 'The watches of Space'; frame.src = there;
   const t0 = performance.now(), look = () => { let w; try { w = frame.contentWindow; } catch { /* not there */ } if (w?.side?.live) ok(w); else if (w?.document.body?.classList.contains('still') || performance.now() - t0 > 60000) no(new Error('The other page has no 3D')); else setTimeout(look, 100); }; frame.onload = look;
 }).catch(e => { frame?.remove(); frame = null; console.warn('The way over is a plain link.', e); });
 
