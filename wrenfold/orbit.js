@@ -2,6 +2,7 @@
 // watch.js draws the watch and asks this file where the camera is, what stands behind and which light falls. It takes the place of the rooms (Walk in rooms.js) and answers to the same names.
 // The Moon and Mars are worked out from NASA's maps, the other pictures are photographs by NASA: see README.md.
 import * as THREE from './vendor/three.module.min.js';
+import { WAVE, OVER, SPREAD, spread, keep } from './wave.js';
 import { TAU, TRAIN, clamp, mix, smooth } from './shapes.js';
 import { letter } from './letters.js';
 import { take, texture } from './stands.js';
@@ -198,9 +199,7 @@ const FINISH = NOISE + `varying vec2 vU; varying float vSee; uniform sampler2D t
 void main(){ vec2 p=(vU*2.-1.)*vec2(uFrame.x,1.), s=p-uSun.xy; float k=uSun.w*vSee, l=length(s), a=atan(s.y,s.x); vec3 add=vec3(0.); float hide=0.;
   if(k>0.){ float rays=pow(abs(sin(a*3.+.4)),60.)*.5+pow(abs(sin(a*3.+1.7)),160.)*.35; add+=k*uFire*(.55*exp(-l*7.)+.16*exp(-l*2.2)+rays*.30*exp(-l*5.)); add+=k*mix(uFire,vec3(1.),.55)*(.95*exp(-abs(s.y)*230.)+.22*exp(-abs(s.y)*46.))*exp(-abs(s.x)*1.05); // one line of light
     for(int i=0;i<3;i++){ float f=float(i); vec2 g=p+uSun.xy*(.35+.4*f); add+=k*uFire.bgr*.022*smoothstep(.05+.03*f,.03+.025*f,length(g)); } }
-  // uWave: middle x, y, how far it has come, how strong
-  if(uWave.w>0.){ vec2 q=p-uWave.xy; float r=length(q), e=r-uWave.z*(1.+.012*sin(atan(q.y,q.x)*7.)); hide=smoothstep(-.012,.012,e); vec2 push=q/max(r,1e-3)*.075*exp(-abs(e)*11.); vec2 u=(p-push)/vec2(uFrame.x,1.)*.5+.5; vec3 old=texture2D(tOld,u).rgb;
-    float rim=exp(-abs(e)*70.)+.42*exp(-abs(e)*13.)+.16*exp(-max(-e,0.)*3.4)*step(e,0.); gl_FragColor=vec4(add*(1.-hide)+old*hide+uTint*rim*uWave.w,hide); return; }
+  ${WAVE}
   gl_FragColor=vec4(add,0.); }`;
 const GHOST = `varying vec3 vN, vV; void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
 #ifdef USE_INSTANCING
@@ -262,7 +261,7 @@ export class Orbit {
     this.#veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x030405, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); this.#veil.visible = false; this.root.add(this.#veil);
     this.#bulb = new THREE.PointLight(0xfff4e4, 0, 0, 2); this.#back = new THREE.DirectionalLight(0xffffff, 0); this.root.add(this.#bulb, this.#back, this.#back.target); for (const l of [this.#bulb, this.#back]) l.layers.enable(1); // layer 1 is what watch.js draws ahead of time: without these lights in it every metal was made twice, once for nothing
     this.#ghost = new THREE.ShaderMaterial({ uniforms: { uOn: { value: 0 } }, vertexShader: GHOST, fragmentShader: 'varying vec3 vN, vV; uniform float uOn; void main(){ float f=1.-abs(dot(normalize(vN),normalize(vV))); gl_FragColor=vec4(vec3(1.,.84,.56)*uOn*(.13+.62*f*f*f),1.); }', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-    this.#finish = whole(new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLARE, fragmentShader: FINISH, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+    this.#finish = whole(new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLARE, fragmentShader: FINISH, ...OVER }));
     this.#kit = { steel: new THREE.MeshStandardMaterial({ color: 0xd8d4ca, metalness: 0.9, roughness: 0.42 }) };
   }
 
@@ -359,7 +358,7 @@ export class Orbit {
     this.#back.position.set((s.ux + e[8]) * tan * 160, (s.uy + e[9]) * tan * 160 + 14, -100); this.#back.color.setRGB(...k.sun); this.#back.intensity = 3 * s.sun * (s.back ?? 1);
     this.#drift(d, s.time, half, z, a); const spread = s.name; for (const o of this.#letters) { const { home, side, wide } = o.userData; o.visible = d < 0.97; o.position.set(home[0] + (tall ? 0 : side * spread * wide * 1.4) + lean[0] * 1.6, home[1] - (tall ? side * spread * wide * 4 : 0) - lean[1] * 1.6 + (tall ? 0 : spread * 30), home[2]); }
     // the wave comes from the middle of the dial
-    V.set(0, 0, 0).applyMatrix4(W.matrixWorld).project(cam); this.mid = [V.x * a, V.y]; if (this.#wave) { const t = this.#wave.t, q = t * t * (3 - 2 * t); u.uWave.value.set(...this.mid, 0.02 + q * (hypot(a, 1) * 1.5 + 0.2), min(1, 5 * (1 - t))); } else u.uWave.value.w = 0;
+    V.set(0, 0, 0).applyMatrix4(W.matrixWorld).project(cam); this.mid = [V.x * a, V.y]; if (this.#wave) { u.uWave.value.set(...this.mid, ...spread(this.#wave.t, a)); } else u.uWave.value.w = 0;
     this.#night = d > 5.6 && d < 6.95 ? 1 : 0;
   }
   #shape(t) { const i = t?.image; return t?.userData.shape ?? (i?.width ? i.width / i.height : 1); }
@@ -379,12 +378,12 @@ export class Orbit {
   }
 
   // ---- the change of watch: the picture that is there is kept, and the new one opens in it from the middle of the dial
-  keep(canvas) { const { width: w, height: h } = canvas; if (!this.#old || this.#old.image.width !== w || this.#old.image.height !== h) { this.#old?.dispose(); this.#old = new THREE.FramebufferTexture(w, h); this.#old.minFilter = this.#old.magFilter = THREE.LinearFilter; } this.#r.copyFramebufferToTexture(this.#old); this.#u.tOld.value = this.#old; }
+  keep() { this.#old = this.#u.tOld.value = keep(this.#r, this.#old); }
   open(v) { this.#u.uTint.value.set(...WORLDS[v].wave); this.#wave = { t: 0 }; this.#way = WORLDS[v].globe && this.#down ? { t: 0 } : null; this.#settled = this.#way ? 0 : 1; this.#kick = -0.55; }
   // says whether the next picture has to come at once
   tick(dt, calm, hands, aim) {
     let more = false; const none = !aim[0] && !aim[1], s = this.#shot, t = s?.time ?? 0, side = s ? mix(-0.35, min(-0.35, -(24 + s.x) * this.#size[1] / (s.half * this.#size[0])), smooth(1.3, 1.7, s.d) * (1 - smooth(2.35, 2.7, s.d))) : -0.35, to2 = none ? this.#night ? [0.42 * sin(t * 0.9), -0.05 - 0.5 * cos(t * 0.9)] : [side, -0.4] : aim, follow = calm ? 1 : 1 - exp(-dt * (none ? 2 : 9)); for (let i = 0; i < 2; i++) { const step = (to2[i] - this.#hand[i]) * follow; this.#hand[i] += step; if (abs(step) > 2e-4) more = true; } // no pointer: the lamp waits at the upper left, over the dial 24 mm from its middle, or the glass shows it as a hard white dot; at night it goes round by itself
-     const w = this.#wave; if (w) { w.t += calm ? 1 : dt / 1.5; if (w.t >= 1) this.#wave = null; more = true; }
+     const w = this.#wave; if (w) { w.t += calm ? 1 : dt / SPREAD; if (w.t >= 1) this.#wave = null; more = true; }
     const f = this.#way; if (f) { f.t += calm ? 1 : min(dt, 0.05) / LANDING; if (f.t >= 1) this.#way = null; more = true; } else if (this.#settled < 1) this.#settled = calm ? 1 : min(1, this.#settled + dt / 2.5); // on the ice the eye begins to sway only slowly
     if (this.#kick) { this.#kick *= exp(-dt * 2.6); if (abs(this.#kick) < 0.002 || calm) this.#kick = 0; more = true; }
     const rate = this.slow ? 0.07 : 1; if (rate !== this.#rate) { this.#rate += (rate - this.#rate) * (1 - exp(-dt * 5)); if (abs(rate - this.#rate) < 0.004) this.#rate = rate; }

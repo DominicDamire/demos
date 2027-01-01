@@ -51,12 +51,12 @@ lights.addEventListener('click', () => { known = true; lamps(dark); });
 function draw(t = 0) {
   raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: top + run * u / LAST, behavior: 'instant' }); } // out of the making, back into the room of that watch
   const to = calm.matches ? Math.round(rests(u)) : rests(u), dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; shown = calm.matches || Math.abs(to - shown) < 0.0008 ? to : shown + (to - shown) * (1 - Math.exp(-dt * 9)); last = t;
-  const inside = shown >= ROOMS, d = inside ? shown - ROOMS : 0, v = inside ? model : shown; watch?.place(...frame.place); watch?.go(v, d);
-  const a = watch?.at ?? { v, d }; iris(a.d); meet(Math.round(v)); tell(d < 0.5 ? a.v + (inside && model === ROOMS ? d : 0) : shown); // the picture may come after the words while a room is still being made
-  if (watch) dusk(a.v, a.d);
-  const place = a.d > 1.2 && a.d < 7.7 ? 'bench' : WATCHES[Math.min(ROOMS, Math.floor(a.v + 0.68))].id; if (body.dataset.room !== place) body.dataset.room = place;
+  const inside = shown >= ROOMS, d = inside ? shown - ROOMS : 0, v = inside ? model : shown < 1 ? Math.round(shown) : shown; /* between the first two nothing stands halfway: a ring of light, see wave.js */ watch?.place(...frame.place); watch?.go(v, d);
+  const a = watch?.at ?? { v, d, words: v }; iris(a.d); meet(Math.round(v)); tell(d < 0.5 ? a.words + (inside && model === ROOMS ? d : 0) : shown); // the picture may come after the words while a room is still being made
+  if (watch) dusk(a.ring ? -1 : a.v, a.d); // not before the ring has passed
+  const place = a.d > 1.2 && a.d < 7.7 ? 'bench' : WATCHES[Math.min(ROOMS, Math.floor(a.words + 0.68))].id; if (body.dataset.room !== place) body.dataset.room = place;
   rail.style.opacity = Math.max(1 - 1.6 * d, clamp(d - 7) * 2 - 1, 0); rail.inert = d > 0.4 && d < 7.6; head.classList.toggle('over', scrollY > top + run + 40);
-  if (shown !== to || watch && (Math.abs(a.v - v) > 0.001 || Math.abs(a.d - d) > 0.001) && scrollY < top + run + innerHeight) ask(); else last = 0;
+  if (shown !== to || watch && (a.ring || Math.abs(a.v - v) > 0.001 || Math.abs(a.d - d) > 0.001) && scrollY < top + run + innerHeight) ask(); else last = 0;
 }
 const fresh = () => { measure(); ask(); }, ask = () => { raf ||= requestAnimationFrame(draw); }, plain = () => body.classList.contains('still');
 $$('[data-watch]').forEach(a => a.addEventListener('click', e => { if (plain()) return; e.preventDefault(); model = ROOMS; goTo(WATCHES.findIndex(w => w.id === a.dataset.watch)); }));
