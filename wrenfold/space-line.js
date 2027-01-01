@@ -1,4 +1,4 @@
-// The watches of space.html: a line of their own. The same movement, a body like the frame of a window in a hull, and a dial from the world each one is named after.
+// The watches of Space: a line of their own. The same movement, a body like the frame of a window in a hull, and a dial from the world each one is named after.
 // Everything of theirs is here: what they are and say, how they look, how they are made. watch.js is handed LINE and asks it instead of building the four of the Earth page. Node reads the data. Millimetres.
 // A new one: a row like FAR, its place in LINE.watches, what it adds to LINE.looks and LINE.cases, and a function in MADE that calls hull(), rampart(), hand() and strap() and makes its own dial. Its world and its name in big letters go into WORLDS of orbit.js, at the same place.
 import { take } from './stands.js';

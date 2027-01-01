@@ -51,7 +51,7 @@ const DUSK = 0.3, OUTAGE = 3.1, WANE = 3.6; // the lamps of the Night Post's tun
 const BEATS = WATCH.beats / 3600, SHOWN = (10 * 60 + 8) * 60 + 36, OUT = 1; // beats a second; the time on the dial when the page opens
 
 // ---------------------------------------------------------------- finishes, written into the standard metal
-// where the luminous paint of the Night Post is, and how much nearer a place is to its hour hand than to its minute hand. The line of space.html brings its own two
+// where the luminous paint of the Night Post is, and how much nearer a place is to its hour hand than to its minute hand. The line of Space brings its own two
 const POST = { paint: `float paint(vec2 p){ float k=floor(atan(p.x,p.y)/.5235988+.5), a=k*.5235988, l=3.; k=mod(k+12.,12.); if(k==6.) l=2.6; else if(mod(k,3.)<.5) l=3.8; if(k<.5) p.x=abs(p.x)-.78; return min(strip(p,vec2(sin(a),cos(a)),15.2-l,14.8,.45),length(p-vec2(k<.5?-.78:0.,16.98))-.45); }
 float hands(vec2 p){ return min(strip(p,uHands.xy,2.75,8.4,.55),strip(p,uHands.zw,2.75,13.2,.38)); }`, apart: 'strip(p,uHands.xy,2.75,8.4,.55)-strip(p,uHands.zw,2.75,13.2,.38)' };
 const tools = ({ paint, apart }) => `
@@ -276,7 +276,7 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     this.whole = true; this.#ask(); await this.#slices(this.#walk.letters(), this.#breath); for (const n of this.#list.keys()) { await this.#breath(); if (this.#dead) return; this.#lit(n); } this.#ask(); await this.#walk.ahead(); // the names and the reflections of the rooms still to come
   }
 
-  // ---- the line of space.html makes its own watches, in the same empty places, with the same few tools
+  // ---- the line of Space makes its own watches, in the same empty places, with the same few tools
   #bare() {
     const W = this.#w, S = TRAIN.fourth.at; this.#letter = caster('500 180px Ysabeau, sans-serif'); for (const n of ['dial', 'hour', 'minute', 'case', 'top', 'tips', 'back', 'strapA', 'strapB']) this.#group(n, W); this.#group('second', W, [...S, 0]).userData.quiet = true; this.#group('crown', W, [0, 0, this.#m.position.z - WINDING.stem.z]);
   }

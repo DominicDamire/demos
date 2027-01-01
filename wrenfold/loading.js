@@ -1,10 +1,9 @@
-// The loading screen: #loading in index.html, its look is in home.css. It stays until everything the scroll will show has been made and drawn once,
-// so that nothing is left to make in the middle of a scroll. It has a script tag of its own, so it moves while home.js and three.js are still on their way. After data-most seconds the page opens as it is, and the rest is made while it is read.
+// The loading screen: #loading in the page, its look is in home.css. It stays until everything the scroll will show has been made and drawn once,
+// so that nothing is left to make in the middle of a scroll. It has a script tag of its own, so it moves while space.js and three.js are still on their way. After data-most seconds the page opens as it is, and the rest is made while it is read.
 const box = document.querySelector('#loading'), num = box?.querySelector('[data-to]'), MOST = (box?.dataset.most ?? 0) * 1000, KEYS = [' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms)), frame = () => Promise.race([new Promise(requestAnimationFrame), sleep(120)]); // a hidden tab has no frames
-const came = document.documentElement.classList.contains('arrived'); // on a still of the first picture (arrive.js): the work goes on behind it, unseen, and ends as soon as the page is scrolled
-let over = !box || !came && getComputedStyle(box).display === 'none' || performance.now() > MOST, goal = 0.3, shown = 0, last = 0;
-const under = over || came ? [] : [...document.body.children].filter(e => e !== box && !e.inert), late = over ? Promise.resolve() : Promise.race([sleep(MOST - performance.now()), ...came ? [new Promise(ok => addEventListener('scroll', ok, { once: true }))] : []]);
+let over = !box || getComputedStyle(box).display === 'none' || performance.now() > MOST, goal = 0.3, shown = 0, last = 0;
+const under = over ? [] : [...document.body.children].filter(e => e !== box && !e.inert), late = over ? Promise.resolve() : Promise.race([sleep(MOST - performance.now())]);
 
 const stay = e => { if (e.type === 'wheel' || (KEYS.includes(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey)) e.preventDefault(); };
 const paint = t => { // the number walks to where the work under way will end, and never back
@@ -12,9 +11,9 @@ const paint = t => { // the number walks to where the work under way will end, a
   box.style.setProperty('--p', p.toFixed(4)); box.style.setProperty('--n', n); box.setAttribute('aria-valuenow', Math.round(p * 100)); if (num) num.textContent = n.toLocaleString('en-GB'); if (box.isConnected) requestAnimationFrame(paint);
 };
 const lift = async () => {
-  if (over) return; over = true; if (came) return; goal = 1; await sleep(260); removeEventListener('keydown', stay); under.forEach(e => { e.inert = false; }); box.classList.add('gone'); setTimeout(() => box.remove(), 700);
+  if (over) return; over = true; goal = 1; await sleep(260); removeEventListener('keydown', stay); under.forEach(e => { e.inert = false; }); box.classList.add('gone'); setTimeout(() => box.remove(), 700);
 };
-if (over || came) { box?.remove(); late.then(lift); } else { under.forEach(e => { e.inert = true; }); box.addEventListener('wheel', stay, { passive: false }); addEventListener('keydown', stay); requestAnimationFrame(paint); late.then(lift); }
+if (over) { box?.remove(); late.then(lift); } else { under.forEach(e => { e.inert = true; }); box.addEventListener('wheel', stay, { passive: false }); addEventListener('keydown', stay); requestAnimationFrame(paint); late.then(lift); }
 
 export const loading = {
   get over() { return over; },
