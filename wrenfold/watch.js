@@ -5,6 +5,7 @@ import { WATCH, WATCHES, FIRST } from './data.mjs';
 import { SoftLight } from './soft-light.js';
 import { texture, again, early } from './stands.js';
 import { Walk, STAND, LIFTED, halfHigh, upright } from './rooms.js';
+import { way, INSIDE, halfInside, APART, leaves, OFF, leave } from './inside.js';
 import { ROUND, CUSHION, OCTAGON, LANTERN, CASES, FALL, HANGS, STANDS, SIZE, SWAY, rise, lift, HAZE, ray, reach, eased } from './cases.js';
 import { TAU, clamp, mix, smooth, disc, bar, join, cut, both, outline, ring, slab, turned, blade, mirror, teeth, windows, escape, TRAIN, MESH, angles, WINDING, MOTION, motion, CLUB, SWING, FORK, PIN, PINR, JEWELS, PHASE, escapement, untilRest, lug, BAR, flankAt, caster, shrink, off, flat, skin, hood, link } from './shapes.js';
 
@@ -29,6 +30,14 @@ const POSES = [
   [TAU + 0.3, -0.5, 20.5, 0, -0.6, 0.2, 0.06, 0.4],
   [TAU - 0.5, 0.16, 31, 2.5, 0, -4, 0, 0.2],
   [TAU, 0, END, 0, 0, 0, 0, HAZE]]; // the last: how the watch hangs in its room. #stand fills it in, every model has its own
+// one movement, and each watch has it in its own metals
+const METALS = {
+  round: { bridge: SILVER, edge: 0xe2dfd8, brass: BRASS, brassEdge: 0xefcb80, plate: SILVER, floor: SILVER, ratchet: STEEL, blue: BLUE, coil: 0x2a55c8 },
+  cushion: { bridge: 0x6a7282, edge: 0xdfe3ea, brass: 0xb9bdc2, brassEdge: 0xdfe2e5, plate: 0x5a616e, floor: 0x4c535f, ratchet: 0x6a7282, blue: 0xc8c9c9, coil: 0x2a55c8 },
+  octagon: { bridge: 0xcf8f6c, edge: 0xf0c0a0, brass: 0xc3c6c4, brassEdge: 0xe4e6e4, plate: 0xa9aaa6, floor: 0xa9aaa6, ratchet: STEEL, blue: BLUE, coil: 0x6d737c },
+  lantern: { bridge: 0xe3b45e, edge: 0xffe0a0, brass: 0xcd8a66, brassEdge: 0xeeb694, plate: 0xcfa75c, floor: 0xcfa75c, ratchet: 0xe3b45e, blue: BLUE, coil: 0x2a55c8 },
+};
+const TRIP = 2.9; // seconds from one watch to the next
 const LIFT = [0.2, 0, 0.1, 0.2, 0.7, 0.3, 0.1]; // how far the camera draws back on its way to the next step, so it glides round the watch and not through it
 const pad = a => [...a, 0, 0, 0, 0, 0].slice(0, 8);
 // The light on the watch in each room, gathered by soft-light.js: a photographed studio, how far it is turned, its tint; the ground below it, which mirrors what is above; and a wall [where, its tint]. Or the room itself, see #yard and #store
@@ -196,7 +205,7 @@ export class Watch {
   #canvas; #r; #scene = new THREE.Scene(); #cam = new THREE.PerspectiveCamera(20, 1, 10, 900); #w = new THREE.Group(); #m = new THREE.Group(); #g = {}; #mat = {}; #lines = []; #letter; #inkA = { value: 0 }; #inkB = { value: 0 }; #now;
   #u = { uWipe: { value: new THREE.Vector2(1e4, 1) }, uCoil: { value: 0 }, uPat: { value: 0 }, uGilt: { value: 0 }, uHoles: { value: 0 }, uGlow: { value: 0 }, uLit: { value: new Float32Array(14).fill(1) }, uHands: { value: new THREE.Vector4(0, 1, 0, 1) }, uPlane: { value: new THREE.Vector3() }, uDialC: { value: new THREE.Color() }, uSteel: { value: new THREE.Vector4() } };
   #soft; #skies = new Map(); #fresh = true; #fan;
-  #asleep = false; #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #late = false; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
+  #asleep = false; #p = 0; #v = 0; #d = 0; #to = [0, 0]; #model = 0; #trip = null; #late = false; #in = null; #over = 1; #odd = false; #turns = null; #behind = false; #jump = 0; #walk; #photo; #view; #varied = false; #time = 0; #look = { ...FIRST.look }; #place = [0, 0, 1]; #pose = null; #drag = false; #pull = [0, 0]; #held = null;
   #dark = DUSK; #wish = DUSK; #beat = 0.5; #spin = 0; #clock = SHOWN; #stale = false; #lean = [0, 0]; #away = new THREE.Vector3(); #aim = [0, 0]; #level = null; #last = 0; #raf = 0; #timer = 0; #size = null; #rt; #lens; #half; #corners; #cap = 1; #most = REST; #still = false; #low = 1; #slow = 0; #flow = false; #moved = 0; #at = pad([0, 0, 28.5]); #seen = true; #dead = false; #box = null; #later = new THREE.Group(); #warmed = new Set(); whole = false; space = null; #off = []; #line; #list; #tools; #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   // v: the room to begin in, 0 to 3. space: Orbit from orbit.js, and the watches fly instead of standing in their rooms. line: LINE from space-line.js, the watches that do; the two come together. asleep: behind a loading screen, until wake()
@@ -211,7 +220,7 @@ export class Watch {
     const half = this.#half = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); half.scissorTest = true;
     this.#fan = phone ? 1 : 2; const uniforms = { tC: { value: t.texture }, tD: { value: t.depthTexture }, tA: { value: half.texture }, uK: { value: new THREE.Vector4() }, uPart: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2() }, uMost: { value: 1 }, uTan: { value: new THREE.Vector4() }, uReach: { value: 1 } };
     const over = (TAPS, fragmentShader) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ defines: { TAPS }, uniforms, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false })); o.frustumCulled = false; return o; };
-    this.#corners = over(phone ? 4 : 7, CORNERS); this.#lens = over(phone ? 16 : 26, LENS);
+    this.#corners = over(phone ? 4 : 7, CORNERS); this.#lens = over(phone ? 16 : 26, LENS); Object.assign(this.#lens.material, { blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor }); /* for the moment two watches are drawn one over the other */
     this.#walk = new (space ?? Walk)(r, { slices: g => this.#slices(g, this.#breath), told: () => this.#ask(), heat: async o => { await this.#compile(o); await this.#slices(this.#warm([], o)); } }); this.#scene.add(this.#walk.root); this.#walk.size(canvas.clientWidth || 1, canvas.clientHeight || 1); this.space = space ? this.#walk : null;
     this.#soft = new SoftLight(THREE, { renderer: r, scene: this.#scene, root: this.#w, directions: phone ? 10 : 16, tile: 512, every: 1 });
     this.ready = this.#build(); this.full = this.ready.then(() => this.#rest()); this.full.catch(() => {}); // whoever needs the whole watch waits for `full`
@@ -604,7 +613,7 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
   // ---------------------------------------------------------------- how it looks
   #colours(l) { const c = v => new THREE.Color(v); return { dial: c(LOOKS.dial[l.dial][0]), print: c(LOOKS.dial[l.dial][1]), pat: Object.keys(LOOKS.dial).indexOf(l.dial), hands: c(LOOKS.hands[l.hands]), metal: c(LOOKS.metal[l.metal]), strap: c(LOOKS.strap[l.strap][0]), thread: c(LOOKS.strap[l.strap][1]) }; }
   #paint(c) {
-    const m = this.#mat, g = this.#g; m.dial.color.copy(c.dial); m.sub.color.copy(c.dial).multiplyScalar(0.94); m.print.color.copy(c.print); m.hands.color.copy(c.hands); for (const k of ['marks', 'caseTop', 'caseSide', 'ray', 'satin', 'inner', 'links', 'linkEdge']) m[k].color.copy(c.metal); m.leather.color.copy(c.strap); m.keeper.color.copy(c.strap).multiplyScalar(0.55); m.thread.color.copy(c.thread);
+    const m = this.#mat, g = this.#g; m.dial.color.copy(c.dial); m.sub.color.copy(c.dial).multiplyScalar(0.94); m.print.color.copy(c.print); m.hands.color.copy(c.hands); for (const k of ['marks', 'caseTop', 'caseSide', 'ray', 'satin', 'inner', 'links', 'linkEdge']) m[k].color.copy(c.metal); m.leather.color.copy(c.strap); m.keeper.color.copy(c.strap).multiplyScalar(0.55); m.thread.color.copy(c.thread); if (!this.#line) for (const [k, v] of Object.entries(METALS[this.#look.case])) m[k].color.set(v);
     const gilt = +(this.#look.metal === 'gold'); this.#u.uGilt.value = gilt; for (const k in GOLDEN) { const own = m[k].userData; own.steel ??= own.card.clone(); own.card.copy(own.steel); if (gilt || k === 'hands' && this.#look.hands === 'blue') own.card.set(...GOLDEN[k]); } if (this.#look.hands === 'blue') m.hands.color.set(BLUED);
     const l = this.#look, own = CASES[l.case], on = (what, now) => { for (const k in g) if (k.startsWith(what + '-')) g[k].visible = k === `${what}-${now}`; }; this.#now = c; this.#u.uPat.value = c.pat; this.#u.uDialC.value.copy(c.dial);
     for (const what of ['case', 'top', 'crown', 'tips', 'drawing', 'dims']) on(what, l.case); this.#u.uHoles.value = +(l.case === 'cushion'); for (const what of ['back', 'plate', 'track']) on(what, own[what]); on('marks', l.marks); on('hour', l.shape); on('minute', l.shape); on('second', l.shape);
@@ -613,8 +622,8 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
 
   // ---------------------------------------------------------------- what stands where at P. No memory: the same P, the same picture
   #stand(P) {
-    const g = this.#g, u = this.#u, p = P < 1 ? 7 : P, i = min(6, floor(P)), go = i === 4 ? smooth(0, 0.6, P - 4) : P - i, pose = this.#pose || this.#at, share = this.#share(), own = HANGS[this.#model], [tilt, turn] = own.at, hang = [turn, tilt, 0, 0, 0, 0, 0, own.haze ?? HAZE], next = k => i === 6 && k === 7 ? hang[7] : POSES[i + 1][k] + (i === 6 && k !== 2 && k !== 7 ? hang[k] : 0);
-    if (!this.#pose) { for (let k = 0; k < 8; k++) pose[k] = mix(POSES[i][k], next(k), go); pose[2] = POSES[i][2] * pow(POSES[i + 1][2] / POSES[i][2], go) * exp(LIFT[i] * 4 * go * (1 - go)); if (i === 1) pose[7] *= smooth(1.6, 1.95, P); if (this.#d < 1) for (let k = 0; k < 8; k++) if (k !== 2) pose[k] = mix(pose[k], hang[k], share); pose[7] *= 1 - 0.75 * sin(PI * (this.#v % 1)) * share; } // towards 5 it turns first, so the wheels under the dial can be seen before the dial covers them
+    const g = this.#g, u = this.#u, into = this.#in, far = into ? 1 - into.near : 1, p = P < 1 ? 7 : P, i = min(6, floor(P)), go = i === 4 ? smooth(0, 0.6, P - 4) : P - i, pose = this.#pose || this.#at, share = this.#share(), own = HANGS[this.#model], [tilt, turn] = own.at, hang = [turn, tilt, 0, 0, 0, 0, 0, own.haze ?? HAZE], next = k => i === 6 && k === 7 ? hang[7] : POSES[i + 1][k] + (i === 6 && k !== 2 && k !== 7 ? hang[k] : 0);
+    if (!this.#pose) { for (let k = 0; k < 8; k++) pose[k] = mix(POSES[i][k], next(k), go); pose[2] = POSES[i][2] * pow(POSES[i + 1][2] / POSES[i][2], go) * exp(LIFT[i] * 4 * go * (1 - go)); if (i === 1) pose[7] *= smooth(1.6, 1.95, P); if (this.#d < 1) for (let k = 0; k < 8; k++) if (k !== 2) pose[k] = mix(pose[k], hang[k], share); if (into) for (let k = 0; k < 8; k++) if (k !== 2) pose[k] = k ? mix(pose[k], INSIDE[k], into.near) : mix(pose[0] + (into.far ? TAU : 0), INSIDE[0], into.turn); else pose[7] *= 1 - 0.75 * sin(PI * (this.#v % 1)) * share; } // towards 5 it turns first, so the wheels under the dial can be seen before the dial covers them
     // a part flies in from `far` between a and b; with c and d it first waits at `near` and closes up later
     const bring = (n, a, b, far, near = [0, 0, 0], c = 0, d = 1) => { const o = g[n], h = o.userData.at, t = smooth(a, b, p), k = smooth(c, d, p); o.visible = t > 0; o.position.set(h[0] + mix(far[0], near[0] * (1 - k), t), h[1] + mix(far[1], near[1] * (1 - k), t), h[2] + mix(far[2], near[2] * (1 - k), t)); };
     // the drawing: the watch is wiped away downwards and leaves its lines, then the plate comes over the lines the same way
@@ -639,10 +648,15 @@ softMetal(geometryViewDir,normal,nonPerturbedNormal,material.roughness,radiance,
     g.balance.rotation.z = u.uCoil.value = SWING * sin(PI * this.#beat); g.fork.rotation.z = FORK.dir + b8.fork;
     g.cannon.rotation.z = g.settingWheel.rotation.z = g.minute.rotation.z = under.cannon; g.minuteWheel.rotation.z = under.minute; g.hourWheel.rotation.z = g.hour.rotation.z = under.hour; g.second.rotation.z = -q.fourth;
     // in its room it only ever turns about its upright axis: a little by itself, a little towards the pointer, and more when it comes and goes. The pointer never tips it
-    const W = this.#w, bare = !!this.#pose, k = bare ? 0 : share, away = clamp(2 * (this.#v - this.#model), -1, 1), yaw = pose[0] + this.#pull[0] + k * (SWAY[0] * sin(this.#time * TAU / SWAY[1]) + this.#lean[0] * 0.07 + away * away * (away < 0 ? own.from : own.to)), size = bare ? 1 : mix(1, SIZE, share), S = STANDS.axis * size, look = this.#list[this.#model].look;
-    W.rotation.set(pose[1] + this.#pull[1], yaw, pose[6]); W.scale.setScalar(size);
-    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(own.x + S * sin(yaw), own.floor + rise(look) + (k && size * lift(look, [pose[1], pose[0]], [W.rotation.x, yaw])), S * (cos(yaw) - cos(turn))).multiplyScalar(k); W.position.add(this.#away);
+    const W = this.#w, bare = !!this.#pose, k = bare ? 0 : share, away = clamp(2 * (this.#v - this.#model), -1, 1), yaw = pose[0] + this.#pull[0] * far + k * far * (SWAY[0] * sin(this.#time * TAU / SWAY[1]) + this.#lean[0] * 0.07 + away * away * (away < 0 ? own.from : own.to)), size = bare ? 1 : mix(1, SIZE, share * far), S = STANDS.axis * size, look = this.#list[this.#model].look;
+    W.rotation.set(pose[1] + this.#pull[1] * far, yaw, pose[6]); W.scale.setScalar(size);
+    W.position.set(pose[3], pose[4], pose[5]).multiplyScalar(size).applyEuler(W.rotation).negate(); this.#away.set(own.x + S * sin(yaw), own.floor + rise(look) + (k && size * lift(look, [pose[1], pose[0]], [W.rotation.x, yaw])), S * (cos(yaw) - cos(turn))).multiplyScalar(k * far); W.position.add(this.#away); if (into) this.#spread(into.open, into.out);
     return pose;
+  }
+  // on the way to the next watch: every part as far from its place as inside.js says
+  #spread(open, out = 0) {
+    const m = this.#m; m.visible = this.#later.visible = this.#g.plate.visible = open > 0; if (open > 0) this.#soft.inside = [];
+    for (const n in APART) { const o = this.#g[n], at = o.userData.at, f = o.parent === m ? -1 : 1, k = leaves(APART[n], open), [x, y, z] = APART[n], [X, Y, Z] = OFF[n] && out ? leave(OFF[n], out) : [0, 0, 0]; o.matrixAutoUpdate = o.visible = true; o.position.set(at[0] + (x * k + X) * f, at[1] + y * k + Y, at[2] + (z * k + Z) * f); }
   }
   #share(d = this.#d) { return d < 1 ? 1 - smooth(0, 1, d) : smooth(7, 8, d); } // 1: the watch hangs in its room, 0: the camera is close to it
   // the light of room n, or of the bench, 4. Each is worked out once, when it is first needed
@@ -669,38 +683,44 @@ vec3 sky(vec3 d){ vec3 c=vec3(0.); float n=0., up=asin(clamp(d.y,-1.,1.)), wide=
   for(int k=0;k<48;k++){ float r=sqrt((float(k)+.5)/48.), a=float(k)*2.39996, w=exp(-1.5*r*r); ivec2 p=ivec2(floor(q+vec2(cos(a)*wide,sin(a))*r*${blur.toFixed(2)})); c+=w*(exp2(texelFetch(uPhoto,ivec2((p.x+1024)%512,clamp(p.y,0,255)),0).rgb*15.0335)-1.)/64.; n+=w; }
   c=c/n*uRoom+uFill; for(int i=0;i<${n};i++){ float a=degrees(acos(clamp(dot(d,normalize(uAt[i])),-1.,1.))); c+=uSun[i]*(smoothstep(uWide[i]*1.25,uWide[i]*.75,a)+.05*exp(-a*a/500.)); } return c; }`, { uPhoto: { value: this.#view[room] }, uRoom: { value: view }, uFill: { value: fill }, uAt: { value: all.map(l => new THREE.Vector3(...l[0])) }, uSun: { value: all.map(l => new THREE.Vector3(...l[2])) }, uWide: { value: all.map(l => l[1]) } });
   }
-  #shoot([w, h], [x, y, s] = this.#place, q = 1, dt = null) {
-    if (this.space) return this.#float(w, h, q, dt);
+  #shoot(size, place = this.#place, q = 1, dt = null) {
+    const pass = this.#pass; if (pass) this.#in = { ...way(pass.t), far: pass.far };
+    if (this.space || pass) { if (this.space) this.#float(...size, q, dt); else this.#side(size, place, q); this.#in = null; return; }
+    const v = this.#v, a = floor(v), trip = this.#trip ?? (this.#d === 0 && v > a && !this.#pose ? { a, b: a + 1, t: v - a } : null); if (!trip || !this.#trip && a === 2) return this.#side(size, place, q); // from the Reservoir to the Lamplighter one walks, through the arch
+    const s = way(trip.t), side = (n, out) => { this.#v = n; this.#in = { ...s, far: out !== trip.b < trip.a }; this.#side(size, place, q); };
+    if (s.over < 1) side(trip.a, false); this.#over = s.over || 1; if (s.over > 0) side(trip.b, true); this.#over = 1; this.#in = null; this.#v = v;
+  }
+  #side([w, h], [x, y, s], q) {
     // which watch: the one of the room behind or before us. Between rooms it changes where nobody can see it, behind the ground or in the dark
-    const m = clamp(floor(this.#v + (this.#v > 2 ? 0.55 : 0.5)), 0, 3); if (m !== this.#model || !this.#now) { this.#model = m; this.#stale = true; this.set(WATCHES[m].look); this.#fresh = true; }
-    const d = this.#d, v = this.#v, P = this.#p = clamp(d - 1, 0, 7), bare = !!this.#pose, share = bare ? 0 : this.#share(), pose = this.#stand(P), c = this.#cam, tall = upright(w, h), H = halfHigh(w, h), tan10 = Math.tan(PI / 18), wide = max(1, h / w);
+    const m = clamp(floor(this.#v + (this.#v > 2 ? 0.55 : 0.5)), 0, 3); if (m !== this.#model || !this.#now) { this.#model = m; this.set(WATCHES[m].look); this.#fresh = true; }
+    const into = this.#in, near = into?.near ?? 0, d = this.#d, v = this.#v, P = this.#p = clamp(d - 1, 0, 7), bare = !!this.#pose, share = bare ? 0 : this.#share(), pose = this.#stand(P), c = this.#cam, tall = upright(w, h), H = halfHigh(w, h), tan10 = Math.tan(PI / 18), wide = max(1, h / w);
     // the ring of the page takes over between the strap and the first step, and gives the picture back at the end
-    const loupe = bare ? 1 : smooth(1, 1.9, d) * (1 - smooth(7, 8, d)), close = bare ? 0 : (1 - share) * (1 - loupe) * (d < 7), S = mix(1, s, loupe), half = exp(mix(Math.log(pose[2] / S * wide), Math.log(H), share)), z = exp(mix(Math.log(half / tan10), Math.log(STAND), share));
-    x = x * loupe + (tall ? 0.2 : 0.6) * close; y = y * loupe + (tall ? 0.3 : 0) * close + (tall ? LIFTED / H : 0) * share;
+    const loupe = bare ? 1 : smooth(1, 1.9, d) * (1 - smooth(7, 8, d)), close = bare ? 0 : (1 - share) * (1 - loupe) * (d < 7), S = mix(1, s, loupe), end = near ? halfInside(w, h) : 1, half = exp(mix(mix(Math.log(pose[2] / S * wide), Math.log(H), share), Math.log(end), near)), z = exp(mix(mix(Math.log(half / tan10), Math.log(STAND), share), Math.log(end / tan10), near));
+    x = x * loupe + (tall ? 0.2 : 0.6) * close; y = y * loupe + (tall ? 0.3 : 0) * close + (tall ? LIFTED / H : 0) * share * (1 - near);
     c.fov = Math.atan(half / z) * 360 / PI; c.aspect = w / h; c.position.z = z; const dim = bare ? 0 : (d < 1.5 ? 1 - smooth(1, 1.3, d) : smooth(7.45, 7.95, d)) * (1 - this.#jump); c.near = dim ? 8 : max(4, z - 130); c.far = dim ? 1500 : z + 160; c.updateProjectionMatrix();
     c.projectionMatrix.elements[8] = -x; c.projectionMatrix.elements[9] = -y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     // the tunnel of the Night Post: its lamps are down while the visitor stands there, and what they no longer light, the paint on the dial does
-    const dark = m === 1 && !bare ? this.#dark * smooth(0.5, 0.1, abs(v - 1)) * share : 0, lamp = exp(-OUTAGE * dark), hour = this.#g.hour.rotation.z, minute = this.#g.minute.rotation.z; this.#walk.lamp = lamp; this.#u.uGlow.value = dark; this.#u.uHands.value.set(-sin(hour), cos(hour), -sin(minute), cos(minute)); this.#mat.crystal.emissive.setRGB(0.0004, 0.0019, 0.0015).multiplyScalar(dark);
+    const dark = m === 1 && !bare ? this.#dark * smooth(0.5, 0.1, abs(v - 1)) * share * (1 - smooth(0, 0.4, into?.open ?? 0)) : 0, lamp = exp(-OUTAGE * dark), hour = this.#g.hour.rotation.z, minute = this.#g.minute.rotation.z; this.#walk.lamp = lamp; this.#u.uGlow.value = dark; this.#u.uHands.value.set(-sin(hour), cos(hour), -sin(minute), cos(minute)); this.#mat.crystal.emissive.setRGB(0.0004, 0.0019, 0.0015).multiplyScalar(dark);
     const W = this.#w, [hang, turn] = this.#walk.stand(v, m, dim, this.#time, z, V.copy(W.position).sub(this.#away).toArray()); // the room stays put, only the piece moves in it
-    W.position.add(V.set(...hang)); if (turn) W.rotation.y += turn;
+    W.position.add(V.set(...hang).multiplyScalar(1 - near)); if (turn) W.rotation.y += turn;
     // on the way to the square the light goes out and the lamps there bring it back. At the end of the bench it dips for a moment, while the room's own takes over
-    const f = v - 2, bench = !bare && P > 0.96 && P < 6.55 && this.whole, night = f > 0 && f < 1 ? 1 - smooth(0.24, 0.42, f) * (1 - smooth(0.56, 0.86, f)) * 0.97 : 1, dip = P > 6 ? 1 - 0.92 * exp(-pow((P - 6.55) / 0.1, 2)) : 1; this.#lit(bench || bare ? 4 : m); this.#scene.environmentIntensity = night * dip * lamp;
+    const f = v - 2, bench = !bare && P > 0.96 && P < 6.55 && this.whole, night = f > 0 && f < 1 ? 1 - smooth(0.24, 0.42, f) * (1 - smooth(0.56, 0.86, f)) * 0.97 : 1, dip = P > 6 ? 1 - 0.92 * exp(-pow((P - 6.55) / 0.1, 2)) : 1; this.#lit(bench || bare ? 4 : m); this.#scene.environmentIntensity = night * dip * lamp * (m === 1 ? 1 + 0.45 * smooth(0, 0.6, into?.open ?? 0) : 1); // blued steel in a tunnel: to see into it, it takes more light
     W.visible = this.#jump < 0.5 || dim > 0;
     // the opening over the dial mirrors in what stands round it, once the dial is there
-    const eight = this.#look.case === 'octagon', steps = this.#look.case === 'lantern', up = P < 1 || P > 4.95; this.#u.uPlane.value.set(eight ? OCTAGON.open : 16.35, eight ? 1 : steps ? 2 : 0, up ? (m === 1 ? 0.12 : 1.05) : 0);
-    if (P > 1 && P < 4.9) this.#soft.fit([0, 0, -4], 18); else if (steps) this.#soft.fit([0, 0, -19], 33, 2); else this.#soft.fit([0, 0, -16], 31); this.#soft.update(this.#fresh); this.#fresh = false;
+    const eight = this.#look.case === 'octagon', steps = this.#look.case === 'lantern', up = P < 1 || P > 4.95; this.#u.uPlane.value.set(eight ? OCTAGON.open : 16.35, eight ? 1 : steps ? 2 : 0, up ? (m === 1 ? 0.12 : 1.05) * (1 - smooth(0, 0.12, into?.open ?? 0)) : 0);
+    if (into?.open > 0.02) this.#soft.fit([0, 0, -4], mix(40, 30, near)); else if (P > 1 && P < 4.9) this.#soft.fit([0, 0, -4], 18); else if (steps) this.#soft.fit([0, 0, -19], 33, 2); else this.#soft.fit([0, 0, -16], 31); this.#soft.update(this.#fresh); this.#fresh = false;
     this.#draw(q, z, pose[7], min(half, 40), x, y);
   }
   // In space: orbit.js says how the watch lies, where its parts are, what stands behind it and which light falls. dt: how long this picture took, null for one that stands alone
   #float(w, h, q, dt) {
     const o = this.space, m = Math.round(this.#v), own = this.#list[m], c = this.#cam, W = this.#w, g = this.#g, u = this.#u; if (m !== this.#model || !this.#now) { this.#model = m; this.set(own.look); this.#fresh = true; }
-    const s = o.shot(this.#d, w, h, { time: this.#time, lean: this.#lean, model: m }); this.#p = 7; this.#pose = s.pose; this.#stand(7); this.#pose = null; o.arrange(g, this.#m, this.#later, this.#soft); W.updateMatrixWorld(true);
+    const s = o.shot(this.#d, w, h, { time: this.#time, lean: this.#lean, model: m }), into = this.#in, near = into?.near ?? 0; if (into) { const p = s.pose; for (let k = 0; k < 8; k++) if (k !== 2) p[k] = k ? mix(p[k], INSIDE[k], near) : mix(p[0] + (into.far ? TAU : 0), INSIDE[0], into.turn); p[2] = s.half = exp(mix(Math.log(s.half), Math.log(halfInside(w, h)), near)); s.blur = p[7]; s.sx *= 1 - near; s.sy *= 1 - near; s.sun *= 1 - near; s.pz *= 1 + 0.5 * near; s.near = near; } this.#p = 7; this.#pose = s.pose; this.#stand(7); this.#pose = null; o.arrange(g, this.#m, this.#later, this.#soft); if (into) this.#spread(into.open, into.out); W.updateMatrixWorld(true);
     const half = s.half, z = half / Math.tan(PI / 18); c.fov = 20; c.aspect = w / h; c.position.z = z; c.near = o.out ? max(3, min(z - 150, z * 0.2)) : max(3, z - 150); c.far = z + 420; /* a part that is out comes close to the camera */ c.updateProjectionMatrix(); c.projectionMatrix.elements[8] = -s.sx; c.projectionMatrix.elements[9] = -s.sy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld();
     const glow = own.glow ? s.glow : 0, hour = g.hour.rotation.z, minute = g.minute.rotation.z; u.uGlow.value = glow; for (const k in own.glow) u[k].value.fromArray(own.glow[k]); u.uLit.value = o.charge; u.uHands.value.set(-sin(hour), cos(hour), -sin(minute), cos(minute)); this.#mat.crystal.emissive.setRGB(0.0004, 0.0019, 0.0015).multiplyScalar(glow);
-    o.dress({ cam: c, W, z, half, w, h, lean: this.#lean, dt }); const out = o.bring(c, W, z); this.#lit(m); this.#scene.environmentIntensity = mix(s.env * (1 - s.open * (1 - o.left) - s.lid * (1 - s.open) * (1 - o.deep)), min(0.72, 0.88 * o.left), out ? out.t : 0); W.visible = true;
-    u.uPlane.value.set(own.open, 0, s.open > 0.02 || out ? 0 : own.mirror);
-    if (out && out.t > 0.3) this.#soft.fit(out.at.toArray(), out.r); else if (s.open > 0.04) this.#soft.fit([0, 0, -4], 92); else if (s.lid > 0.6) this.#soft.fit([0, 0, -6], 24); else if (s.half < 13 && s.lid < 0.01) this.#soft.fit([0, 5, 0], 13, 2.5); else this.#soft.fit([0, 0, -16], 31);
-    this.#soft.update(this.#fresh); this.#fresh = false; this.#draw(q, out ? mix(z, out.far, out.t) : z, out ? mix(s.blur, 0.03, out.t) : s.blur, min(half, 40), s.sx, s.sy); if (this.#only !== 2) o.over(this.#rt, this.#lens.material.uniforms.uPart.value.toArray());
+    s.env *= 1 - 0.4 * near; s.lamp *= 1 - 0.75 * near; o.dress({ cam: c, W, z, half, w, h, lean: this.#lean, dt }); const out = o.bring(c, W, z); this.#lit(m); this.#scene.environmentIntensity = mix(s.env * (1 - s.open * (1 - o.left) - s.lid * (1 - s.open) * (1 - o.deep)), min(0.72, 0.88 * o.left), out ? out.t : 0); W.visible = true;
+    u.uPlane.value.set(own.open, 0, s.open > 0.02 || out ? 0 : own.mirror * (1 - smooth(0, 0.12, into?.open ?? 0)));
+    if (into?.open > 0.02) this.#soft.fit([0, 0, -4], mix(40, 30, near)); else if (out && out.t > 0.3) this.#soft.fit(out.at.toArray(), out.r); else if (s.open > 0.04) this.#soft.fit([0, 0, -4], 92); else if (s.lid > 0.6) this.#soft.fit([0, 0, -6], 24); else if (s.half < 13 && s.lid < 0.01) this.#soft.fit([0, 5, 0], 13, 2.5); else this.#soft.fit([0, 0, -16], 31);
+    this.#soft.update(this.#fresh); this.#fresh = false; this.#draw(q, out ? mix(z, out.far, out.t) : z, out ? mix(s.blur, 0.03, out.t) : s.blur, min(half, 40), s.sx, s.sy); o.over(this.#rt, this.#lens.material.uniforms.uPart.value.toArray());
   }
   // in the close-ups the page shows only what is inside the ring: leave the rest out
   #cut(w, h) {
@@ -709,9 +729,9 @@ vec3 sky(vec3 d){ vec3 c=vec3(0.); float n=0., up=asin(clamp(d.y,-1.,1.)), wide=
   }
   // q: draw on a part of the buffer only and stretch it. A new buffer in the middle of a scroll would cost a hitch, this costs nothing
   #draw(q, z, blur, high, x, y) {
-    const r = this.#r, t = this.#rt, u = this.#lens.material.uniforms, W = t.width, H = t.height, w = max(1, floor(W * q)), h = max(1, floor(H * q)), c = this.#cam; t.viewport.set(0, 0, w, h); r.setScissorTest(false); this.#walk.reflect(this.#scene, c, w, h); const back = this.#only ? this.#hide(this.#only) : null; this.#cut(w, h); r.setRenderTarget(t); r.render(this.#scene, c); r.setRenderTarget(null);
+    const r = this.#r, t = this.#rt, u = this.#lens.material.uniforms, W = t.width, H = t.height, w = max(1, floor(W * q)), h = max(1, floor(H * q)), c = this.#cam; t.viewport.set(0, 0, w, h); r.setScissorTest(false); const near = this.#in?.near ?? 0, room = this.#walk.root; if (near < 0.55 && (!near || this.#size !== this.#turns || (this.#odd = !this.#odd))) this.#walk.reflect(this.#scene, c, w, h); this.#turns = this.#size; /* on the way the wet floor is drawn every second time, and inside the watch not at all, nor the room behind the plate */ room.visible = !!this.space || !(this.#in?.turn > 0.995); this.#cut(w, h); r.setRenderTarget(t); r.render(this.#scene, c); r.setRenderTarget(null);
     u.uK.value.set(c.near, c.far, z, blur * h * 0.075); u.uMost.value = h * 0.0125; u.uPart.value.set(w / W, h / H); u.uPx.value.set(1 / W, 1 / H);
-    const g = this.#half, k = t.scissor, tan = Math.tan(c.fov * PI / 360); u.uTan.value.set(tan * c.aspect, tan, x, y); u.uReach.value = high * 0.17; g.viewport.set(0, 0, w / 2, h / 2); g.scissor.set(k.x / 2, k.y / 2, k.z / 2, k.w / 2); r.setRenderTarget(g); r.render(this.#corners, c); r.setRenderTarget(null); r.render(this.#lens, c); back?.();
+    const g = this.#half, k = t.scissor, tan = Math.tan(c.fov * PI / 360); u.uTan.value.set(tan * c.aspect, tan, x, y); u.uReach.value = high * 0.17; g.viewport.set(0, 0, w / 2, h / 2); g.scissor.set(k.x / 2, k.y / 2, k.z / 2, k.w / 2); r.setRenderTarget(g); r.render(this.#corners, c); r.setRenderTarget(null); const m = this.#lens.material; m.blending = this.#over < 1 ? THREE.CustomBlending : THREE.NoBlending; m.blendAlpha = this.#over; r.autoClear = this.#over === 1; r.render(this.#lens, c); r.autoClear = room.visible = true;
   }
   #scale(w, h, k = min(devicePixelRatio || 1, this.#cap, Math.sqrt(this.#most / (w * h)))) { this.#r.setPixelRatio(k); this.#r.setSize(w, h, false); this.#rt.setSize(max(1, floor(w * k)), max(1, floor(h * k))); this.#half.setSize(max(1, this.#rt.width >> 1), max(1, this.#rt.height >> 1)); this.#walk.size(w, h); }
   #fit() { const c = this.#canvas; this.#size = [c.clientWidth || 1, c.clientHeight || 1]; this.#scale(...this.#size); }
@@ -741,10 +761,21 @@ vec3 sky(vec3 d){ vec3 c=vec3(0.); float n=0., up=asin(clamp(d.y,-1.,1.)), wide=
   #set() { const now = SHOWN - 36 + Date.now() / 1000 % 60; this.#clock = Math.round((now - escapement(this.#beat).step / BEATS) / 0.4) * 0.4; this.#spin = 0; this.#stale = false; }
   // Goes to where the page says. A room or a part that is not there yet is waited for, and then the camera comes after at its own pace. A jump over a whole room is a short blackout
   #go(dt, calm) {
+    const pass = this.#pass; if (pass) { const step = min(dt, 0.05) / TRIP; pass.t += clamp(pass.to - pass.t, -step, step); if (pass.t === pass.to) { pass.done?.(); pass.done = null; } return true; }
     const [v, d] = this.#to, from = this.#v, was = this.#d, o = this.space, can = this.whole ? d : o ? min(d, 2.8) : d >= 7.99 ? 0 : min(d, 1), there = this.#varied || v < 0.45; this.#walk.tend(v); let V = from, D = can, more = false;
     if (o) { if (Math.round(v) !== from && this.#varied /* not one of the others is there before that, number 0 neither: the page may begin with any of them */ && o.has(v)) { if (!calm) { this.#shoot(this.#size); o.keep(this.#canvas); o.open(v); } V = Math.round(v); more = true; } }
+    else if (!this.#trip && was === 0 && !this.#jump && from >= 2 && (from > 2 || v > 2) && (from < 3 || v >= 2 && v < 3)) {
+      // the old way between the last two: on foot, as the scroll goes. Who wants to go elsewhere from the middle of it first walks out of it
+      const to = clamp(v, 2, 3), ok = there && this.#walk.has(to); if (!ok || abs(to - from) > 0.25) this.#late = true; if (ok) { if (!this.#late || calm) V = to; else { V = from + sign(to - from) * min(abs(to - from), dt * 1.5); more = true; } if (V === to) this.#late = false; } more ||= to !== v;
+    }
+    else if (this.#trip || !calm && was === 0 && abs(v - from) > 0.004 && !this.#jump) {
+      // one watch comes apart and closes as the next. It goes at its own pace, at most as far as the scroll says, and waits before the middle for a room that is not there yet
+      const k = this.#trip ??= { a: Math.round(from), b: 0, t: 0 }, s = sign(v - k.a); if (k.t < 0.4 && s) { const b = abs(v - k.a) <= 1 ? k.a + s : Math.round(v); if (b !== k.b) { k.b = b; if (s !== sign(from - k.a)) k.t = 0; } }
+      const want = abs(k.b - k.a) === 1 ? clamp((v - k.a) / (k.b - k.a)) : Math.round(v) === k.a ? 0 : 1, most = !this.whole ? 0 : there && this.#walk.has(k.b) ? 1 : 0.43, step = dt / TRIP; k.t = clamp(min(k.t + clamp(want - k.t, -step, step), max(most, 0)));
+      const to = sign(k.b - k.a); V = k.t < 0.5 ? k.a + to * k.t : k.b - to * (1 - k.t); more = true; D = 0; if (k.t === want && (want === 0 || want === 1)) { V = want ? k.b : k.a; this.#trip = null; } else if (k.t === want) more = false;
+    }
     else if (abs(v - from) > 1.2 || this.#jump && v !== from) { this.#jump = calm ? 1 : min(1, this.#jump + dt * 5); more = true; if (this.#jump === 1 && there && this.#walk.has(v)) V = v; }
-    else { if (this.#jump) { this.#jump = calm ? 0 : max(0, this.#jump - dt * 3.4); more = this.#jump > 0; } const ok = there && this.#walk.has(v); if (!ok) this.#late = true; else if (!this.#late || calm || abs(v - from) < 0.004) { V = v; if (this.#v === v) this.#late = false; } else { V = from + sign(v - from) * min(abs(v - from), dt * 1.5); more = true; } }
+    else { if (this.#jump) { this.#jump = calm ? 0 : max(0, this.#jump - dt * 3.4); more = this.#jump > 0; } if (there && this.#walk.has(v)) V = v; }
     if (D !== d) this.#behind = true; else if (this.#behind && !calm && abs(d - was) > 0.004) { D = was + sign(d - was) * min(abs(d - was), dt * max(1.2, abs(d - was) * 4)); more = true; } else this.#behind = false;
     if (V !== from || D !== was) { this.#v = V; this.#d = D; this.#moved = this.#last; more = true; } return more;
   }
@@ -778,22 +809,13 @@ vec3 sky(vec3 d){ vec3 c=vec3(0.); float n=0., up=asin(clamp(d.y,-1.,1.)), wide=
     return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('No picture'))), type, quality));
   }
   // for the loading screen: draws the canvas as it will be at v, d, so that everything in that picture is on the graphics card. The next go() puts the page's own place back
-  async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#dark = dark; this.#shoot(this.#size, this.#place, this.#asleep ? TINY : 1); this.#dark = DUSK; }
-  // for the way to the other page (switch.js): the canvas with a fresh picture in it, to be read at once. Then it rests until now(true)
-  now(on = false) { this.#shoot(this.#size); this.#seen = on; this.#last = 0; if (on) this.#ask(); return this.#canvas; }
-  // the same picture in two, copied: `room` has neither the watch nor the giant letters, only their shadow and what mirrors them; `piece` is those alone on a transparent ground. dial: its middle and half its opening, in parts of the canvas (the half in parts of its height). Then as now()
-  apart() {
-    const from = this.#canvas, copy = only => { this.#only = only; this.#shoot(this.#size); this.#only = 0; const c = document.createElement('canvas'); c.width = from.width; c.height = from.height; c.getContext('2d').drawImage(from, 0, 0); return c; }, room = copy(1), piece = copy(2), at = new THREE.Vector3().setFromMatrixPosition(this.#w.matrixWorld), rim = at.clone(); this.now();
-    rim.y += this.#u.uPlane.value.x; at.project(this.#cam); rim.project(this.#cam); return { room, piece, dial: [at.x / 2 + 0.5, 0.5 - at.y / 2, (rim.y - at.y) / 2] };
-  }
-  // 1: without the watch and the letters, 2: only those. What it hides comes back with the function it returns
-  #only = 0;
-  #hide(only) {
-    const all = [], root = this.#walk.root, letters = new Set(this.space?.giants); if (!this.space) root.traverse(o => { if (o.isMesh && !o.frustumCulled && !o.material.transparent) letters.add(o); });
-    if (only === 1) all.push(this.#w, ...letters); else root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine) && !letters.has(o)) all.push(o); }); const was = all.map(o => o.visible); for (const o of all) o.visible = false; return () => all.forEach((o, i) => { o.visible = was[i]; });
-  }
+  async show(v, d = 0, dark = DUSK) { while (!this.#walk.has(v)) { await this.#walk.tend(v); await pause(); } this.#to = [this.#v, this.#d] = [v, d]; this.#jump = 0; this.#trip = null; this.#dark = dark; this.#shoot(this.#size, this.#place, this.#asleep ? TINY : 1); this.#dark = DUSK; }
+  // for the way to the other page (switch.js). The watch goes from `from` to `to` on the way of inside.js and stays there with its wheels running, until pass() gives it back to the page. far: it turns on from where the other one stopped
+  #pass = null;
+  pass(far, from, to) { this.#last = 0; if (far === undefined) { this.#pass = null; this.#ask(); return; } return new Promise(done => { this.#pass = { t: from, to, far, done }; this.rest(false); }); }
+  rest(on) { this.#seen = !on; this.#last = 0; if (!on) this.#ask(); } // the page lies behind the other one: nothing is drawn
   // the loading screen is about to go: the page's own place, at once and in full
-  wake() { if (!this.#asleep) return; this.#asleep = false; if (this.whole && this.#walk.has(this.#to[0])) { [this.#v, this.#d] = this.#to; this.#jump = 0; this.#shoot(this.#size); } this.#ask(); }
+  wake() { if (!this.#asleep) return; this.#asleep = false; if (this.whole && this.#walk.has(this.#to[0])) { [this.#v, this.#d] = this.#to; this.#jump = 0; this.#trip = null; this.#shoot(this.#size); } this.#ask(); }
   // where the whole watch stands on the page: left, top, right, bottom in parts of the canvas. The tests ask
   bounds() {
     const c = this.#cam, b = [9, 9, -9, -9], p = new THREE.Vector3(); this.#w.updateMatrixWorld(true); c.updateMatrixWorld(true);

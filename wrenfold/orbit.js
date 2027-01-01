@@ -364,7 +364,7 @@ export class Orbit {
   }
   #shape(t) { const i = t?.image; return t?.userData.shape ?? (i?.width ? i.width / i.height : 1); }
   #drift(d, time, half, z, a) {
-    const here = 1 - smooth(0.7, 1.6, d) + smooth(6.6, 7, d), [m, f] = this.#stones, u = this.#u, tall = this.#tall, k = DRIFT[this.#model]; m.visible = f.visible = here > 0.01; if (!m.visible) return; u.uKind.value = this.#model; u.uTurn.value = time * 0.05; u.uTone.value.set(...k.tone);
+    const here = (1 - smooth(0.7, 1.6, d) + smooth(6.6, 7, d)) * (1 - (this.#shot.near ?? 0)), [m, f] = this.#stones, u = this.#u, tall = this.#tall, k = DRIFT[this.#model]; m.visible = f.visible = here > 0.01; if (!m.visible) return; u.uKind.value = this.#model; u.uTurn.value = time * 0.05; u.uTone.value.set(...k.tone);
     const rnd = (i, j) => { const s = sin((this.#model * 17 + i * 5.3 + j * 2.1) * 12.9898) * 43758.5453; return s - floor(s); }, mm = tall ? 30.5 : 44.55, band = tall ? k.upBand : k.band, list = tall ? k.up : k.wide, rows = tall ? [] : k.pass, near = tall ? k.upNear : k.near;
     const put = (o, i, X0, Y0, deep, size, flat) => { const q = (z - deep) / z, H = half * q, low = d > 3 && Y0 < -0.3 && abs(X0) < 0.8 ? smooth(7.6, 7.95, d) : 1; // they keep clear of the four buttons at the end
       if (flat) Q.identity(); else { const w = time * (0.05 + 0.10 * rnd(i, 9)) * (rnd(i, 8) < 0.5 ? -1 : 1); Q.setFromAxisAngle(X.set(rnd(i, 10) - 0.5, rnd(i, 11) - 0.5, rnd(i, 12) - 0.5).normalize(), w).multiply(R.setFromEuler(E.set(rnd(i, 1) * 9, rnd(i, 2) * 9, rnd(i, 3) * 9))); }

@@ -202,7 +202,8 @@ float mine(vec3 P, vec3 V){ vec3 q=P-uPiece+vec3(-V.x,V.y,-V.z)*(P.z-uPiece.z)/m
     vec3 e=vec3(n2(w*3.1),n2(w*3.1+20.),n2(w*9.+20.))-.5; N=normalize(N+e*mix(.25,.75,raw)+e.zxy*.25); vec3 l=HATCH-vP;
     vec3 c=lit(N,V,normalize(l),alb,ro,iron*.6)*vec3(.95,1.,.92)*18600./(dot(l,l)+2600.)+lit(N,V,vec3(-.349,.908,.23),alb,ro,iron*.6)*1.1*mix(.42,1.,smoothstep(-70.,-5.,vP.z))+alb*(.10+.10*N.y); c+=c*vec3(.75,1.,.85)*web(vec2(vP.x+vP.z*.8,vP.y*1.5))*.5; c*=mix(.4,1.,smoothstep(0.,.5,h)); c+=vec3(.014,.020,.015)*smoothstep(.16,.04,h)*(.3+n2(vP.xz*1.3)); /* the skin of the water draws up on them */`, WATER); yield;
   // the warm door at the far end
-  k.add(sheet(80, 90, 0, 5, -346), `float d=length((vP.xy-vec2(0.,-4.))/vec2(34.,40.)); vec3 c=vec3(.50,.25,.09)*exp(-d*d*2.2)*(1.-uOn);`, WATER, { glow: true });
+  k.add(sheet(80, 90, 0, 5, -346), `float d=length((vP.xy-vec2(0.,-4.))/vec2(34.,40.)); vec3 c=vec3(.50,.25,.09)*exp(-d*d*2.2)*(1.-max(uOn,0.));`, WATER, { glow: true });
+  k.add(sheet(80, 90, 0, 5, -347), `if(uOn>=0.) discard; vec3 c=vec3(.020,.011,.006)*(.7+.6*n2(vec2(vP.x*.16,floor(vP.y/2.6)*7.)));`, WATER); // with the watch apart one looks right at the door, and the square behind it is not drawn while we stand here
   k.word({ text: 'RESERVOIR', big: 15.6, z: -52, deep: 4 }, WATER, `
     float face=smoothstep(.6,.9,N.z); vec3 alb=mix(vec3(.74,.75,.69),vec3(.64,.68,.60),fbm(vP.xy*.1)); vec3 c=day(vP,normalize(N+vec3(0.,.35,.0)),V,alb,.35)*mix(1.2,2.1,face)+alb*vec3(.44,.45,.41)*face; c+=vec3(.6,.75,.62)*web(vP.xy*1.3)*.22*face;`);
   k.mirror = -36; motes(k, 40, [120, 60, 90], [0, 12, -45], 0.32, [0.55, 0.66, 0.55]);
@@ -298,7 +299,7 @@ export class Walk {
     [...this.#rooms, this.#ground].forEach((k, n) => {
       if (!k) return; const g = n > 3, home = g ? [0, 0, 0] : HOME[n], u = k.u; k.group.visible = dim > 0.004 && (g ? !rest && !along : rest ? n === Math.round(v) : n === i || n === i + 1); if (!k.group.visible) return;
       u.uEye.value.set(eye.x - home[0], eye.y - home[1], eye.z - home[2]); u.uPiece.value.set(piece[0] - home[0], piece[1] - home[1], piece[2] - home[2]); u.uDim.value = dim; u.uTime.value = t;
-      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); } if (n === 2) u.uOn.value = smooth(2.15, 2.6, v); if (n === 1) u.uLamp.value = this.lamp;
+      if (n === 3) { u.uOn.value = smooth(0.45, 0.95, v - 2); } if (n === 2) u.uOn.value = rest ? -1 : smooth(2.15, 2.6, v); if (n === 1) u.uLamp.value = this.lamp;
     });
     return [hangs, yaw];
   }

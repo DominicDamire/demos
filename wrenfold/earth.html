@@ -1,2 +1,117 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Wrenfold</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=./"><link rel="canonical" href="./"></head><body><p><a href="./">The watches are here now</a></p></body></html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Wrenfold, watchmakers in Clerkenwell</title>
+<meta name="description" content="Four hand-wound watches made one at a time in Clerkenwell, London, each in a room of its own. Scroll from one to the next, then see one built.">
+<meta name="theme-color" content="#08090b">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/ysabeau.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+<script src="arrive.js"></script>
+<link rel="stylesheet" href="home.css">
+<link rel="modulepreload" href="vendor/three.module.min.js" fetchpriority="low">
+<link rel="modulepreload" href="vendor/three.core.min.js" fetchpriority="low">
+<link rel="modulepreload" href="watch.js">
+<link rel="modulepreload" href="inside.js">
+<link rel="modulepreload" href="shapes.js">
+<link rel="modulepreload" href="cases.js">
+<link rel="modulepreload" href="rooms.js">
+<link rel="modulepreload" href="letters.js">
+<link rel="modulepreload" href="stands.js">
+<link rel="modulepreload" href="soft-light.js">
+<link rel="modulepreload" href="data.mjs">
+<!-- the files of the first picture, asked for the way stands.js asks (fetch), so that each comes once -->
+<link rel="preload" href="assets/studio.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/yard-stand-a.bin" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/yard.webp" as="fetch" crossorigin fetchpriority="low" media="not all and (max-aspect-ratio: 7/10)">
+<link rel="preload" href="assets/yard-s.webp" as="fetch" crossorigin fetchpriority="low" media="(max-aspect-ratio: 7/10)">
+<link rel="preload" href="assets/yard-stand-a.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/yard-view.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/night-view.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/leather_tone_first.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/leather_normal_first.webp" as="fetch" crossorigin fetchpriority="low">
+<link rel="preload" href="assets/leather_rough_first.webp" as="fetch" crossorigin fetchpriority="low">
+<script type="module" src="loading.js"></script>
+<script type="module" src="home.js"></script>
+</head>
+<body data-room="yard">
+<div id="loading" role="progressbar" aria-label="Loading Wrenfold" aria-valuemin="0" aria-valuemax="100" data-most="8"><i class="dial"></i><p class="name">Wrenfold</p><p>Loading <b data-to="100">0</b>%</p></div>
+<a class="skip" href="#watches">Skip to the watches</a>
+<header>
+  <a class="name" href="#top">Wrenfold</a>
+  <nav aria-label="Main"><a href="#watches">Watches</a><a class="more" href="#workshop">Workshop</a><a href="#visit">Visit</a></nav>
+</header>
+<main id="top">
+  <div id="making">
+    <a class="go" href="./"><span class="pic"></span><span class="in"><span class="moon"></span><b>Space</b> <small>Four more watches</small><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 20V3M4 10l7-7 7 7"/></svg></span></a>
+    <div class="stage">
+      <div class="early" aria-hidden="true"><picture><source media="(min-width: 700px) and (max-aspect-ratio: 5/7)" srcset="img/still-yard-820x1180.webp"><source media="(max-aspect-ratio: 2000/4385)" srcset="img/still-yard-412x915.webp"><source media="(max-aspect-ratio: 2000/4215)" srcset="img/still-yard-390x844.webp"><source media="(max-aspect-ratio: 2000/4000)" srcset="img/still-yard-390x800.webp"><source media="(max-aspect-ratio: 2000/3808)" srcset="img/still-yard-390x760.webp"><source media="(max-aspect-ratio: 2000/3637)" srcset="img/still-yard-390x725.webp"><source media="(max-aspect-ratio: 2000/3480)" srcset="img/still-yard-360x640.webp"><source media="(max-aspect-ratio: 2000/3344)" srcset="img/still-yard-390x664.webp"><source media="(max-aspect-ratio: 2000/3210)" srcset="img/still-yard-390x640.webp"><source media="(max-aspect-ratio: 2000/3069)" srcset="img/still-yard-390x612.webp"><source media="(max-aspect-ratio: 2000/2923)" srcset="img/still-yard-390x585.webp"><source media="(max-aspect-ratio: 2000/2756)" srcset="img/still-yard-390x555.webp"><source media="(max-aspect-ratio: 2000/1896)" srcset="img/still-yard-768x1024.webp"><source media="(max-aspect-ratio: 5/4), (max-width: 699px)" srcset="img/still-yard-667x375.webp"><img src="img/still-yard-w1720.webp" alt="" fetchpriority="high" decoding="sync"></picture><picture class="name yard"><source media="(max-aspect-ratio: 5/4), (max-width: 699px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"><img src="img/name-yard.webp" alt="" fetchpriority="high" decoding="sync"></picture></div>
+      <div class="view"><canvas id="watch" role="img" aria-label="Four hand-wound watches, each in its own room. Scroll to walk from one to the next, drag to turn the watch."></canvas></div>
+      <div class="bezel"><svg aria-hidden="true"><path class="minutes"/><path class="line"/><path class="done"/></svg></div>
+      <nav class="marks" aria-label="Steps of the making"></nav>
+      <div class="words">
+        <section class="step room" id="yard"><img class="scene" src="img/room-yard.webp" width="1280" height="800" loading="lazy" alt="The Yard in its room: round and slim, wire lugs, onion crown"><div><h1>Made in Clerkenwell, one at a time.</h1><h2>The Yard</h2><p class="line-of">Dusk light on polished steel.</p><p>Round and slim, wire lugs, onion crown. Chestnut calf, 38 mm.</p></div><div class="buy"><p class="price">£6,800</p><p><a class="button" href="#visit">Try it on</a><button class="built" type="button" data-built="0">See it built</button></p></div></section>
+        <section class="step room" id="night-post"><img class="scene" src="img/room-night-post.webp" width="1280" height="800" loading="lazy" alt="The Night Post in its room: cushion case, turning bezel, guarded crown"><div><h2>The Night Post</h2><p class="line-of">The colour of the tunnel under the sorting office.</p><p>Cushion case, turning bezel, guarded crown. Black calf, 41 mm.</p></div><div class="buy"><p class="price">£7,200</p><p><a class="button" href="#visit">Try it on</a><button class="built" type="button" data-built="1">See it built</button></p></div></section>
+        <section class="step room" id="reservoir"><img class="scene" src="img/room-reservoir.webp" width="1280" height="800" loading="lazy" alt="The Reservoir in its room: eight sides, case and bracelet in one line"><div><h2>The Reservoir</h2><p class="line-of">Still water under brick arches.</p><p>Eight sides, case and bracelet in one line. Steel bracelet, 39.5 mm.</p></div><div class="buy"><p class="price">£7,200</p><p><a class="button" href="#visit">Try it on</a><button class="built" type="button" data-built="2">See it built</button></p></div></section>
+        <section class="step room" id="lamplighter"><img class="scene" src="img/room-lamplighter.webp" width="1280" height="800" loading="lazy" alt="The Lamplighter in its room: stepped gold case, shaped like a lantern"><div><h2>The Lamplighter</h2><p class="line-of">Lamps on wet stone, lit one after another.</p><p>Stepped gold case, shaped like a lantern. Dark brown calf, 34 by 48.4 mm.</p></div><div class="buy"><p class="price">£15,900</p><p><a class="button" href="#visit">Try it on</a><button class="built" type="button" data-built="3">See it built</button></p></div></section>
+        <section class="step"><h2>Close to the strap</h2><p>Three of the four are on calf, sewn along both edges with one line of thread. The Reservoir is on a steel bracelet that grows narrower towards the clasp, brushed on top and polished in between.</p></section>
+        <section class="step"><h2>First, a drawing</h2><p>Every wheel, bridge and screw hole is drawn to scale before any metal is cut. A hundredth of a millimetre matters here.</p></section>
+        <section class="step"><h2>The plate and its bridges</h2><p>The mainplate is the floor of the watch. The bridges screw down over it and hold the wheels from above, with rubies where the fast wheels turn.</p></section>
+        <section class="step"><h2>The wheels go in</h2><p>The large barrel holds the mainspring. Each wheel turns the next one faster, until the fourth goes round once a minute.</p></section>
+        <section class="step"><h2>It starts to beat</h2><p>The escapement lets the power out one tooth at a time. The balance swings back and forth and keeps it even, at five beats a second.</p></section>
+        <section class="step"><h2>Turn it over for the dial</h2><p>On the Yard and the Lamplighter the steel hands are heated to around 300&nbsp;°C until they turn blue. All hands are pressed on last, one by one.</p></section>
+        <section class="step"><h2>Into the case</h2><p>The crystal is sapphire, the same mineral as the rubies inside and just as hard. Then the crown, and the strap.</p></section>
+        <section class="step room finished"><div><h2>Finished</h2><p>The movement is the same in all four. Round, cushion, eight-sided or stepped: the case around it never is.</p></div><div class="buy"><p class="price"><span class="which">The Yard</span> <span class="cost">£6,800</span></p><p><a class="button" href="#visit">Try it on</a></p></div></section>
+      </div>
+      <button class="lights" type="button" inert>Lights off</button>
+      <nav class="rooms" aria-label="The four watches"><a href="#yard" data-watch="yard" aria-current="true">The Yard</a><a href="#night-post" data-watch="night-post">The Night Post</a><a href="#reservoir" data-watch="reservoir">The Reservoir</a><a href="#lamplighter" data-watch="lamplighter">The Lamplighter</a></nav>
+    </div>
+  </div>
+
+  <section id="watches"><h2>Four watches</h2><p class="lead">Four cases, four shapes, one hand-wound movement, all made at the same bench.</p><ul class="tray"><li><img src="img/yard.webp" width="640" height="760" loading="lazy" alt="The Yard: round and slim, wire lugs, onion crown, chestnut calf"><h3>The Yard</h3><p>Round, polished steel, 38 mm. Silver, printed figures. Chestnut calf.</p><p class="price">£6,800</p><a class="link" href="#yard" data-watch="yard">See its room<span class="quiet"> The Yard</span></a></li>
+<li><img src="img/night-post.webp" width="640" height="760" loading="lazy" alt="The Night Post: cushion case, turning bezel, guarded crown, black calf"><h3>The Night Post</h3><p>Steel cushion, turning bezel, 41 mm. Midnight blue, markers that glow. Black calf.</p><p class="price">£7,200</p><a class="link" href="#night-post" data-watch="night-post">See its room<span class="quiet"> The Night Post</span></a></li>
+<li><img src="img/reservoir.webp" width="640" height="760" loading="lazy" alt="The Reservoir: eight sides, case and bracelet in one line, steel bracelet"><h3>The Reservoir</h3><p>Eight-sided, brushed steel, 39.5 mm. Bottle green, engraved like rings on water. Steel bracelet.</p><p class="price">£7,200</p><a class="link" href="#reservoir" data-watch="reservoir">See its room<span class="quiet"> The Reservoir</span></a></li>
+<li><img src="img/lamplighter.webp" width="640" height="760" loading="lazy" alt="The Lamplighter: stepped gold case, shaped like a lantern, dark brown calf"><h3>The Lamplighter</h3><p>Stepped 18ct yellow gold, 34 by 48.4 mm. Cream, figures along the frame. Dark brown calf.</p><p class="price">£15,900</p><a class="link" href="#lamplighter" data-watch="lamplighter">See its room<span class="quiet"> The Lamplighter</span></a></li></ul></section>
+
+  <section id="sizes"><h2>Which one fits your wrist</h2><p class="lead">The width is the number everybody quotes. The length is the one you feel.</p>
+    <ol class="measure"><li>Lay a ruler across the top of your wrist, where it is flat.</li><li>Compare that with the length from end to end. The watch should stop before the flat does. If you have less than 46&nbsp;mm, begin with The Yard.</li><li>For the strap, wrap a strip of paper round your wrist, mark where it meets, and measure it. Tell us that number when you ring.</li></ol>
+    <ul class="outlines"><li><svg viewBox="-27 -26 54 52" aria-hidden="true"><circle r="19"/><circle r="17.2"/><path d="M-12.1 -14.7V-20.2Q-12.1 -22 -10.3 -22H10.3Q12.1 -22 12.1 -20.2V-14.7M-12.1 14.7V20.2Q-12.1 22 -10.3 22H10.3Q12.1 22 12.1 20.2V14.7M19 -2.6H22V2.6H19"/><circle r="15" class="move"/><path class="long" d="M-25.4 -22h2.4M-25.4 22h2.4M-24.2 -22V22"/></svg><h3>The Yard</h3><p>38&nbsp;mm across<br>44&nbsp;mm end to end<br>20&nbsp;mm strap</p></li><li><svg viewBox="-27 -26 54 52" aria-hidden="true"><path d="M-8.4 20.2L-6.7 20.4L-4.9 20.5L-3.1 20.5L-1.3 20.5L0.5 20.5L2.3 20.5L4.1 20.5L5.9 20.4L7.7 20.3L9.2 20.1L11 19.7L12.8 19.2L14.3 18.5L15.8 17.5L16.8 16.6L17.9 15.3L18.7 13.9L19.3 12.4L19.8 10.6L20.2 8.8L20.8 7L21.8 6L22.7 4.6L21.5 3.5L20.5 2.5L20.5 0.7L20.5 -1.1L20.6 -2.9L22.1 -3.7L22.7 -5L21.5 -6.2L20.5 -7.7L20.1 -9.2L19.7 -11L19.3 -12.5L18.5 -14.3L17.3 -16.1L15.5 -17.8L13.7 -18.8L11.9 -19.5L10.4 -19.9L8.6 -20.2L6.8 -20.4L5 -20.5L3.2 -20.5L1.4 -20.5L-0.4 -20.5L-2.2 -20.5L-4 -20.5L-5.8 -20.4L-7.5 -20.3L-9.4 -20.1L-11.2 -19.7L-13 -19.1L-14.3 -18.5L-15.7 -17.6L-16.9 -16.5L-18 -15.2L-18.8 -13.7L-19.4 -12.2L-19.9 -10.4L-20.2 -8.6L-20.3 -7.1L-20.4 -5.3L-20.5 -3.5L-20.5 -1.7L-20.5 0.1L-20.5 1.9L-20.5 3.7L-20.4 5.5L-20.3 7.3L-20.1 9.1L-19.8 10.9L-19.2 12.7L-18.4 14.5L-17.5 15.8L-16.3 17.1L-15.1 18L-13.6 18.9L-11.8 19.5L-10 20ZM-15.6 -17.6L-14 -23H-10.4V-20M15.6 -17.6L14 -23H10.4V-20M-15.6 17.6L-14 23H-10.4V20M15.6 17.6L14 23H10.4V20M20.5 -2.6H24.6V2.6H20.5"/><circle r="18.9"/><circle r="15" class="move"/><path class="long" d="M-25.4 -23h2.4M-25.4 23h2.4M-24.2 -23V23"/></svg><h3>The Night Post</h3><p>41&nbsp;mm across<br>46&nbsp;mm end to end<br>20&nbsp;mm strap</p></li><li><svg viewBox="-27 -26 54 52" aria-hidden="true"><path d="M19.75 -8.2V8.2L8.2 19.75H-8.2L-19.75 8.2V-8.2L-8.2 -19.75H8.2ZM15.7 -6.5V6.5L6.5 15.7H-6.5L-15.7 6.5V-6.5L-6.5 -15.7H6.5ZM-13.7 -14.2L-13 -23.2H13L13.7 -14.2M-13.7 14.2L-13 23.2H13L13.7 14.2M19.75 -2.4H22.4V2.4H19.75"/><circle r="15" class="move"/><path class="long" d="M-25.4 -23.2h2.4M-25.4 23.2h2.4M-24.2 -23.2V23.2"/></svg><h3>The Reservoir</h3><p>39.5&nbsp;mm across<br>46.4&nbsp;mm end to end<br>26&nbsp;mm strap</p></li><li><svg viewBox="-27 -26 54 52" aria-hidden="true"><path d="M17 -15.4V15.4H14.3V19H11.4V24.2H8.7V20.9H-8.7V24.2H-11.4V19H-14.3V15.4H-17V-15.4H-14.3V-19H-11.4V-24.2H-8.7V-20.9H8.7V-24.2H11.4V-19H14.3V-15.4ZM15.8 -14.2V14.2H13.1V17.8H-13.1V14.2H-15.8V-14.2H-13.1V-17.8H13.1V-14.2ZM17 -2.2H19.8V2.2H17"/><circle r="15" class="move"/><path class="long" d="M-25.4 -24.2h2.4M-25.4 24.2h2.4M-24.2 -24.2V24.2"/></svg><h3>The Lamplighter</h3><p>34&nbsp;mm across<br>48.4&nbsp;mm end to end<br>17&nbsp;mm strap</p></li></ul><p class="scalenote">All four to the same scale. The dashed circle is the movement, 30&nbsp;mm, the same in each.</p>
+  </section>
+
+  <section id="made"><h2>Case, dial, hands</h2><p class="lead">Three things you look at every day, and how each is made.</p>
+      <article class="passage"><img src="img/made-case.webp" width="1400" height="1000" loading="lazy" alt="The stepped gold case of The Lamplighter from below, with polished edges"><div><h3>The case</h3><p>A case starts as a solid block. What is round is turned on a lathe, the rest is milled. Then comes the slow part: brushing the flat sides in one direction, polishing the edges, and keeping the line between the two sharp.</p><p>The Lamplighter has three steps at every corner, in 18ct gold. Each is one more edge to polish without rounding it off.</p></div></article>
+      <article class="passage"><img src="img/made-rings.webp" width="1400" height="1000" loading="lazy" alt="The green dial of The Reservoir close up, with engraved rings, steel markers and a sunken seconds dial"><div><h3>The dial</h3><p>A dial starts as a thin disc of brass. On The Reservoir the rings are engraved first and the green goes on after, so the colour lies deeper in the grooves.</p><p>The steel markers are separate pieces, set one by one. The name is printed last: a soft pad picks up the ink from an engraved plate and sets it down on the dial.</p></div></article>
+      <article class="passage"><img src="img/made-hands.webp" width="1400" height="1000" loading="lazy" alt="The blued steel hands of The Yard over its brushed silver dial"><div><h3>Blued hands</h3><p>The blue is not paint. The steel is polished until nothing is left on it, then warmed slowly. A skin of oxide grows on it, far thinner than a hair, and its colour changes with the heat: straw at about 205&nbsp;°C, brown at 260, purple at 280, deep blue around 300.</p><p>A little too long and it goes pale. Then the hand is polished back to white steel and starts again.</p></div></article>
+  </section>
+
+  <section id="beats"><h2 class="quiet">The movement</h2>
+      <article class="passage"><img src="img/made-beat.webp" width="1400" height="1000" loading="lazy" alt="The movement from the back: gold wheels, red rubies, the balance and its blue hairspring"><div><h3>432,000 beats a day</h3><p>Hold the watch to your ear and you hear five ticks a second. That is 18,000 an hour, 432,000 a day and close to 158 million a year.</p><p>Steel turning in ruby can take that, as long as there is a trace of oil between them. Oil dries, whether the watch is worn or not. This is why it wants a service even when nothing is broken.</p><table><caption>Where the 17 rubies are</caption><tbody><tr><th scope="row">Bearings, front and back</th><td>12</td></tr><tr><th scope="row">Caps over the balance</th><td>2</td></tr><tr><th scope="row">On the lever, catching the teeth</th><td>2</td></tr><tr><th scope="row">On the balance, pushing the lever</th><td>1</td></tr></tbody></table></div></article>
+  </section>
+
+  <section id="workshop">
+    <div class="inside"><h2>We mend other people’s watches too</h2><p>We take the whole watch apart, clean it, oil it and set it running to time. You get a price before any work starts.</p>
+      <div class="loupe"><img src="img/movement.webp" width="1000" height="1000" loading="lazy" alt="The back of the movement: striped bridges, blued screws, ruby bearings and the balance wheel"></div>
+      <table><caption class="quiet">Workshop prices</caption><tbody><tr><th scope="row">Full service, hand-wound</th><td>from £280</td></tr><tr><th scope="row">Full service, automatic</th><td>from £340</td></tr><tr><th scope="row">Full service, chronograph</th><td>from £620</td></tr><tr><th scope="row">New crystal</th><td>from £85</td></tr><tr><th scope="row">New calf strap, fitted</th><td>from £95</td></tr></tbody></table></div>
+    <dl><div><dt>Winding</dt><dd>By hand, at the crown</dd></div><div><dt>Runs for</dt><dd>48 hours</dd></div><div><dt>Beat</dt><dd>18,000 an hour</dd></div><div><dt>Jewels</dt><dd>17 rubies</dd></div><div><dt>Movement</dt><dd>30 mm across</dd></div><div><dt>Water</dt><dd>Water-resistant to 50 m (5 bar): fine for swimming, not for diving.</dd></div></dl>
+  </section>
+
+  <section id="care"><h2>Living with it</h2>
+    <dl class="notes"><div><dt>Winding</dt><dd>In the morning, at the same time if you can. Turn the crown until it stops, then stop too. One forgotten morning does no harm: a full spring runs 48 hours.</dd></div><div><dt>Setting</dt><dd>Pull the crown out, turn the hands, push it home again. With the crown out the watch is open to water.</dd></div><div><dt>Water</dt><dd>To 50&nbsp;metres. Calf should stay dry. The steel bracelet of The Reservoir can be wiped with a damp cloth.</dd></div><div><dt>Magnets</dt><dd>Keep it off loudspeakers, tablet covers and bags with a magnetic clasp. A magnetised hairspring usually makes a watch run fast. It is quickly put right at the bench.</dd></div><div><dt>Strap</dt><dd>Calf wears out, as shoes do. If it gets wet, let it dry by itself, never on a heater.</dd></div><div><dt>Service</dt><dd>Every five years, or sooner if it starts to lose time.</dd></div></dl>
+  </section>
+
+  <section id="questions"><h2>Before you ask</h2>
+    <div class="asked"><details><summary>Why no battery?</summary><p>Because a spring can be made again by anyone with the tools, in a hundred years as well. A quartz watch keeps better time. We know.</p></details><details><summary>What if I forget to wind it?</summary><p>It stops. Nothing is lost but the time. Wind it, set it, and it goes on.</p></details><details><summary>Can I wind it too far?</summary><p>Not with two fingers. When the spring is full, the crown will not turn any more. Do not force it past that.</p></details><details><summary>How exactly does it run?</summary><p>Within five seconds a day. It runs a little differently lying flat than standing on its side, so where you put it down at night can win back a second or two.</p></details><details><summary>Can I change the strap myself?</summary><p>On The Night Post, yes: it sits on spring bars. The strap of The Yard goes round a fixed wire, so that one is a job for the bench. So are the other two.</p></details><details><summary>Do you make anything for space?</summary><p>Four watches. <a href="./">They are over here.</a></p></details></div>
+  </section>
+
+  <section id="other"><h2>The Space collection</h2><p class="lead">Four watches, a long way from Clerkenwell.</p><ul><li><img src="img/side-far-side.webp" width="560" height="635" loading="lazy" alt="">The Far Side</li><li><img src="img/side-red-mile.webp" width="560" height="635" loading="lazy" alt="">The Red Mile</li><li><img src="img/side-ring-road.webp" width="560" height="635" loading="lazy" alt="">The Ring Road</li><li><img src="img/side-thin-ice.webp" width="560" height="635" loading="lazy" alt="">The Thin Ice</li></ul><p><a class="button" href="./">See the Space watches</a></p></section>
+
+  <section id="visit"><div><h2>Come and wind one</h2><p class="lead">The workshop is up one flight of stairs in 6 Pinwheel Yard. Ring first, so somebody has clean hands.</p><img class="tried" src="img/yard.webp" width="640" height="760" loading="lazy" alt=""><p class="pick">You were looking at <strong class="which">The Yard</strong>, <span class="cost">£6,800</span>.</p><p><a class="button" href="tel:+442079460417">Call 020 7946 0417</a></p></div>
+    <address><strong>Wrenfold</strong><br>6 Pinwheel Yard<br>Clerkenwell, London EC1<br><br>Wednesday to Saturday, 11am to 6pm</address></section>
+</main>
+<footer id="credits"><p>The edge of the Earth: a photograph from the Space Station, <a href="https://images.nasa.gov">NASA</a>, darkened and cropped. NASA does not endorse Wrenfold.</p><p>Wrenfold is an invented shop. The watches, prices and address are not real.</p><p>Concept site by <a href="https://101solutions.dev">101 Solutions</a></p></footer>
+</body>
+</html>
