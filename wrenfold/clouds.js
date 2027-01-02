@@ -1,16 +1,16 @@
 // The clouds between Earth and Space (switch.js moves the pages, this file draws what lies over and between them).
 // They are a real volume: a small 3D noise made here, walked through ray by ray, drawn smaller than the window and laid over it. No file is loaded for them.
-// x is how far up it is: 0 at the page of the Earth, 1 at the page of Space. One thick layer of cloud, then black space. The clouds never go out: they sink and grow small until they are the blue edge of the Earth at the foot of that page.
+// x is how far up it is: 0 at the page of the Earth, 1 at the page of Space. One thick layer of cloud, and over it at once the page of Space. The clouds never go out: they sink and grow small until they are the blue edge of the Earth at the foot of that page.
 const phone = Math.min(innerWidth, innerHeight) < 600;
 // The layer lies between 0 and 5. Light: the lamps of the town from below, the Moon from above.
-// uEdge: where the upper edge of the Earth's page and the lower edge of Space's page stand, in windows from the foot of the window. uRim: where the edge of the Earth rests in the end
+// uEdge: where the upper edge of the Earth's page stands, in windows from the foot of the window. uRim: where the edge of the Earth rests in the end
 const DRAW = `#version 300 es
-precision highp float; precision highp sampler3D; out vec4 o; uniform vec2 uSize, uEdge; uniform float uX, uRim; uniform sampler3D tNoise; const vec3 MOON=vec3(.42,.74,-.52);
+precision highp float; precision highp sampler3D; out vec4 o; uniform vec2 uSize; uniform float uX, uEdge, uRim; uniform sampler3D tNoise; const vec3 MOON=vec3(.42,.74,-.52);
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float slab(float y){ return smoothstep(-.3,.7,y)*smoothstep(5.3,3.1,y); }
 float dens(vec3 p, float fine, float far){ vec2 n=textureLod(tNoise,p*.083,far).rg; float s=slab(p.y+(n.g-.5)*1.5); if(s<=0.) return 0.; float d=n.r*.62+n.g*.55-.47+.22*s+.5*(textureLod(tNoise,p.zxy*.017,0.).r-.5)-.20*(1.-s); if(d<-.12) return 0.; vec2 m=textureLod(tNoise,p*.31+.37,far+1.9).rg; d-=fine*(.32*(1.-m.g)+.10*m.r-.13); return clamp(d*5.5,0.,1.)*s; }
-void main(){ vec2 u=gl_FragCoord.xy/uSize, p=(gl_FragCoord.xy*2.-uSize)/uSize.y; float out_=max(0.,uX-.36), high=-1.9+19.*min(uX,.44)+230.*out_*out_, rest=atan(.72*(1.-2.*uRim)), up=-.30*smoothstep(0.,.12,uX)*smoothstep(.40,.24,uX)-rest*smoothstep(.38,.72,uX);
-  p.y+=.045*p.x*p.x*smoothstep(.45,.8,uX); // the Earth is round
+void main(){ vec2 u=gl_FragCoord.xy/uSize, p=(gl_FragCoord.xy*2.-uSize)/uSize.y; float out_=max(0.,uX-.36), high=-1.9+19.*min(uX,.44)+230.*out_*out_, rest=atan(.72*(1.-2.*uRim)), up=-.30*smoothstep(0.,.12,uX)*smoothstep(.40,.24,uX)-rest*smoothstep(.37,.96,uX);
+  p.y+=.045*p.x*p.x*smoothstep(.45,.9,uX); // the Earth is round
   vec3 ro=vec3(.6,high,-5.*uX), rd=normalize(vec3(p*.72,-1.)); rd.yz=mat2(cos(up),-sin(up),sin(up),cos(up))*rd.yz;
   float below=smoothstep(.6,-.6,ro.y), inside=smoothstep(-.5,.8,ro.y)*smoothstep(7.,4.5,ro.y), j=h2(gl_FragCoord.xy), T=1., t=.12+j*.16, near=1., t0=0.; vec3 c=vec3(0.);
   if(ro.y>5.9){ t0=rd.y<-1e-4?(ro.y-5.9)/-rd.y:1e5; t=max(t,t0+j*(.13+.02*t0)); } // from above: straight down to the tops
@@ -18,13 +18,11 @@ void main(){ vec2 u=gl_FragCoord.xy/uSize, p=(gl_FragCoord.xy*2.-uSize)/uSize.y;
     if(d>.003){ float h=clamp(q.y/5.,0.,1.), l=exp(-1.3*dens(q+MOON*.5,0.,far)-1.1*dens(q+MOON*1.3,0.,far)), low=exp(-1.6*dens(q-vec3(0.,.6,0.),0.,far))*smoothstep(2.4,-.6,q.y), a=1.-exp(-d*dt*1.7*mix(1.,smoothstep(.0,.4,rd.y),below)), heap=textureLod(tNoise,q*.045+.2,0.).r; vec3 dim=mix(vec3(.20,.22,.29),vec3(.17,.24,.38),smoothstep(0.,.7,h)), lit=mix(vec3(.50,.51,.58),vec3(.92,.96,1.),smoothstep(.1,.9,h)); c+=T*a*(mix(dim,lit,l*(.5+.5*h))+low*vec3(.10,.075,.06))*mix(1.,.5+.55*smoothstep(.3,.7,heap),inside); T*=1.-a; if(T<.02) break; } t+=dt; }
   float above=smoothstep(4.5,8.,ro.y), haze=(1.-exp(-t*.006))*above; c=mix(c,vec3(.40,.50,.63)*(1.-T),haze*.8); float rim=mix(1.,smoothstep(0.,3.2/uSize.y,-rd.y-max(0.,ro.y-5.9)/4e3),above); c*=rim; T=mix(1.,T,rim); // no steps along the far edge
   float rag=mix(1.,smoothstep(.0,.42,rd.y+.55*(textureLod(tNoise,vec3(p*vec2(.16,.3),uX*.5),0.).r-.5)+.25*(textureLod(tNoise,vec3(p*.6,uX),0.).g-.5)),below); c*=rag; T=mix(1.,T,rag); // from below its edge is ragged, not the straight line of a horizon
-  float on=smoothstep(.0,.08,uX)*smoothstep(1.,.95,uX); c*=on; T=mix(1.,T,on);
-  // between the pages: night under the clouds, black space over them, with the thin blue line of the air and stars
-  float k=smoothstep(-1.,-.1,(u.y-uEdge.x)/(.01+.6*min(1.,uX*5.)))*(1.-smoothstep(.2,1.,(u.y-uEdge.y)/(.08+.55*min(1.,(1.-uX)*3.)))); vec3 sky=mix(vec3(.032,.042,.07),vec3(.03,.045,.09),smoothstep(.1,.3,uX));
-  vec2 g=p*17.+vec2(0.,uX*40.), w=fract(g)-.5, e=floor(g); float r=h2(e+7.), star=step(.86,r)*smoothstep(.11,.0,length(w-.6*(vec2(h2(e+31.),h2(e+57.))-.5)))*(.25+.75*h2(e+3.));
-  vec3 space=vec3(.006,.007,.012)+star*vec3(.85,.9,1.)*smoothstep(.02,.16,rd.y)+vec3(.10,.24,.46)*exp(-max(rd.y,0.)*30.)+vec3(.01,.04,.12)*exp(-max(rd.y,0.)*9.); sky=mix(sky,space,above);
-  o=vec4(c+T*k*sky+(j-.5)/255.*(1.-T),1.-T*(1.-k)); }`;
-
+  float on=smoothstep(.0,.08,uX)*smoothstep(1.,.96,uX); c*=on; T=mix(1.,T,on);
+  // behind the clouds: night while one is under or in them, and over them nothing but the thin blue line of the air, for there stands the page of Space
+  float k=smoothstep(-1.,-.1,(u.y-uEdge)/(.01+.6*min(1.,uX*5.))), open=smoothstep(4.6,6.2,ro.y)*smoothstep(-.002,.004,rd.y), end=smoothstep(1.,.96,uX); vec3 night=mix(vec3(.032,.042,.07),vec3(.03,.045,.09),smoothstep(.1,.3,uX)), air=vec3(.10,.24,.46)*exp(-max(rd.y,0.)*30.)+vec3(.01,.04,.12)*exp(-max(rd.y,0.)*9.);
+  vec3 sky=mix(night,air,above); float solid=mix(1.,max(sky.b,0.),open);
+  o=vec4(c+T*k*sky+(j-.5)/255.*(1.-T),1.-T*(1.-k*solid))*end; }`;
 // the noise, 48 dots each way and without a seam: r soft heaps, g round ones
 async function noise() {
   const N = 48, out = new Uint8Array(N ** 3 * 2), f = t => t * t * (3 - 2 * t), rnd = (x, y, z, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 53.3) * 43758.5453; return s - Math.floor(s); };
@@ -46,6 +44,6 @@ export async function clouds(canvas) {
   return {
     get lost() { return gl.isContextLost(); },
     fit(r) { gl.uniform1f(rim, r); const k = Math.min(1, Math.sqrt((phone ? 1.1e5 : 3.2e5) / (innerWidth * innerHeight))); canvas.width = innerWidth * k; canvas.height = innerHeight * k; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(size, canvas.width, canvas.height); },
-    paint(v, low, high) { gl.uniform1f(x, v); gl.uniform2f(edge, low, high); gl.drawArrays(gl.TRIANGLES, 0, 3); },
+    paint(v, low) { gl.uniform1f(x, v); gl.uniform1f(edge, low); gl.drawArrays(gl.TRIANGLES, 0, 3); },
   };
 }
