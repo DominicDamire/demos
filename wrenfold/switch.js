@@ -1,12 +1,13 @@
-// The way between the two collections is straight up, through clouds, and straight down again. It is one tall picture that slides past the window: the page of Space above, the sky, the page of the Earth below. clouds.js draws the clouds over both and the sky between them.
+// The way between the two collections is straight up, through clouds, and straight down again. It is one tall picture that slides past the window: the page of Space above, black space, one thick layer of cloud, the page of the Earth below. clouds.js draws all that lies between them.
+// The blue edge of the Earth, the strip at the foot of the page of Space, does not slide with that page: it is what the clouds sink to, so a copy of it (rim) waits where it belongs while the page comes down to it.
 // home.js and space.js ask for this file once their 3D stands. Then the other page is loaded whole, 3D and all, in a frame over this one that nobody sees or reaches, and rests there. So nothing loads in between.
 // The frame stays and is the page from then on, and the way back is the same way backwards. The address, the title and the back button follow.
 // Pressed before the other page is ready, it goes as soon as that page stands. Where any of this is missing, the link is a link and arrive.js opens the page on its still.
 import { clouds } from './clouds.js';
-const LAST = 2400, WAY = 2.3, MOST = 15000; // how long it takes in ms, how far apart the two pages lie in windows, and how long it waits at most for the other page, in ms
+const LAST = 3200, WAY = 3.4, MOST = 15000; // how long it takes in ms, how far apart the two pages lie in windows, and how long it waits at most for the other page, in ms
 const space = document.body.classList.contains('space'), there = space ? 'earth.html' : './', links = document.querySelectorAll(`a[href="${there}"]`), framed = window.name === 'other' && parent !== window;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement, make = (tag, css, name) => { const e = document.createElement(tag); e.style.cssText = css; if (name) e.name = name; document.body.append(e); return e; };
-let coming, frame, sheet, sky, busy = false, over = false; // over: the other page is the one that is seen
+let coming, frame, sheet, sky, rim, edge, busy = false, over = false; // over: the other page is the one that is seen
 export let live;
 
 // what the other page has to know of this one
@@ -17,21 +18,23 @@ export function from(w, home) { live = w; side.home = home; window.side = side; 
 const prepared = () => coming ??= new Promise((ok, no) => {
   frame = make('iframe', 'position:fixed;left:0;top:0;width:100vw;height:100%;border:0;z-index:50;opacity:0;pointer-events:none;background:#020203', 'other'); frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true'); frame.title = space ? 'The watches of the Earth' : 'The watches of Space'; frame.src = there;
   const t0 = performance.now(), look = () => { let w; try { w = frame.contentWindow; } catch { /* not there */ } if (w?.side?.live) ok(w); else if (w?.document.body?.classList.contains('still') || performance.now() - t0 > 60000) no(new Error('The other page has no 3D')); else setTimeout(look, 100); }; frame.onload = look;
-}).then(async w => { sheet = make('canvas', 'position:fixed;left:0;top:0;width:100vw;height:100%;z-index:52;pointer-events:none;visibility:hidden'); sheet.setAttribute('aria-hidden', 'true'); sky = await clouds(sheet); sky.fit(); for (const x of [0.2, 0.5, 0.8]) sky.paint(x, 0, 1); /* once unseen, so that nothing is left to make on the way */ return w; }).catch(e => { frame?.remove(); sheet?.remove(); frame = null; console.warn('The way over is a plain link.', e); });
+}).then(async w => { sheet = make('canvas', 'position:fixed;left:0;top:0;width:100vw;height:100%;z-index:52;pointer-events:none;visibility:hidden'); sheet.setAttribute('aria-hidden', 'true'); sky = await clouds(sheet); sky.fit(.14); for (const x of [0.2, 0.5, 0.8]) sky.paint(x, 0, 1); /* once unseen, so that nothing is left to make on the way */ return w; }).catch(e => { frame?.remove(); sheet?.remove(); frame = null; console.warn('The way over is a plain link.', e); });
 
 const turn = t => { t = Math.min(1, Math.max(0, t)); return t * t * t * (t * (6 * t - 15) + 10); }, pace = t => 0.35 * t + 0.65 * turn(t); // away at once, fastest in the clouds
 // x: 0 at the page of the Earth, 1 at the page of Space
 function stand(x) {
-  const H = innerHeight, mine = space ? x - 1 : x, other = space ? x : x - 1, y = k => `translateY(${(k * WAY * H).toFixed(1)}px)`; for (const e of document.body.children) if (e !== frame && e !== sheet && !e.matches('.skip')) e.style.transform = y(mine); /* the link that waits above the window for the keyboard stays there */ if (frame) frame.style.transform = y(other);
-  sky.paint(x, 1 - x * WAY, (1 - x) * WAY);
+  const H = innerHeight, mine = space ? x - 1 : x, other = space ? x : x - 1, y = k => `translateY(${(k * WAY * H).toFixed(1)}px)`; for (const e of document.body.children) if (e !== frame && e !== sheet && e !== rim && !e.matches('.skip')) e.style.transform = y(mine); /* the link that waits above the window for the keyboard stays there */ if (frame) frame.style.transform = y(other);
+  sky.paint(x, 1 - x * WAY, (1 - x) * WAY + rim.offsetHeight / H * 0.75); rim.style.opacity = Math.min(1, Math.max(0, (x - 0.72) / 0.14));
 }
 async function cross(push = true) {
   if (busy) return; busy = true; const away = over, mine = away ? frame.contentWindow.side : side, leave = () => { location.href = away ? location.pathname : there; }, up = away === space; // up: from the Earth to Space
   const w = await Promise.race([prepared(), new Promise(ok => setTimeout(ok, MOST))]), other = away ? window : w; if (!w || sky.lost) return leave();
   const next = other.side; if (next.away) await next.home(); next.words(false); mine.words(false); next.live.rest(false); mine.live.rest(true); // it moves too fast to see its hands stand still
-  sky.fit(); sheet.style.visibility = 'visible'; frame.style.opacity = 1; let t = 0, was = 0, said = false;
+  edge = (space ? document : frame.contentDocument).querySelector('.go .pic'); const look = edge.ownerDocument.defaultView.getComputedStyle(edge), tall = edge.offsetHeight; // the page of Space has it
+  rim = make('div', `position:fixed;left:0;right:0;bottom:0;height:${tall}px;z-index:53;pointer-events:none`); for (const k of ['backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'maskImage', 'webkitMaskImage']) rim.style[k] = look[k]; edge.style.visibility = 'hidden';
+  sky.fit(tall * 0.8 / innerHeight); sheet.style.visibility = 'visible'; frame.style.opacity = 1; let t = 0, was = 0, said = false;
   await new Promise(done => { const step = now => { t += was ? Math.min(50, now - was) / LAST : 0; was = now; if (t > 0.8 && !said) { said = true; next.words(true); } const x = pace(Math.min(1, t)); stand(up ? x : 1 - x); t < 1 ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
-  over = !away; for (const e of document.body.children) if (e !== frame && e !== sheet) { e.style.transform = ''; e.inert = over; } frame.style.transform = ''; frame.style.opacity = over ? 1 : 0; sheet.style.visibility = 'hidden';
+  rim.remove(); edge.style.visibility = ''; over = !away; for (const e of document.body.children) if (e !== frame && e !== sheet) { e.style.transform = ''; e.inert = over; } frame.style.transform = ''; frame.style.opacity = over ? 1 : 0; sheet.style.visibility = 'hidden';
   frame.inert = !over; frame.style.pointerEvents = over ? 'auto' : 'none'; if (over) frame.removeAttribute('aria-hidden'); else frame.setAttribute('aria-hidden', 'true'); root.style.overflow = over ? 'hidden' : '';
   if (push) history.pushState(null, '', over ? there : home); document.title = next.title; mine.words(true); if (over) frame.contentWindow.focus(); busy = false;
   if (wanted() !== over) cross(false); // the back button was pressed on the way

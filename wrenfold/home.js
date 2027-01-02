@@ -9,9 +9,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let watch, shown = 0, last = 0, raf = 0, model = ROOMS, now = -1, top = 0, run = 1; // top and run are read when the page changes size, never while scrolling
 
 const measure = () => { ring($('.bezel').getBoundingClientRect(), stage.getBoundingClientRect()); glass = -1; top = making.getBoundingClientRect().top + scrollY; run = making.offsetHeight - stage.offsetHeight - $('.go').offsetHeight; };
+// from the Night Post to the Reservoir the watch comes apart: that move gets MORE scroll than the others, so a small push does not throw it open. The rests before and after it stay as they are
+const MORE = 1.6, MOVE = 1 - 2 * REST, far = v => v + MORE * clamp((v - 1 - REST) / MOVE), near = s => s < 1 + REST ? s : s < 1 + REST + MOVE + MORE ? 1 + REST + (s - 1 - REST) * MOVE / (MOVE + MORE) : s - MORE, spot = v => top + run * far(v) / far(LAST);
 // where the scroll stands, 0 to LAST. Around every stop the picture rests for a while, so there is time to look and to read
-const raw = () => clamp((scrollY - top) / run) * LAST, rests = v => { const i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + t * t * (3 - 2 * t); };
-const jump = v => { scrollTo({ top: top + run * v / LAST, behavior: 'instant' }); shown = v; ask(); }, goTo = v => calm.matches || Math.min(v, raw()) < 1.99 || Math.min(v, raw()) < ROOMS && v > ROOMS ? jump(v) /* from watch to watch it is the watch that takes its time, see #go in watch.js; only between the last two one walks */ : scrollTo({ top: top + run * v / LAST, behavior: 'smooth' });
+const raw = () => near(clamp((scrollY - top) / run) * far(LAST)), rests = v => { const i = Math.min(LAST - 1, Math.floor(v)), t = clamp((v - i - REST) / (1 - 2 * REST)); return i + t * t * (3 - 2 * t); };
+const jump = v => { scrollTo({ top: spot(v), behavior: 'instant' }); shown = v; ask(); }, goTo = v => calm.matches || Math.min(v, raw()) < 1.99 || Math.min(v, raw()) < ROOMS && v > ROOMS ? jump(v) /* from watch to watch it is the watch that takes its time, see #go in watch.js; only between the last two one walks */ : scrollTo({ top: spot(v), behavior: 'smooth' });
 function build(i) { model = i; jump(ROOMS); requestAnimationFrame(() => goTo(DRAWN)); }
 
 // The ring is the bezel of the making: round, or a tall oval in an upright window. It starts and ends at twelve, with a mark for every step. Inside it the parts are seen as through a loupe
@@ -49,7 +51,7 @@ function dusk(v, d) { // where the picture is: in the tunnel, or on the way
 }
 lights.addEventListener('click', () => { known = true; lamps(dark); });
 function draw(t = 0) {
-  raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: top + run * u / LAST, behavior: 'instant' }); } // out of the making, back into the room of that watch
+  raf = 0; let u = raw(); if (model !== ROOMS && rests(u) < ROOMS) { if (ROOMS - u < 1.5) u = Math.max(0, model - (ROOMS - u)); model = ROOMS; shown = u; scrollTo({ top: spot(u), behavior: 'instant' }); } // out of the making, back into the room of that watch
   const to = calm.matches ? Math.round(rests(u)) : rests(u), dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; shown = calm.matches || Math.abs(to - shown) < 0.0008 ? to : shown + (to - shown) * (1 - Math.exp(-dt * 9)); last = t;
   const inside = shown >= ROOMS, d = inside ? shown - ROOMS : 0, v = inside ? model : shown < 1 ? Math.round(shown) : shown; /* between the first two nothing stands halfway: a ring of light, see wave.js */ watch?.place(...frame.place); watch?.go(v, d);
   const a = watch?.at ?? { v, d, words: v }; iris(a.d); meet(Math.round(v)); tell(d < 0.5 ? a.words + (inside && model === ROOMS ? d : 0) : shown); // the picture may come after the words while a room is still being made

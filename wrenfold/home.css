@@ -41,7 +41,7 @@ body { --ink: var(--light); --soft: #c3c4c4; --mark: var(--straw); }
 header { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 60px; padding: 0 var(--side); pointer-events: none; color: var(--ink); transition: color .35s; } header > * { pointer-events: auto; } header.over { color: var(--light); background: linear-gradient(var(--black) 62%, transparent); }
 .name { font-size: 1.15em; letter-spacing: .16em; text-decoration: none; padding: 10px 0; } header nav { display: flex; gap: clamp(16px, 2vw, 36px); } header nav a { padding: 10px 0; text-decoration: none; } header nav a:hover { text-decoration: underline; }
 @media (max-width: 560px) { .more { display: none; } } @media (max-width: 359px) { header nav { gap: 10px; } }
-#making { height: 1280vh; height: 1280svh; }
+#making { height: 1452vh; height: 1452svh; }
 .stage { --h: calc(100svh - var(--go)); --ring: max(.58 * var(--h), min(.86 * var(--h), 100vw - 440px)); --corner: min(23em, 50vw - .21 * var(--h) - var(--side)); --low: calc(var(--side) * .7 + 2px); position: sticky; top: var(--go); height: calc(100vh - var(--go)); height: var(--h); overflow: hidden; color: var(--ink); background: radial-gradient(circle at 50% 46%, var(--pool), var(--dusk) calc(var(--ring) * .42), var(--black) calc(var(--ring) * .78)); }
 .view, .early, .early picture:not(.name) img { position: absolute; inset: 0; width: 100%; height: 100%; } .early picture:not(.name) img { object-fit: cover; } .space .early picture:not(.name) img { width: auto; left: 50%; translate: -50% 0; } /* by its height: the sides are black sky */ .early { transition: opacity .3s .5s; pointer-events: none; } .live .early { opacity: 0; }
 /* the giant letters of the still, as #set in rooms.js and orbit.js sizes them. --u: a millimetre at the watch, --one: a letter. The numbers come from bake/stills.py */
@@ -105,7 +105,7 @@ footer { display: flex; flex-direction: column; align-items: center; gap: 4px; m
 /* upright windows: the watch hangs higher, the words go below it, and in the making the ring turns into an oval */
 @media (max-aspect-ratio: 5/4), (max-width: 699px) {
   :root { --side: clamp(18px, 4.6vw, 44px); --title: clamp(18px, 13px + 1.3vw, 30px); --text: clamp(15px, 13px + .6vw, 20px); }
-  header { height: 52px; } #making { height: 1160vh; height: 1160svh; }
+  header { height: 52px; } #making { height: 1314vh; height: 1314svh; }
   .stage { --ring: min(100vw, .7 * var(--h)); --low: clamp(12px, 2.4svh, 32px); }
   .bezel { left: 14px; right: 14px; top: 16px; width: auto; height: min(calc(100% - 16px - 15.5em), calc((100vw - 28px) * 1.4)); } .bezel::after { inset: 9px; } .marks span { display: none; }
   .step > h2, .step > p { width: auto; max-width: 34em; } .step p { margin-top: .4em; line-height: 1.38; }

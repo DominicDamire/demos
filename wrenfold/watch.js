@@ -39,7 +39,7 @@ const METALS = {
   lantern: { bridge: 0xe3b45e, edge: 0xffe0a0, brass: 0xcd8a66, brassEdge: 0xeeb694, plate: 0xcfa75c, floor: 0xcfa75c, ratchet: 0xe3b45e, blue: BLUE, coil: 0x2a55c8 },
 };
 const TINTS = [[1, 0.8, 0.56], [0.5, 0.76, 1]]; // the ring that opens the Yard and the one that opens the Night Post: dusk, and the cold lamps of the tunnel
-const TRIP = 2.9; // seconds from one watch to the next
+const TRIP = 3.8; // seconds from one watch to the next
 const LIFT = [0.2, 0, 0.1, 0.2, 0.7, 0.3, 0.1]; // how far the camera draws back on its way to the next step, so it glides round the watch and not through it
 const pad = a => [...a, 0, 0, 0, 0, 0].slice(0, 8);
 // The light on the watch in each room, gathered by soft-light.js: a photographed studio, how far it is turned, its tint; the ground below it, which mirrors what is above; and a wall [where, its tint]. Or the room itself, see #yard and #store
