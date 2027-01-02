@@ -99,21 +99,11 @@ export const ringSize = mm => { const round = Math.PI * mm; return { round: Math
 /** A bracelet for a wrist: `ease` centimetres longer than the wrist, an oval a fifth wider than it is high. Gives the inside in centimetres and the oval's width and height in millimetres. */
 export function braceletSize(wrist, ease) { const inside = wrist + ease, k = 1.2, height = inside * 10 / (Math.PI * (3 * (k + 1) - Math.sqrt((3 * k + 1) * (k + 3))) / 2); return { inside, w: Math.round(height * k), h: Math.round(height) }; }
 
+// The blue viper becomes the gold bracelet. In screens, `live` from where its picture is pinned, the rest from there: it slides into the ring until `gold`; from `ease` to `rest` the ring goes to its place beside the words, and then the hand may turn it; `ring` is the end.
+export const SHED = { live: .7, ease: 1.25, gold: 1.5, rest: 1.75, ring: 2 };
+
 // ---- the walk: one world, one camera, from the face along the body and down the tail to the bracelet.  The world is the animal's own; the tail's curling is worked out in a room of its own
 // (tools/tail.py), and is hung on the animal by its root, so the root never moves on the body.  Later, when the body is far out of the picture, the camera goes round the coil and ends where the bracelet stands.
-/** Which of the 72 pictures of the snake shows it turned by `deg`, any number of times round either way; `step` 2 uses every second one. */
-export const frameAt = (deg, step = 1) => (Math.round(deg / 5 / step) * step % 72 + 72) % 72;
-
-// The blue viper turns to gold. `at` is in screens from where its picture is pinned. Tail to neck first, then slower over the head; then the camera takes it to its place beside the words, and the hand may turn it.
-export const SHED = { neck: .83, gold: 1.33, rest: 1.65, ring: 1.85, head: .65 };                                           // ring, head: how long each of the two pictures is pinned
-export const shed = at => at < SHED.neck ? .78 * clamp((at - .08) / (SHED.neck - .08)) : .78 + .22 * clamp((at - SHED.neck) / (SHED.gold - SHED.neck));       // how far the gold has come, 0 to 1
-export const shedHead = at => .775 + .225 * clamp((at + .25) / .75);                                                        // the same last stretch again, from close by: it starts as the gold reaches the neck
-/** Where the picture stands: [width, left, top] in pixels. `slot` is its last place, the page's own. Upright it opens close on the head and the tail's tip, and comes near again for the head. */
-export function shedPlace(at, vw, vh, slot) {
-  const up = vw <= vh, near = up ? [Math.min(1.85 * vw, 1.05 * vh), .48, .60, .5 * vw, .44 * vh] : [Math.min(vw, 1.55 * vh), .514, .497, .5 * vw, .46 * vh], far = up ? [vw, .514, .497, .5 * vw, .46 * vh] : near, home = [slot[0], .5, .5, slot[1] + slot[0] / 2, slot[2] + slot[0] * 19 / 60];
-  const mix = (a, b, k) => a.map((v, i) => i ? v + (b[i] - v) * k : v * (b[0] / v) ** k), [w, fx, fy, x, y] = mix(mix(far, near, 1 - smooth(.15, .6, at) + smooth(.7, .95, at)), home, smooth(SHED.gold, SHED.rest, at)); return [w, x - fx * w, y - fy * w * 19 / 30];
-}
-
 export const sub3 = (a, b) => a.map((v, i) => v - b[i]), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit3 = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 export const mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])), flip = A => [0, 1, 2].map(i => A.map(r => r[i])), on = (A, p) => A.map(r => dot3(r, p)), lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 /** Part of the way from one turn to another, the short way round. */
